@@ -1,0 +1,423 @@
+// import 'package:cloud_firestore/cloud_firestore.dart';
+// import 'package:firebase_auth/firebase_auth.dart';
+// import 'package:get/get.dart';
+// import 'package:grocery_app/core/routes/app_routes.dart';
+
+// class AuthController extends GetxController {
+
+//   final FirebaseAuth auth = FirebaseAuth.instance;
+
+//   final FirebaseFirestore firestore =
+//       FirebaseFirestore.instance;
+
+//   bool isLoading = false;
+
+//   /// LOGIN
+//   Future<void> login({
+//     required String email,
+//     required String password,
+//   }) async {
+
+//     try {
+
+//       isLoading = true;
+//       update();
+
+//       await auth.signInWithEmailAndPassword(
+//         email: email,
+//         password: password,
+//       );
+
+//       Get.offAllNamed(AppRoutes.navigation);
+
+//     } on FirebaseAuthException catch (e) {
+
+//       Get.snackbar(
+//         "Error",
+//         e.message ?? "Login failed",
+//       );
+
+//     } catch (e) {
+
+//       Get.snackbar(
+//         "Error",
+//         e.toString(),
+//       );
+
+//     } finally {
+
+//       isLoading = false;
+//       update();
+//     }
+//   }
+
+//   /// SIGNUP
+//   Future<void> signup({
+//     required String name,
+//     required String phone,
+//     required String email,
+//     required String password,
+//   }) async {
+
+//     try {
+
+//       isLoading = true;
+//       update();
+
+//       /// CREATE USER IN FIREBASE AUTH
+//       UserCredential userCredential =
+//           await auth.createUserWithEmailAndPassword(
+//         email: email,
+//         password: password,
+//       );
+
+//       /// USER UID
+//       String uid = userCredential.user!.uid;
+
+//       /// SAVE USER DATA IN FIRESTORE
+//       await firestore
+//           .collection('users')
+//           .doc(uid)
+//           .set({
+
+//         'uid': uid,
+//         'name': name,
+//         'phone': phone,
+//         'email': email,
+
+//         'createdAt':
+//             FieldValue.serverTimestamp(),
+//       });
+
+//       Get.snackbar(
+//         "Success",
+//         "Account created successfully",
+//       );
+
+//       Get.offAllNamed(AppRoutes.login);
+
+//     } on FirebaseAuthException catch (e) {
+
+//       Get.snackbar(
+//         "Error",
+//         e.message ?? "Signup failed",
+//       );
+
+//     } catch (e) {
+
+//       Get.snackbar(
+//         "Error",
+//         e.toString(),
+//       );
+
+//     } finally {
+
+//       isLoading = false;
+//       update();
+//     }
+//   }
+
+//   /// LOGOUT
+//   Future<void> logout() async {
+
+//     await auth.signOut();
+
+//     Get.offAllNamed(AppRoutes.login);
+//   }
+
+//   /// GOOGLE SIGN IN
+//   Future<void> signInWithGoogle() async {
+
+//     Get.snackbar(
+//       "Coming Soon",
+//       "Google Login not implemented yet",
+//     );
+//   }
+
+//   /// FACEBOOK SIGN IN
+//   Future<void> signInWithFacebook() async {
+
+//     Get.snackbar(
+//       "Coming Soon",
+//       "Facebook Login not implemented yet",
+//     );
+//   }
+// }
+
+
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:grocery_app/core/constants/appwrite_constants.dart';
+import 'package:grocery_app/core/routes/app_routes.dart';
+import 'package:grocery_app/core/services/appwrite_service.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+
+class AuthController extends GetxController {
+  final FirebaseAuth      _auth      = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  bool isLoading       = false;
+  bool isDeleting      = false;
+
+  User? get _user => _auth.currentUser;
+
+  Map<String, String> get _appwriteHeaders => {
+    'X-Appwrite-Project': AppwriteService.projectId,
+    'Content-Type': 'application/json',
+  };
+
+  // ── LOGIN ─────────────────────────────────────────────
+  Future<void> login({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      isLoading = true;
+      update();
+      await _auth.signInWithEmailAndPassword(
+          email: email, password: password);
+      Get.offAllNamed(AppRoutes.navigation);
+    } on FirebaseAuthException catch (e) {
+      Get.snackbar('Error', e.message ?? 'Login failed');
+    } catch (e) {
+      Get.snackbar('Error', e.toString());
+    } finally {
+      isLoading = false;
+      update();
+    }
+  }
+
+  // ── SIGNUP ────────────────────────────────────────────
+  Future<void> signup({
+    required String name,
+    required String phone,
+    required String email,
+    required String password,
+  }) async {
+    try {
+      isLoading = true;
+      update();
+
+      final cred = await _auth.createUserWithEmailAndPassword(
+          email: email, password: password);
+      final uid = cred.user!.uid;
+
+      await _firestore.collection('users').doc(uid).set({
+        'uid':       uid,
+        'name':      name,
+        'phone':     phone,
+        'email':     email,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      Get.snackbar('Success', 'Account created successfully');
+      Get.offAllNamed(AppRoutes.login);
+    } on FirebaseAuthException catch (e) {
+      Get.snackbar('Error', e.message ?? 'Signup failed');
+    } catch (e) {
+      Get.snackbar('Error', e.toString());
+    } finally {
+      isLoading = false;
+      update();
+    }
+  }
+
+  // ── LOGOUT ────────────────────────────────────────────
+  Future<void> logout() async {
+    await _auth.signOut();
+    Get.offAllNamed(AppRoutes.login);
+  }
+
+  // ── DELETE ACCOUNT ────────────────────────────────────
+  Future<void> deleteAccount() async {
+    if (_user == null) return;
+
+    isDeleting = true;
+    update();
+
+    try {
+      final uid = _user!.uid;
+
+      // ✅ Step 1 — Delete all Appwrite orders for this user
+      await _deleteAppwriteOrders(uid);
+
+      // ✅ Step 2 — Delete Firestore user document
+      await _firestore.collection('users').doc(uid).delete();
+      print('✅ Firestore user doc deleted');
+
+      // ✅ Step 3 — Delete Firebase Auth account
+      await _user!.delete();
+      print('✅ Firebase Auth account deleted');
+
+      Get.offAllNamed(AppRoutes.login);
+      Get.snackbar(
+        '✅ Account Deleted',
+        'Your account and all data have been permanently removed.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF1A1A2E),
+        colorText: Colors.white,
+        duration: const Duration(seconds: 4),
+        margin: const EdgeInsets.all(16),
+        borderRadius: 12,
+      );
+    } on FirebaseAuthException catch (e) {
+      // ✅ Firebase requires recent login for deletion
+      // If token expired, re-authenticate first
+      if (e.code == 'requires-recent-login') {
+        isDeleting = false;
+        update();
+        _showReAuthDialog();
+        return;
+      }
+      Get.snackbar('Error', e.message ?? 'Failed to delete account');
+    } catch (e) {
+      print('❌ deleteAccount error: $e');
+      Get.snackbar('Error', 'Failed to delete account. Please try again.');
+    } finally {
+      isDeleting = false;
+      update();
+    }
+  }
+
+  // ── DELETE ALL APPWRITE ORDERS ────────────────────────
+  Future<void> _deleteAppwriteOrders(String userId) async {
+    try {
+      // Step 1 — Fetch all orders for this user
+      final rawUrl =
+          '${AppwriteService.endpoint}'
+          '/databases/${AppwriteConstants.databaseId}'
+          '/collections/${AppwriteConstants.ordersCollectionId}'
+          '/documents';
+
+      final request = http.Request('GET', Uri.parse(rawUrl));
+      request.headers.addAll(_appwriteHeaders);
+
+      final streamed  = await request.send();
+      final response  = await http.Response.fromStream(streamed);
+
+      if (response.statusCode != 200) {
+        print('❌ Failed to fetch orders: ${response.statusCode}');
+        return;
+      }
+
+      final json = jsonDecode(response.body) as Map<String, dynamic>;
+      final docs = (json['documents'] as List)
+          .where((d) => (d as Map<String, dynamic>)['userId'] == userId)
+          .toList();
+
+      print('🗑️ Deleting ${docs.length} orders for user $userId');
+
+      // Step 2 — Delete each order
+      for (final doc in docs) {
+        final docId = doc['\$id'] as String;
+        final deleteUrl =
+            '${AppwriteService.endpoint}'
+            '/databases/${AppwriteConstants.databaseId}'
+            '/collections/${AppwriteConstants.ordersCollectionId}'
+            '/documents/$docId';
+
+        final deleteResponse = await http.delete(
+          Uri.parse(deleteUrl),
+          headers: _appwriteHeaders,
+        );
+
+        if (deleteResponse.statusCode == 204) {
+          print('✅ Deleted order $docId');
+        } else {
+          print('❌ Failed to delete order $docId: ${deleteResponse.statusCode}');
+        }
+      }
+
+      print('✅ All Appwrite orders deleted for $userId');
+    } catch (e) {
+      print('❌ _deleteAppwriteOrders error: $e');
+    }
+  }
+
+  // ── RE-AUTH DIALOG (required by Firebase for deletion) ──
+  void _showReAuthDialog() {
+    final passwordCtrl = TextEditingController();
+
+    Get.dialog(
+      AlertDialog(
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Confirm Identity',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'For security, please enter your password to confirm account deletion.',
+              style: TextStyle(color: Colors.grey, fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: passwordCtrl,
+              obscureText: true,
+              decoration: InputDecoration(
+                hintText: 'Enter your password',
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12)),
+                contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14, vertical: 12),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: const Text('Cancel',
+                style: TextStyle(color: Colors.grey)),
+          ),
+          TextButton(
+            onPressed: () async {
+              Get.back();
+              await _reAuthAndDelete(passwordCtrl.text.trim());
+            },
+            child: const Text(
+              'Confirm Delete',
+              style: TextStyle(
+                  color: Color(0xFFE53935),
+                  fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+      barrierDismissible: false,
+    );
+  }
+
+  Future<void> _reAuthAndDelete(String password) async {
+    if (_user?.email == null) return;
+    try {
+      // Re-authenticate with current credentials
+      final cred = EmailAuthProvider.credential(
+        email: _user!.email!,
+        password: password,
+      );
+      await _user!.reauthenticateWithCredential(cred);
+      print('✅ Re-authenticated successfully');
+
+      // Now retry deletion
+      await deleteAccount();
+    } on FirebaseAuthException catch (e) {
+      Get.snackbar('Error', e.message ?? 'Re-authentication failed');
+    } catch (e) {
+      Get.snackbar('Error', e.toString());
+    }
+  }
+
+  Future<void> signInWithGoogle()   async =>
+      Get.snackbar('Coming Soon', 'Google Login not implemented yet');
+
+  Future<void> signInWithFacebook() async =>
+      Get.snackbar('Coming Soon', 'Facebook Login not implemented yet');
+}

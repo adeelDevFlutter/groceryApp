@@ -1,0 +1,185 @@
+// import 'package:get/get.dart';
+// import 'package:grocery_app/data/models/cart_model.dart';
+// import 'package:grocery_app/data/models/product_model.dart';
+
+
+// class CartController extends GetxController {
+
+//   List<CartModel> cartItems = [];
+
+//   /// ADD TO CART
+//   void addToCart({
+
+//     required ProductModel product,
+//     required int quantity,
+
+//   }) {
+
+//     final existingIndex =
+//         cartItems.indexWhere(
+
+//       (item) =>
+//           item.product.id == product.id,
+//     );
+
+//     /// PRODUCT ALREADY EXISTS
+//     if (existingIndex != -1) {
+
+//       cartItems[existingIndex]
+//           .quantity += quantity;
+//     }
+
+//     /// NEW PRODUCT
+//     else {
+
+//       cartItems.add(
+
+//         CartModel(
+//           product: product,
+//           quantity: quantity,
+//         ),
+//       );
+//     }
+
+//     update();
+//   }
+
+//   /// REMOVE PRODUCT
+//   void removeItem(String productId) {
+
+//     cartItems.removeWhere(
+
+//       (item) =>
+//           item.product.id == productId,
+//     );
+
+//     update();
+//   }
+
+//   /// INCREASE QUANTITY
+//   void increaseQuantity(String productId) {
+
+//     final index = cartItems.indexWhere(
+
+//       (item) =>
+//           item.product.id == productId,
+//     );
+
+//     if (index != -1) {
+
+//       cartItems[index].quantity++;
+
+//       update();
+//     }
+//   }
+
+//   /// CLEAR CART
+// void clearCart() {
+
+//   cartItems.clear();
+
+//   update();
+// }
+
+//   /// DECREASE QUANTITY
+//   void decreaseQuantity(String productId) {
+
+//     final index = cartItems.indexWhere(
+
+//       (item) =>
+//           item.product.id == productId,
+//     );
+
+//     if (index != -1) {
+
+//       if (cartItems[index].quantity > 1) {
+
+//         cartItems[index].quantity--;
+
+//       } else {
+
+//         removeItem(productId);
+//       }
+
+//       update();
+//     }
+//   }
+
+//   /// TOTAL PRICE
+//   double get totalAmount {
+
+//     double total = 0;
+
+//     for (var item in cartItems) {
+
+//       total += item.totalPrice;
+//     }
+
+//     return total;
+//   }
+
+//   /// TOTAL ITEMS
+//   int get totalItems {
+
+//     int total = 0;
+
+//     for (var item in cartItems) {
+
+//       total += item.quantity;
+//     }
+
+//     return total;
+//   }
+// }
+
+
+
+
+// lib/controllers/cart_controller.dart
+import 'package:get/get.dart';
+import 'package:grocery_app/data/models/cart_model.dart';
+import 'package:grocery_app/data/models/product_model.dart';
+
+class CartController extends GetxController {
+  List<CartModel> cartItems = [];
+
+  void addToCart({required ProductModel product, required int quantity}) {
+    final i = cartItems.indexWhere((e) => e.product.id == product.id);
+    if (i != -1) {
+      cartItems[i].quantity += quantity;
+    } else {
+      cartItems.add(CartModel(product: product, quantity: quantity));
+    }
+    update();
+  }
+
+  void removeItem(String id) {
+    cartItems.removeWhere((e) => e.product.id == id);
+    update();
+  }
+
+  void increaseQuantity(String id) {
+    final i = cartItems.indexWhere((e) => e.product.id == id);
+    if (i != -1) { cartItems[i].quantity++; update(); }
+  }
+
+  void decreaseQuantity(String id) {
+    final i = cartItems.indexWhere((e) => e.product.id == id);
+    if (i != -1) {
+      if (cartItems[i].quantity > 1) {
+        cartItems[i].quantity--;
+      } else {
+        removeItem(id);
+      }
+      update();
+    }
+  }
+
+  void clearCart() { cartItems.clear(); update(); }
+
+  double get totalAmount =>
+      cartItems.fold(0.0, (sum, e) => sum + e.totalPrice);
+
+  int get totalItems =>
+      cartItems.fold(0, (sum, e) => sum + e.quantity);
+}
