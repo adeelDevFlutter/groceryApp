@@ -21,6 +21,7 @@ import 'package:grocery_app/modules/product/views/all_product_view.dart';
 import 'package:grocery_app/modules/product/views/featured_products_view.dart';
 import 'package:grocery_app/modules/product/views/product_view.dart';
 import 'package:grocery_app/modules/profile/binding/profile_binding.dart';
+import 'package:grocery_app/modules/profile/views/edit_profile_view.dart';
 import 'package:grocery_app/modules/profile/views/profile_view.dart';
 import 'package:grocery_app/modules/search/search_view.dart';
 
@@ -115,6 +116,7 @@ GetPage(name: '/search', page: () => const SearchView()),
 GetPage(name: AppRoutes.featuredProducts, page: () => const FeaturedProductsView()),
 GetPage(name: AppRoutes.allProducts,      page: () => const AllProductsView()),
 GetPage(name: AppRoutes.allCategories,    page: () => const AllCategoriesView()),
+GetPage(name: AppRoutes.editProfile, page: () => const EditProfileView()),
 
 
   ];

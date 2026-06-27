@@ -36,7 +36,7 @@ class SignupView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
 
             children: [
-              const SizedBox(height: 40),
+              // const SizedBox(height: 10),
 
               const Text(
                 "Create Account 🚀",
@@ -159,7 +159,7 @@ class SignupView extends StatelessWidget {
                 }),
               ),
 
-              const SizedBox(height: 30),
+              // const SizedBox(height: 30),
 
               /// DIVIDER
               Row(
@@ -188,7 +188,7 @@ class SignupView extends StatelessWidget {
                 ],
               ),
 
-              const SizedBox(height: 25),
+              // const SizedBox(height: 25),
 
               /// GOOGLE BUTTON
               socialButton(
@@ -200,19 +200,19 @@ class SignupView extends StatelessWidget {
                 },
               ),
 
-              const SizedBox(height: 15),
+              // const SizedBox(height: 15),
 
-              /// FACEBOOK BUTTON
-              socialButton(
-                text: "Continue with Facebook",
-                image:
-                    "https://cdn-icons-png.flaticon.com/512/124/124010.png",
-                onTap: () {
-                  controller.signInWithFacebook();
-                },
-              ),
+              // /// FACEBOOK BUTTON
+              // socialButton(
+              //   text: "Continue with Facebook",
+              //   image:
+              //       "https://cdn-icons-png.flaticon.com/512/124/124010.png",
+              //   onTap: () {
+              //     controller.signInWithFacebook();
+              //   },
+              // ),
 
-              const SizedBox(height: 25),
+              // const SizedBox(height: 25),
 
               /// LOGIN
               Row(

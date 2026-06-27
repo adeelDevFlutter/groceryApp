@@ -222,34 +222,61 @@ class CartSummarySection extends StatelessWidget {
                 width: double.infinity,
                 height: 60,
                 child: ElevatedButton(
-                  onPressed: orderCtrl.isPlacing
-                      ? null
-                      : () async {
-                          // ── Check connectivity first ──────────────
-                          final ok = await Get.find<ConnectivityService>()
-                              .checkAndAlert(
-                                  message:
-                                      'Connect to internet to place your order');
-                          if (!ok) return;
+                  // In CartSummarySection, replace the onPressed with this:
+onPressed: orderCtrl.isPlacing
+    ? null
+    : () async {
+        // ── Check if any item is out of stock ────
+        final outOfStock = cartController.cartItems
+            .where((item) => item.product.stock <= 0)
+            .toList();
 
-                          // ── Open address bottom sheet ─────────────
-                          final result =
-                              await _showAddressSheet(context, total);
-                          if (result == null) return;
+        if (outOfStock.isNotEmpty) {
+          final names = outOfStock
+              .map((e) => e.product.name)
+              .join(', ');
+          Get.snackbar(
+            '❌ Cannot Checkout',
+            '$names ${outOfStock.length == 1 ? 'is' : 'are'} out of stock. Remove before proceeding.',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: const Color(0xFFE53935),
+            colorText: Colors.white,
+            margin: const EdgeInsets.all(16),
+            borderRadius: 12,
+            duration: const Duration(seconds: 4),
+            icon: const Padding(
+              padding: EdgeInsets.only(left: 8),
+              child: Icon(Icons.remove_shopping_cart_rounded,
+                  color: Colors.white, size: 24),
+            ),
+            shouldIconPulse: false,
+          );
+          return;
+        }
 
-                          final success = await orderCtrl.placeOrder(
-                            items:       cartController.cartItems,
-                            totalAmount: total,
-                            address:     result['address']!,
-                            whatsapp:    result['whatsapp']!,
-                          );
+        // ── Connectivity check ───────────────────
+        final ok = await Get.find<ConnectivityService>()
+            .checkAndAlert(
+                message: 'Connect to internet to place your order');
+        if (!ok) return;
 
-                          if (success) {
-                            cartController.clearCart();
-                            Get.snackbar('Order Placed', 'Your order has been placed successfully');
-                            Get.back();
-                          }
-                        },
+        // ── Address sheet ────────────────────────
+        final result = await _showAddressSheet(context, total);
+        if (result == null) return;
+
+        final success = await orderCtrl.placeOrder(
+          items:       cartController.cartItems,
+          totalAmount: total,
+          address:     result['address']!,
+          whatsapp:    result['whatsapp']!,
+        );
+
+        if (success) {
+          cartController.clearCart();
+          Get.snackbar('Success', 'Your order has been placed successfully');
+          Get.back();
+        }
+      },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF4CAF50),
                     shape: RoundedRectangleBorder(

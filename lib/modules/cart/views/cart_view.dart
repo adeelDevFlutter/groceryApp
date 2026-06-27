@@ -105,6 +105,7 @@
 
 // lib/modules/cart/views/cart_view.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_instance/src/extension_instance.dart';
@@ -127,7 +128,17 @@ class CartView extends StatelessWidget {   // ← StatelessWidget now
       child: Scaffold(
         backgroundColor: const Color(0xFFF8F8F8),
         appBar: AppBar(
-          title: const Text('My Cart'),
+           backgroundColor: Colors.transparent,
+      forceMaterialTransparency: true,
+      elevation: 0,
+      systemOverlayStyle: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,),
+          title: const Text('My Cart', style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF1A1A2E),
+          ),),
           centerTitle: true,
         ),
         body: GetBuilder<CartController>(

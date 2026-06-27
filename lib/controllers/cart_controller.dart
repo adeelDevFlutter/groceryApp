@@ -136,6 +136,7 @@
 
 
 // lib/controllers/cart_controller.dart
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/data/models/cart_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
@@ -143,15 +144,46 @@ import 'package:grocery_app/data/models/product_model.dart';
 class CartController extends GetxController {
   List<CartModel> cartItems = [];
 
-  void addToCart({required ProductModel product, required int quantity}) {
-    final i = cartItems.indexWhere((e) => e.product.id == product.id);
-    if (i != -1) {
-      cartItems[i].quantity += quantity;
-    } else {
-      cartItems.add(CartModel(product: product, quantity: quantity));
-    }
-    update();
+  // void addToCart({required ProductModel product, required int quantity}) {
+  //   final i = cartItems.indexWhere((e) => e.product.id == product.id);
+  //   if (i != -1) {
+  //     cartItems[i].quantity += quantity;
+  //   } else {
+  //     cartItems.add(CartModel(product: product, quantity: quantity));
+  //   }
+  //   update();
+  // }
+  // lib/controllers/cart_controller.dart
+void addToCart({required ProductModel product, required int quantity}) {
+  // ── Double check stock ────────────────────────
+  if (product.stock <= 0 || !product.isAvailable) {
+    
+    return;
   }
+
+  final i = cartItems.indexWhere((e) => e.product.id == product.id);
+  if (i != -1) {
+    // Check if adding more would exceed stock
+    final newQty = cartItems[i].quantity + quantity;
+    if (newQty > product.stock) {
+      Get.snackbar(
+        '⚠️ Stock Limit',
+        'Only ${product.stock} units available for ${product.name}',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFFF9800),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+        borderRadius: 12,
+        duration: const Duration(seconds: 3),
+      );
+      return;
+    }
+    cartItems[i].quantity += quantity;
+  } else {
+    cartItems.add(CartModel(product: product, quantity: quantity));
+  }
+  update();
+}
 
   void removeItem(String id) {
     cartItems.removeWhere((e) => e.product.id == id);

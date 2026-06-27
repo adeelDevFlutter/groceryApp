@@ -150,6 +150,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:grocery_app/core/constants/appwrite_constants.dart';
 import 'package:grocery_app/core/routes/app_routes.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
@@ -415,8 +416,77 @@ class AuthController extends GetxController {
     }
   }
 
-  Future<void> signInWithGoogle()   async =>
-      Get.snackbar('Coming Soon', 'Google Login not implemented yet');
+
+
+
+
+
+
+Future<void> signInWithGoogle() async {
+  try {
+    isLoading = true;
+    update();
+
+    // ── Trigger the Google sign-in flow ──
+    final GoogleSignIn googleSignIn = GoogleSignIn();
+    final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+
+    // User cancelled the sign-in dialog
+    if (googleUser == null) {
+      isLoading = false;
+      update();
+      return;
+    }
+
+    // ── Await the authentication details — this is what was missing ──
+    final GoogleSignInAuthentication googleAuth =
+        await googleUser.authentication;
+
+    if (googleAuth.idToken == null) {
+      throw Exception('Failed to get Google ID token');
+    }
+
+    final credential = GoogleAuthProvider.credential(
+      idToken: googleAuth.idToken,
+      accessToken: googleAuth.accessToken,
+    );
+
+    final userCredential =
+        await FirebaseAuth.instance.signInWithCredential(credential);
+
+    final user = userCredential.user;
+    if (user == null) {
+      throw Exception('Firebase sign-in returned a null user');
+    }
+
+    final doc = _firestore.collection('users').doc(user.uid);
+    final docSnapshot = await doc.get();
+
+    if (!docSnapshot.exists) {
+      await doc.set({
+        'uid': user.uid,
+        'name': user.displayName ?? '',
+        'email': user.email ?? '',
+        'phone': user.phoneNumber ?? '',
+        'photoUrl': user.photoURL ?? '',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+
+    Get.offAllNamed(AppRoutes.navigation);
+  } catch (e) {
+    Get.snackbar(
+      'Error',
+      e.toString(),
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: const Color(0xFFE53935),
+      colorText: Colors.white,
+    );
+  } finally {
+    isLoading = false;
+    update();
+  }
+}
 
   Future<void> signInWithFacebook() async =>
       Get.snackbar('Coming Soon', 'Facebook Login not implemented yet');

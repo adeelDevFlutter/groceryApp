@@ -683,6 +683,8 @@
 
 
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -749,12 +751,15 @@ class _ProfileViewState extends State<ProfileView>
                 color: const Color(0xFFE8F5E9),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Text(
-                'Edit',
-                style: TextStyle(
-                  color: Color(0xFF4CAF50),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+              child: GestureDetector(
+                onTap: () => Get.toNamed(AppRoutes.editProfile),
+                child: const Text(
+                  'Edit',
+                  style: TextStyle(
+                    color: Color(0xFF4CAF50),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -916,11 +921,19 @@ class _ProfileViewState extends State<ProfileView>
               color: Colors.white.withOpacity(0.2),
             ),
             child: ClipOval(
-              child: ctrl.avatarUrl.isNotEmpty
-                  ? Image.network(ctrl.avatarUrl, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _avatarFallback(ctrl.name))
-                  : _avatarFallback(ctrl.name),
-            ),
+  child: ctrl.avatarUrl.isNotEmpty
+      ? (() {
+          try {
+            final bytes = base64Decode(ctrl.avatarUrl);
+            return Image.memory(bytes, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _avatarFallback(ctrl.name));
+          } catch (_) {
+            return Image.network(ctrl.avatarUrl, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _avatarFallback(ctrl.name));
+          }
+        })()
+      : _avatarFallback(ctrl.name),
+),
           ),
           const SizedBox(height: 12),
           Text(

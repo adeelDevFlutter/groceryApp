@@ -37,6 +37,13 @@
             {
               "client_id": "720929258816-ffpn8eahaucd6c0aau85a47t9aq79nm3.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "720929258816-eb9t04nlr5237orutks1iodb18crenq5.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.groceryApp"
+              }
             }
           ]
         }

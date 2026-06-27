@@ -1,9 +1,11 @@
 // lib/modules/orders/views/orders_view.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/order_controller.dart';
 import 'package:grocery_app/core/helpers/appwrite_helper.dart';
 import 'package:grocery_app/data/models/order_model.dart';
+import 'package:grocery_app/widgets/appBackButton.dart';
 
 class OrdersView extends StatefulWidget {
   const OrdersView({super.key});
@@ -31,12 +33,19 @@ class _OrdersViewState extends State<OrdersView> {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F5F0),
       appBar: AppBar(
+         backgroundColor: Colors.transparent,
+      forceMaterialTransparency: true,
+      elevation: 0,
+      systemOverlayStyle: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,),
+        centerTitle: true,
+        leading: AppBackButton(),
         title: const Text(
           'My Orders',
           style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1A1A2E)),
         ),
-        backgroundColor: Colors.white,
-        elevation: 0,
+       
         iconTheme: const IconThemeData(color: Color(0xFF1A1A2E)),
         actions: [
           IconButton(

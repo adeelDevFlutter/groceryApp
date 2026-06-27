@@ -12,6 +12,7 @@ static const favourite = '/favourite';
 static const profile = '/profile';
 static const productView = '/product-view';
 static const cart = '/cart';
+static const editProfile = '/edit-profile';
 
 static const about   = '/about';
 static const terms   = '/terms';

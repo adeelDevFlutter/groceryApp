@@ -60,6 +60,7 @@ import 'package:grocery_app/core/routes/app_routes.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/core/services/local_db_service.dart';
+import 'package:grocery_app/core/services/notification_service.dart';
 import 'package:grocery_app/core/theme/app_theme.dart';
 import 'package:grocery_app/firebase_options.dart';
 
@@ -74,6 +75,7 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+   await NotificationService.init();
 
   await Hive.initFlutter();
   Hive.registerAdapter(ProductModelAdapter()); // ← same call, different import

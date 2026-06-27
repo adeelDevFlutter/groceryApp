@@ -166,10 +166,15 @@
 
 
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
+import 'package:image_picker/image_picker.dart';
 
 class ProfileController extends GetxController {
   final FirebaseAuth      _auth      = FirebaseAuth.instance;
@@ -194,6 +199,76 @@ class ProfileController extends GetxController {
   bool   get isLoggedIn => _user != null;
   bool   get hasProfile => name.isNotEmpty || email.isNotEmpty;
   bool   get _online   => Get.find<ConnectivityService>().isOnline.value;
+  bool isUpdating = false;
+final ImagePicker _picker = ImagePicker();
+
+
+// ── PICK IMAGE ─────────────────────────────────────────
+Future<File?> pickImage(ImageSource source) async {
+  try {
+    final picked = await _picker.pickImage(
+      source: source,
+      imageQuality: 80,
+      maxWidth: 512,
+    );
+    if (picked == null) return null;
+    return File(picked.path);
+  } catch (e) {
+    Get.snackbar('Error', 'Could not pick image: $e');
+    return null;
+  }
+}
+
+// ── UPDATE PROFILE (name, phone, email, avatarUrl) ────
+Future<bool> updateProfileFull({
+  required String name,
+  required String phone,
+  required String email,
+  File? imageFile,
+}) async {
+  if (_user == null) return false;
+
+  isUpdating = true;
+  update();
+
+  try {
+    String? newAvatarUrl;
+
+    // ── Store image as base64 in Firestore ────────────
+    // (No Firebase Storage — encode locally)
+    if (imageFile != null) {
+      final bytes = await imageFile.readAsBytes();
+      newAvatarUrl = base64Encode(bytes);
+    }
+
+    await _firestore.collection('users').doc(_user!.uid).set({
+      'name':  name.trim(),
+      'phone': phone.trim(),
+      'email': email.trim(),
+      if (newAvatarUrl != null) 'avatarUrl': newAvatarUrl,
+    }, SetOptions(merge: true));
+
+    // Update local state
+    this.name  = name.trim();
+    this.phone = phone.trim();
+    this.email = email.trim();
+    if (newAvatarUrl != null) avatarUrl = newAvatarUrl;
+
+    Get.snackbar(
+      '✅ Profile Updated',
+      'Your changes have been saved.',
+      backgroundColor: const Color(0xFF4CAF50),
+      colorText: Colors.white,
+    );
+    return true;
+  } catch (e) {
+    Get.snackbar('Error', e.toString());
+    return false;
+  } finally {
+    isUpdating = false;
+    update();
+  }
+}
 
   @override
   void onInit() {
@@ -306,211 +381,3 @@ Future<void> loadUserData() async {
 
 
 
-// import 'package:cloud_firestore/cloud_firestore.dart';
-// import 'package:firebase_auth/firebase_auth.dart';
-// import 'package:flutter/material.dart';
-// import 'package:get/get.dart';
-// import 'package:grocery_app/core/routes/app_routes.dart';
-
-// class ProfileController extends GetxController {
-//   final FirebaseAuth _auth = FirebaseAuth.instance;
-//   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-
-//   // ── STATE ──────────────────────────────────────────────
-//   bool isLoading = false;
-//   bool isSaving = false;
-
-//   // ── BUG FIX: guard flag to prevent re-entrant calls ───
-//   bool _isFetching = false;
-
-//   // ── FROM FIREBASE AUTH (read-only) ────────────────────
-//   String uid = '';
-//   String name = '';
-//   String email = '';
-//   String phone = '';
-
-//   // ── FROM FIRESTORE (editable by user) ─────────────────
-//   String avatarUrl = '';
-//   String bio = '';
-//   String instagramHandle = '';
-//   String facebookHandle = '';
-//   String twitterHandle = '';
-
-//   // ── APP STATS (from Firestore) ────────────────────────
-//   int totalOrders = 0;
-//   int totalFavourites = 0;
-//   double totalSpent = 0.0;
-//   String membershipLevel = '🥉 Bronze Member';
-
-//   // ── PREFERENCES ───────────────────────────────────────
-//   bool notificationsEnabled = true;
-//   bool darkModeEnabled = false;
-//   String selectedLanguage = 'English';
-
-//   @override
-//   void onInit() {
-//     super.onInit();
-//     loadProfile();
-//   }
-
-//   // ── LOAD PROFILE FROM FIREBASE ────────────────────────
-//   // FIX 1: _isFetching guard — prevents infinite loop
-//   // FIX 2: single update() only at the very end (not in the middle)
-//   Future<void> loadProfile() async {
-//     // 🔒 If already running, do nothing — this was the infinite loop cause
-//     if (_isFetching) return;
-//     _isFetching = true;
-
-//     try {
-//       isLoading = true;
-//       update(); // only one update() to show loader
-
-//       final User? user = _auth.currentUser;
-//       if (user == null) return;
-
-//       uid = user.uid;
-//       email = user.email ?? '';
-
-//       final doc = await _firestore.collection('users').doc(uid).get();
-
-//       if (doc.exists) {
-//         final data = doc.data()!;
-
-//         name = data['name'] ?? '';
-//         phone = data['phone'] ?? '';
-//         avatarUrl = data['avatarUrl'] ?? '';
-//         bio = data['bio'] ?? '';
-//         instagramHandle = data['instagramHandle'] ?? '';
-//         facebookHandle = data['facebookHandle'] ?? '';
-//         twitterHandle = data['twitterHandle'] ?? '';
-//         totalOrders = data['totalOrders'] ?? 0;
-//         totalFavourites = data['totalFavourites'] ?? 0;
-//         totalSpent = (data['totalSpent'] ?? 0).toDouble();
-//         membershipLevel = _getMembershipLevel(totalSpent);
-//         notificationsEnabled = data['notificationsEnabled'] ?? true;
-//         darkModeEnabled = data['darkModeEnabled'] ?? false;
-//         selectedLanguage = data['language'] ?? 'English';
-//       }
-//     } catch (e) {
-//       Get.snackbar('Error', 'Failed to load profile: $e');
-//     } finally {
-//       isLoading = false;
-//       _isFetching = false; // 🔓 unlock
-//       update(); // single update() at the end — no more loop
-//     }
-//   }
-
-//   // ── REFRESH (pull-to-refresh) ─────────────────────────
-//   // FIX 3: was `Future<void> refresh() => loadProfile();`
-//   // That returned the same future object, causing the RefreshIndicator
-//   // to call it again on every rebuild. Now it's a proper async method.
-//   Future<void> refresh() async {
-//     await loadProfile();
-//   }
-
-//   // ── SAVE EDITABLE FIELDS ──────────────────────────────
-//   Future<void> updateEditableProfile({
-//     String? avatarUrl,
-//     String? bio,
-//     String? instagramHandle,
-//     String? facebookHandle,
-//     String? twitterHandle,
-//   }) async {
-//     if (uid.isEmpty) return;
-
-//     try {
-//       isSaving = true;
-//       update();
-
-//       final Map<String, dynamic> updates = {};
-
-//       if (avatarUrl != null) {
-//         this.avatarUrl = avatarUrl;
-//         updates['avatarUrl'] = avatarUrl;
-//       }
-//       if (bio != null) {
-//         this.bio = bio;
-//         updates['bio'] = bio;
-//       }
-//       if (instagramHandle != null) {
-//         this.instagramHandle = instagramHandle;
-//         updates['instagramHandle'] = instagramHandle;
-//       }
-//       if (facebookHandle != null) {
-//         this.facebookHandle = facebookHandle;
-//         updates['facebookHandle'] = facebookHandle;
-//       }
-//       if (twitterHandle != null) {
-//         this.twitterHandle = twitterHandle;
-//         updates['twitterHandle'] = twitterHandle;
-//       }
-
-//       if (updates.isNotEmpty) {
-//         await _firestore.collection('users').doc(uid).update(updates);
-//       }
-
-//       Get.snackbar(
-//         '✅ Saved',
-//         'Profile updated successfully',
-//         backgroundColor: const Color(0xFF4CAF50),
-//         colorText: Colors.white,
-//         snackPosition: SnackPosition.BOTTOM,
-//         margin: const EdgeInsets.all(16),
-//         borderRadius: 12,
-//         duration: const Duration(seconds: 2),
-//       );
-//     } catch (e) {
-//       Get.snackbar('Error', 'Failed to save: $e');
-//     } finally {
-//       isSaving = false;
-//       update();
-//     }
-//   }
-
-//   // ── TOGGLE NOTIFICATIONS ──────────────────────────────
-//   Future<void> toggleNotifications(bool value) async {
-//     notificationsEnabled = value;
-//     update();
-//     if (uid.isEmpty) return;
-//     await _firestore
-//         .collection('users')
-//         .doc(uid)
-//         .update({'notificationsEnabled': value});
-//   }
-
-//   // ── TOGGLE DARK MODE ──────────────────────────────────
-//   Future<void> toggleDarkMode(bool value) async {
-//     darkModeEnabled = value;
-//     update();
-//     if (uid.isEmpty) return;
-//     await _firestore
-//         .collection('users')
-//         .doc(uid)
-//         .update({'darkModeEnabled': value});
-//   }
-
-//   // ── SET LANGUAGE ──────────────────────────────────────
-//   Future<void> setLanguage(String lang) async {
-//     selectedLanguage = lang;
-//     update();
-//     if (uid.isEmpty) return;
-//     await _firestore
-//         .collection('users')
-//         .doc(uid)
-//         .update({'language': lang});
-//   }
-
-//   // ── LOGOUT ────────────────────────────────────────────
-//   Future<void> logout() async {
-//     await _auth.signOut();
-//     Get.offAllNamed(AppRoutes.login);
-//   }
-
-//   // ── MEMBERSHIP LEVEL ─────────────────────────────────
-//   String _getMembershipLevel(double spent) {
-//     if (spent >= 50000) return '💎 Diamond Member';
-//     if (spent >= 20000) return '🥇 Gold Member';
-//     if (spent >= 5000) return '🥈 Silver Member';
-//     return '🥉 Bronze Member';
-//   }
-// }

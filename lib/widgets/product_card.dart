@@ -394,7 +394,10 @@ class VerticalProductCard extends StatelessWidget {
         : "${product.name} added to favourites",
     snackPosition: SnackPosition.BOTTOM,
   );
+  
 },
+
+
       child: Container(
         width: 32,
         height: 32,

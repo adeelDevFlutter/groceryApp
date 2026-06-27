@@ -201,6 +201,19 @@ class AddToCartSection extends StatelessWidget {
                     quantity: productController.quantity,
                   );
                   productController.resetQuantity();
+                  if (product.stock <= 0 || !product.isAvailable) {
+                    Get.snackbar(
+                      '❌ Out of Stock',
+                      '${product.name} cannot be added — out of stock',
+                      snackPosition: SnackPosition.BOTTOM,
+                      backgroundColor: const Color(0xFFE53935),
+                      colorText: Colors.white,
+                      margin: const EdgeInsets.all(16),
+                      borderRadius: 12,
+                      duration: const Duration(seconds: 3),
+                    );
+                    return;
+                  }
                   Get.snackbar(
                     '🛒 Added!',
                     '${product.name} added to cart',

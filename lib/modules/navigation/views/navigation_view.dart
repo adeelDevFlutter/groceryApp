@@ -190,6 +190,7 @@
 
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/favourate_controller.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
@@ -217,19 +218,64 @@ class NavigationView extends StatelessWidget {
 Widget build(BuildContext context) {
   return Obx(() {
     final index = navController.currentIndex.value;
-    return Scaffold(
-      extendBody: true,
-      // IndexedStack keeps all pages alive — no rebuild on tab switch
-      body: IndexedStack(
-        index: index,
-        children: const [
-          HomeView(),
-          CartView(),
-          FavouritesView(),
-          ProfileView(),
-        ],
+    return PopScope(
+      canPop: false, // we handle all pops ourselves
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (index == 0) {
+          // On home tab → show exit dialog
+          final shouldExit = await showDialog<bool>(
+            context: context,
+            builder: (_) => AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              title: const Text(
+                'Exit App?',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              ),
+              content: const Text(
+                'Are you sure you want to exit?',
+                style: TextStyle(color: Colors.grey, fontSize: 13),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('Cancel',
+                      style: TextStyle(color: Colors.grey)),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: const Text(
+                    'Exit',
+                    style: TextStyle(
+                      color: Color(0xFFE53935),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+          if (shouldExit == true) SystemNavigator.pop();
+        } else {
+          // On any other tab → go back to home
+          navController.changeIndex(0);
+        }
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: IndexedStack(
+          index: index,
+          children: const [
+            HomeView(),
+            CartView(),
+            FavouritesView(),
+            ProfileView(),
+          ],
+        ),
+        bottomNavigationBar: _buildBottomNav(),
       ),
-      bottomNavigationBar: _buildBottomNav(),
     );
   });
 }
