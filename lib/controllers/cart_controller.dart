@@ -1,176 +1,116 @@
+
+// // lib/controllers/cart_controller.dart
+// import 'package:flutter/material.dart';
 // import 'package:get/get.dart';
 // import 'package:grocery_app/data/models/cart_model.dart';
 // import 'package:grocery_app/data/models/product_model.dart';
 
-
 // class CartController extends GetxController {
-
 //   List<CartModel> cartItems = [];
 
-//   /// ADD TO CART
-//   void addToCart({
+//   // void addToCart({required ProductModel product, required int quantity}) {
+//   //   final i = cartItems.indexWhere((e) => e.product.id == product.id);
+//   //   if (i != -1) {
+//   //     cartItems[i].quantity += quantity;
+//   //   } else {
+//   //     cartItems.add(CartModel(product: product, quantity: quantity));
+//   //   }
+//   //   update();
+//   // }
+//   // lib/controllers/cart_controller.dart
+// void addToCart({required ProductModel product, required int quantity}) {
+//   // ── Double check stock ────────────────────────
+//   if (product.stock <= 0 || !product.isAvailable) {
+    
+//     return;
+//   }
 
-//     required ProductModel product,
-//     required int quantity,
-
-//   }) {
-
-//     final existingIndex =
-//         cartItems.indexWhere(
-
-//       (item) =>
-//           item.product.id == product.id,
-//     );
-
-//     /// PRODUCT ALREADY EXISTS
-//     if (existingIndex != -1) {
-
-//       cartItems[existingIndex]
-//           .quantity += quantity;
-//     }
-
-//     /// NEW PRODUCT
-//     else {
-
-//       cartItems.add(
-
-//         CartModel(
-//           product: product,
-//           quantity: quantity,
-//         ),
+//   final i = cartItems.indexWhere((e) => e.product.id == product.id);
+//   if (i != -1) {
+//     // Check if adding more would exceed stock
+//     final newQty = cartItems[i].quantity + quantity;
+//     if (newQty > product.stock) {
+//       Get.snackbar(
+//         '⚠️ Stock Limit',
+//         'Only ${product.stock} units available for ${product.name}',
+//         snackPosition: SnackPosition.BOTTOM,
+//         backgroundColor: const Color(0xFFFF9800),
+//         colorText: Colors.white,
+//         margin: const EdgeInsets.all(16),
+//         borderRadius: 12,
+//         duration: const Duration(seconds: 3),
 //       );
+//       return;
 //     }
-
-//     update();
+//     cartItems[i].quantity += quantity;
+//   } else {
+//     cartItems.add(CartModel(product: product, quantity: quantity));
 //   }
-
-//   /// REMOVE PRODUCT
-//   void removeItem(String productId) {
-
-//     cartItems.removeWhere(
-
-//       (item) =>
-//           item.product.id == productId,
-//     );
-
-//     update();
-//   }
-
-//   /// INCREASE QUANTITY
-//   void increaseQuantity(String productId) {
-
-//     final index = cartItems.indexWhere(
-
-//       (item) =>
-//           item.product.id == productId,
-//     );
-
-//     if (index != -1) {
-
-//       cartItems[index].quantity++;
-
-//       update();
-//     }
-//   }
-
-//   /// CLEAR CART
-// void clearCart() {
-
-//   cartItems.clear();
-
 //   update();
 // }
 
-//   /// DECREASE QUANTITY
-//   void decreaseQuantity(String productId) {
+//   void removeItem(String id) {
+//     cartItems.removeWhere((e) => e.product.id == id);
+//     update();
+//   }
 
-//     final index = cartItems.indexWhere(
+//   void increaseQuantity(String id) {
+//     final i = cartItems.indexWhere((e) => e.product.id == id);
+//     if (i != -1) { cartItems[i].quantity++; update(); }
+//   }
 
-//       (item) =>
-//           item.product.id == productId,
-//     );
-
-//     if (index != -1) {
-
-//       if (cartItems[index].quantity > 1) {
-
-//         cartItems[index].quantity--;
-
+//   void decreaseQuantity(String id) {
+//     final i = cartItems.indexWhere((e) => e.product.id == id);
+//     if (i != -1) {
+//       if (cartItems[i].quantity > 1) {
+//         cartItems[i].quantity--;
 //       } else {
-
-//         removeItem(productId);
+//         removeItem(id);
 //       }
-
 //       update();
 //     }
 //   }
 
-//   /// TOTAL PRICE
-//   double get totalAmount {
+//   void clearCart() { cartItems.clear(); update(); }
 
-//     double total = 0;
+//   double get totalAmount =>
+//       cartItems.fold(0.0, (sum, e) => sum + e.totalPrice);
 
-//     for (var item in cartItems) {
-
-//       total += item.totalPrice;
-//     }
-
-//     return total;
-//   }
-
-//   /// TOTAL ITEMS
-//   int get totalItems {
-
-//     int total = 0;
-
-//     for (var item in cartItems) {
-
-//       total += item.quantity;
-//     }
-
-//     return total;
-//   }
+//   int get totalItems =>
+//       cartItems.fold(0, (sum, e) => sum + e.quantity);
 // }
-
 
 
 
 // lib/controllers/cart_controller.dart
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:grocery_app/core/services/guest_mode_service.dart';
+
 import 'package:grocery_app/data/models/cart_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 
 class CartController extends GetxController {
   List<CartModel> cartItems = [];
 
-  // void addToCart({required ProductModel product, required int quantity}) {
-  //   final i = cartItems.indexWhere((e) => e.product.id == product.id);
-  //   if (i != -1) {
-  //     cartItems[i].quantity += quantity;
-  //   } else {
-  //     cartItems.add(CartModel(product: product, quantity: quantity));
-  //   }
-  //   update();
-  // }
-  // lib/controllers/cart_controller.dart
-void addToCart({required ProductModel product, required int quantity}) {
-  // ── Double check stock ────────────────────────
-  if (product.stock <= 0 || !product.isAvailable) {
-    
-    return;
-  }
+  void addToCart({
+    required ProductModel product,
+    required int quantity,
+  }) {
+    // ── Guest check ───────────────────────────────────
+    if (Get.find<GuestService>().isGuest) {
+      GuestService.showLoginPrompt(
+          action: 'add items to your cart');
+      return;
+    }
 
-  final i = cartItems.indexWhere((e) => e.product.id == product.id);
-  if (i != -1) {
-    // Check if adding more would exceed stock
-    final newQty = cartItems[i].quantity + quantity;
-    if (newQty > product.stock) {
+    // ── Out of stock check ────────────────────────────
+    if (product.stock <= 0 || !product.isAvailable) {
       Get.snackbar(
-        '⚠️ Stock Limit',
-        'Only ${product.stock} units available for ${product.name}',
+        '❌ Out of Stock',
+        '${product.name} is currently unavailable',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFFFF9800),
+        backgroundColor: const Color(0xFFE53935),
         colorText: Colors.white,
         margin: const EdgeInsets.all(16),
         borderRadius: 12,
@@ -178,12 +118,29 @@ void addToCart({required ProductModel product, required int quantity}) {
       );
       return;
     }
-    cartItems[i].quantity += quantity;
-  } else {
-    cartItems.add(CartModel(product: product, quantity: quantity));
+
+    final i = cartItems.indexWhere((e) => e.product.id == product.id);
+    if (i != -1) {
+      final newQty = cartItems[i].quantity + quantity;
+      if (newQty > product.stock) {
+        Get.snackbar(
+          '⚠️ Stock Limit',
+          'Only ${product.stock} units available for ${product.name}',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: const Color(0xFFFF9800),
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(16),
+          borderRadius: 12,
+          duration: const Duration(seconds: 3),
+        );
+        return;
+      }
+      cartItems[i].quantity += quantity;
+    } else {
+      cartItems.add(CartModel(product: product, quantity: quantity));
+    }
+    update();
   }
-  update();
-}
 
   void removeItem(String id) {
     cartItems.removeWhere((e) => e.product.id == id);
@@ -192,7 +149,10 @@ void addToCart({required ProductModel product, required int quantity}) {
 
   void increaseQuantity(String id) {
     final i = cartItems.indexWhere((e) => e.product.id == id);
-    if (i != -1) { cartItems[i].quantity++; update(); }
+    if (i != -1) {
+      cartItems[i].quantity++;
+      update();
+    }
   }
 
   void decreaseQuantity(String id) {
@@ -207,7 +167,10 @@ void addToCart({required ProductModel product, required int quantity}) {
     }
   }
 
-  void clearCart() { cartItems.clear(); update(); }
+  void clearCart() {
+    cartItems.clear();
+    update();
+  }
 
   double get totalAmount =>
       cartItems.fold(0.0, (sum, e) => sum + e.totalPrice);

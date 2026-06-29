@@ -151,6 +151,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:grocery_app/controllers/profile_controllers.dart';
 import 'package:grocery_app/core/constants/appwrite_constants.dart';
 import 'package:grocery_app/core/routes/app_routes.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
@@ -164,12 +165,25 @@ class AuthController extends GetxController {
   bool isLoading       = false;
   bool isDeleting      = false;
 
+  final GoogleSignIn      _googleSignIn = GoogleSignIn();
+ 
+  // ── STATE ─────────────────────────────────────────────
+
+  bool isGoogleLoading = false; // google button loading
+
   User? get _user => _auth.currentUser;
 
   Map<String, String> get _appwriteHeaders => {
     'X-Appwrite-Project': AppwriteService.projectId,
     'Content-Type': 'application/json',
   };
+
+  void _reloadProfile() {
+  // If controller exists (shouldn't after delete, but just in case)
+  if (Get.isRegistered<ProfileController>()) {
+    Get.find<ProfileController>().loadUserData();
+  }
+}
 
   // ── LOGIN ─────────────────────────────────────────────
   Future<void> login({
@@ -181,6 +195,7 @@ class AuthController extends GetxController {
       update();
       await _auth.signInWithEmailAndPassword(
           email: email, password: password);
+          _reloadProfile();
       Get.offAllNamed(AppRoutes.navigation);
     } on FirebaseAuthException catch (e) {
       Get.snackbar('Error', e.message ?? 'Login failed');
@@ -230,6 +245,9 @@ class AuthController extends GetxController {
   // ── LOGOUT ────────────────────────────────────────────
   Future<void> logout() async {
     await _auth.signOut();
+      if (Get.isRegistered<ProfileController>()) {
+    Get.delete<ProfileController>(force: true);
+  }
     Get.offAllNamed(AppRoutes.login);
   }
 
@@ -253,6 +271,9 @@ class AuthController extends GetxController {
       // ✅ Step 3 — Delete Firebase Auth account
       await _user!.delete();
       print('✅ Firebase Auth account deleted');
+        if (Get.isRegistered<ProfileController>()) {
+    Get.delete<ProfileController>(force: true);
+  }
 
       Get.offAllNamed(AppRoutes.login);
       Get.snackbar(
@@ -423,22 +444,33 @@ class AuthController extends GetxController {
 
 
 Future<void> signInWithGoogle() async {
+  isGoogleLoading = true;
+  update();
+
   try {
-    isLoading = true;
-    update();
+    // ✅ Full cleanup before showing picker
+    try {
+      await _googleSignIn.disconnect();
+    } catch (_) {}
+    try {
+      await _googleSignIn.signOut();
+    } catch (_) {}
+    try {
+      await _auth.signOut();
+    } catch (_) {}
 
-    // ── Trigger the Google sign-in flow ──
-    final GoogleSignIn googleSignIn = GoogleSignIn();
-    final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+    // ✅ Small delay to let Firebase clear session fully
+    await Future.delayed(const Duration(milliseconds: 300));
 
-    // User cancelled the sign-in dialog
+    final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+
     if (googleUser == null) {
-      isLoading = false;
+      isGoogleLoading = false;
       update();
       return;
     }
 
-    // ── Await the authentication details — this is what was missing ──
+    // ✅ Force fresh auth tokens — don't use cached ones
     final GoogleSignInAuthentication googleAuth =
         await googleUser.authentication;
 
@@ -447,46 +479,114 @@ Future<void> signInWithGoogle() async {
     }
 
     final credential = GoogleAuthProvider.credential(
-      idToken: googleAuth.idToken,
+      idToken:     googleAuth.idToken,
       accessToken: googleAuth.accessToken,
     );
 
-    final userCredential =
-        await FirebaseAuth.instance.signInWithCredential(credential);
-
+    // ✅ Sign in to Firebase with the SELECTED account's credential
+    final userCredential = await _auth.signInWithCredential(credential);
     final user = userCredential.user;
-    if (user == null) {
-      throw Exception('Firebase sign-in returned a null user');
-    }
 
-    final doc = _firestore.collection('users').doc(user.uid);
-    final docSnapshot = await doc.get();
+    if (user == null) throw Exception('Firebase returned null user');
 
-    if (!docSnapshot.exists) {
+    print('✅ Signed in as: ${user.email}'); // verify correct account
+
+    // Save to Firestore if new user
+    final doc  = _firestore.collection('users').doc(user.uid);
+    final snap = await doc.get();
+
+    if (!snap.exists) {
       await doc.set({
-        'uid': user.uid,
-        'name': user.displayName ?? '',
-        'email': user.email ?? '',
-        'phone': user.phoneNumber ?? '',
-        'photoUrl': user.photoURL ?? '',
+        'uid':       user.uid,
+        'name':      user.displayName ?? '',
+        'email':     user.email ?? '',
+        'phone':     user.phoneNumber ?? '',
+        'photoUrl':  user.photoURL ?? '',
         'createdAt': FieldValue.serverTimestamp(),
       });
     }
+    _reloadProfile();
 
     Get.offAllNamed(AppRoutes.navigation);
-  } catch (e) {
+   
+
+  } on FirebaseAuthException catch (e) {
     Get.snackbar(
-      'Error',
-      e.toString(),
-      snackPosition: SnackPosition.BOTTOM,
+      'Google Sign In Failed',
+      _authErrorMessage(e.code),
       backgroundColor: const Color(0xFFE53935),
       colorText: Colors.white,
+      snackPosition: SnackPosition.BOTTOM,
+      margin: const EdgeInsets.all(16),
+      borderRadius: 12,
     );
+  } catch (e) {
+    Get.snackbar(
+      'Google Sign In Failed',
+      'Something went wrong. Please try again.',
+      backgroundColor: const Color(0xFFE53935),
+      colorText: Colors.white,
+      snackPosition: SnackPosition.BOTTOM,
+      margin: const EdgeInsets.all(16),
+      borderRadius: 12,
+    );
+    print('❌ Google Sign In: $e');
   } finally {
-    isLoading = false;
+    isGoogleLoading = false;
     update();
   }
 }
+
+   // ── FORGOT PASSWORD ───────────────────────────────────
+  Future<void> resetPassword(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+      print('✅ Password reset email sent to $email');
+    } on FirebaseAuthException catch (e) {
+      Get.snackbar(
+        'Error',
+        _authErrorMessage(e.code),
+        backgroundColor: const Color(0xFFE53935),
+        colorText: const Color(0xFFFFFFFF),
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(16),
+        borderRadius: 12,
+      );
+    } catch (e) {
+      Get.snackbar('Error', e.toString(),
+          backgroundColor: const Color(0xFFE53935),
+          colorText: const Color(0xFFFFFFFF),
+          snackPosition: SnackPosition.BOTTOM);
+    }
+  }
+
+
+  String _authErrorMessage(String code) {
+    switch (code) {
+      case 'user-not-found':
+        return 'No account found with this email';
+      case 'wrong-password':
+        return 'Incorrect password. Please try again';
+      case 'invalid-email':
+        return 'Please enter a valid email address';
+      case 'email-already-in-use':
+        return 'An account already exists with this email';
+      case 'weak-password':
+        return 'Password must be at least 6 characters';
+      case 'user-disabled':
+        return 'This account has been disabled';
+      case 'too-many-requests':
+        return 'Too many attempts. Please try again later';
+      case 'network-request-failed':
+        return 'No internet connection. Please check your network';
+      case 'invalid-credential':
+        return 'Invalid credentials. Please check and try again';
+      case 'account-exists-with-different-credential':
+        return 'Account exists with a different sign-in method';
+      default:
+        return 'Authentication failed. Please try again';
+    }
+  }
 
   Future<void> signInWithFacebook() async =>
       Get.snackbar('Coming Soon', 'Facebook Login not implemented yet');

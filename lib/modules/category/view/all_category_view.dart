@@ -60,14 +60,14 @@ class AllCategoriesView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Count
-            Text(
-              '${LocalCategories.all.length} categories available',
-              style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey[600],
-                  fontWeight: FontWeight.w500),
-            ),
-            const SizedBox(height: 16),
+            // Text(
+            //   '${LocalCategories.all.length} categories available',
+            //   style: TextStyle(
+            //       fontSize: 13,
+            //       color: Colors.grey[600],
+            //       fontWeight: FontWeight.w500),
+            // ),
+            // const SizedBox(height: 16),
 
             // Categories grid
             GridView.builder(

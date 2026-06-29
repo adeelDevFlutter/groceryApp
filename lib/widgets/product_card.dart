@@ -172,6 +172,7 @@ import 'package:grocery_app/core/helpers/appwrite_helper.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
+import 'package:grocery_app/modules/product/widgets/facourite_button.dart';
 
 
 import '../../modules/product/views/product_view.dart';
@@ -375,69 +376,37 @@ class VerticalProductCard extends StatelessWidget {
                   ),
                   // Favourite button
                   Positioned(
-                    top: 8,
-                    right: 8,
-                    child: GetBuilder<FavouritesController>(
-  builder: (favCtrl) {
-    final isFav = favCtrl.isFavourite(product.id);
-
-    return GestureDetector(
-      onTap: () {
-  favCtrl.toggleFavourite(product);
-
-  Get.snackbar(
-    isFav
-        ? "Removed"
-        : "Added",
-    isFav
-        ? "${product.name} removed from favourites"
-        : "${product.name} added to favourites",
-    snackPosition: SnackPosition.BOTTOM,
-  );
-  
-},
-
-
-      child: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.9),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          isFav
-              ? Icons.favorite
-              : Icons.favorite_border,
-          size: 16,
-          color: const Color(0xFFEF5350),
-        ),
-      ),
-    );
-  },
+  top: 8,
+  right: 8,
+  child: FavouriteButton(
+    product: product,
+    size: 32,
+    iconSize: 16,
+    favColor: const Color(0xFFEF5350),
+    unfavColor: const Color(0xFFEF5350), // your original always used this red, even unfavourited
+  ),
 ),
-                  ),
                   // Discount tag
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF4CAF50),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Text(
-                        '10% OFF',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
+                  // Positioned(
+                  //   top: 8,
+                  //   left: 8,
+                  //   child: Container(
+                  //     padding: const EdgeInsets.symmetric(
+                  //         horizontal: 8, vertical: 3),
+                  //     decoration: BoxDecoration(
+                  //       color: const Color(0xFF4CAF50),
+                  //       borderRadius: BorderRadius.circular(8),
+                  //     ),
+                  //     child: const Text(
+                  //       '10% OFF',
+                  //       style: TextStyle(
+                  //         color: Colors.white,
+                  //         fontSize: 9,
+                  //         fontWeight: FontWeight.w800,
+                  //       ),
+                  //     ),
+                  //   ),
+                  // ),
                 ],
               ),
             ),
@@ -507,4 +476,5 @@ class VerticalProductCard extends StatelessWidget {
       ),
     );
   }
+
 }

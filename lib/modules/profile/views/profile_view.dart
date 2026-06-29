@@ -770,7 +770,7 @@ class _ProfileViewState extends State<ProfileView>
         opacity: _fadeAnim,
         child: GetBuilder<ProfileController>(
           builder: (ctrl) => SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
+            physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
               children: [
                 _buildHeader(ctrl),

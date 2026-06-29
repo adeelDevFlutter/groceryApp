@@ -189,6 +189,7 @@ import 'package:grocery_app/controllers/favourate_controller.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/helpers/appwrite_helper.dart';
 import 'package:grocery_app/data/models/product_model.dart';
+import 'package:grocery_app/modules/product/widgets/facourite_button.dart';
 import '../../../controllers/product_controller.dart';
 
 
@@ -230,48 +231,26 @@ class ProductImageSlider extends StatelessWidget {
 ),
 
           // TOP BUTTONS
-          Positioned(
-            top: 60,
-            left: 20,
-            right: 20,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                circleButton(icon: Icons.arrow_back, onTap: () => Get.back()),
-                // Favourite button — reactive
-                GetBuilder<FavouritesController>(
-  builder: (favCtrl) {
-    final isFav = favCtrl.isFavourite(product.id);
-    return circleButton(
-      icon: isFav
-          ? Icons.favorite
-          : Icons.favorite_border,
-      iconColor: isFav
-          ? Colors.red        // ✅ red when favourited
-          : AppColors.black,  // ✅ black when not (was transparent)
-      onTap: () {
-        favCtrl.toggleFavourite(product);
-        Get.snackbar(
-          isFav ? '💔 Removed' : '❤️ Added',
-          isFav
-              ? '${product.name} removed from favourites'
-              : '${product.name} added to favourites',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: const Color(0xFF1A1A2E),  // ✅ fixed, was transparent
-          colorText: Colors.white,                    // ✅ fixed, was transparent
-          borderRadius: 20,
-          margin: const EdgeInsets.all(16),
-          duration: const Duration(seconds: 2),
-        );
-      },
-    );
-  },
-),
+       Positioned(
+  top: 60,
+  left: 20,
+  right: 20,
+  child: Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      circleButton(icon: Icons.arrow_back, onTap: () => Get.back()),
 
-             
-              ],
-            ),
-          ),
+      FavouriteButton(
+        product: product,
+        // size omitted → uses padding-based sizing, matches circleButton
+        padding: const EdgeInsets.all(12),
+        borderRadius: 18,
+        iconSize: 20,
+        unfavColor: AppColors.black,
+      ),
+    ],
+  ),
+),
 
           // DOTS
           Positioned(

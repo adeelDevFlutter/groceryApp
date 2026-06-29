@@ -68,17 +68,23 @@ class OrderRepository {
 
 Future<List<OrderModel>> getOrdersByUser(String userId) async {
   // Try Appwrite 1.9.5 JSON array format
-  final rawUrl =
-      '${AppwriteService.endpoint}'
-      '/databases/${AppwriteConstants.databaseId}'
-      '/collections/${AppwriteConstants.ordersCollectionId}'
-      '/documents'
-      '?queries[]=["equal","userId",["$userId"]]';
+  final baseUrl =
+    '${AppwriteService.endpoint}'
+    '/databases/${AppwriteConstants.databaseId}'
+    '/collections/${AppwriteConstants.ordersCollectionId}'
+    '/documents';
 
-  print('Orders raw URL: $rawUrl');
+final uri = Uri.parse(baseUrl).replace(
+  queryParameters: {
+    'queries[]': 'equal("userId","$userId")',
+  },
+);
 
-  final request = http.Request('GET', Uri.parse(Uri.encodeFull(rawUrl)));
-  request.headers.addAll(_headers);
+print(uri.toString());
+
+final request = http.Request('GET', uri);
+request.headers.addAll(_headers);
+
 
   final streamedResponse = await request.send();
   final response = await http.Response.fromStream(streamedResponse);

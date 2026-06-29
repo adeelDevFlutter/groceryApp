@@ -273,7 +273,9 @@ Future<bool> updateProfileFull({
   @override
   void onInit() {
     super.onInit();
+   
     loadUserData();
+    
   }
 
   // ── LOAD ──────────────────────────────────────────────
@@ -298,11 +300,25 @@ Future<bool> updateProfileFull({
   //   }
   // }
 
+  void _clearLocalData() {
+  name         = '';
+  email        = '';
+  phone        = '';
+  avatarUrl    = '';
+  // favoriteArea = '';
+  notificationsEnabled = true;
+  darkModeEnabled      = false;
+  selectedLanguage     = 'English';
+  update();
+}
+
   // ── LOAD ──────────────────────────────────────────────
+// ── LOAD ──────────────────────────────────────────────
 Future<void> loadUserData() async {
-  if (_user == null) return;          // no user = nothing to do
-  if (hasProfile) return;             // already loaded = skip
-  // ✅ Removed !_online check — Firestore reads from local cache when offline
+  if (_user == null) return;
+
+  // ✅ REMOVED: if (hasProfile) return; 
+  // This was the bug — it kept old account's data when switching accounts
 
   isLoading = true;
   update();
@@ -311,22 +327,23 @@ Future<void> loadUserData() async {
     final doc = await _firestore
         .collection('users')
         .doc(_user!.uid)
-        .get();                       // uses cache automatically when offline
+        .get();
 
     if (!doc.exists) return;
 
     final data = doc.data()!;
-    name  = data['name']  ?? '';
-    email = data['email'] ?? '';
-    phone = data['phone'] ?? '';
+    name      = data['name']      ?? '';
+    email     = data['email']     ?? '';
+    phone     = data['phone']     ?? '';
+    avatarUrl = data['avatarUrl'] ?? ''; // ✅ also load avatar
+    // favoriteArea = data['favoriteArea'] ?? ''; // if you added this field
   } catch (e) {
     print('❌ ProfileController: $e');
   } finally {
-    isLoading = false;                // ✅ always reset loading
+    isLoading = false;
     update();
   }
 }
-
   // ── REFRESH ───────────────────────────────────────────
   Future<void> refreshProfile() async {
     if (!_online) return;
@@ -372,6 +389,7 @@ Future<void> loadUserData() async {
   Future<void> logout() async {
     try {
       await _auth.signOut();
+      _clearLocalData();
       Get.offAllNamed('/login');
     } catch (e) {
       Get.snackbar('Error', e.toString());

@@ -621,6 +621,8 @@
 // lib/modules/home/views/home_view.dart
 import 'dart:async';
 
+import 'package:carousel_slider/carousel_options.dart';
+import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -791,8 +793,8 @@ Widget build(BuildContext context) {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _buildPromoBanner(),
-                                const SizedBox(height: 28),
+                                // _buildPromoBanner(),
+                                // const SizedBox(height: 28),
                                 // _buildQuickStats(),
                                 // const SizedBox(height: 28),
                                 _buildSectionHeader('Categories', 'See All',
@@ -811,11 +813,11 @@ Widget build(BuildContext context) {
                           const SizedBox(height: 16),
                           _buildPopularProducts(),
                           const SizedBox(height: 28),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            child: _buildOfferBanner(),
-                          ),
-                          const SizedBox(height: 28),
+                          // Padding(
+                          //   padding: const EdgeInsets.symmetric(horizontal: 20),
+                          //   child: _buildOfferBanner(),
+                          // ),
+                          // const SizedBox(height: 28),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 20),
                             child: _buildSectionHeader('All Products', 'See All',
@@ -1130,31 +1132,73 @@ Widget _buildSearchResults() {
 
 
   // ── POPULAR PRODUCTS ───────────────────────────────────────────
+  // Widget _buildPopularProducts() {
+  //   return SizedBox(
+  //     height: 260,
+  //     child: GetBuilder<ProductController>(
+  //       builder: (ctrl) {
+  //         final featured =
+  //             // ctrl.allProducts.where((p) => p.isFeatured).toList();
+  //             ctrl.allProducts
+  //   .where((p) => p.isFeatured)
+  //   .toList()
+  //   .reversed
+  //   .toList();
+  //         final toShow = featured.isNotEmpty ? featured : ctrl.allProducts;
+
+  //         if (toShow.isEmpty) {
+  //           return const Center(
+  //             child: CircularProgressIndicator(color: Color(0xFF4CAF50)),
+  //           );
+  //         }
+
+  //         return ListView.builder(
+  //           scrollDirection: Axis.horizontal,
+  //           padding: const EdgeInsets.only(left: 20),
+  //           itemCount: toShow.length,
+  //           itemBuilder: (_, i) => ProductCard(product: toShow[i]),
+  //         );
+  //       },
+  //     ),
+  //   );
+  // }
+
   Widget _buildPopularProducts() {
-    return SizedBox(
-      height: 260,
-      child: GetBuilder<ProductController>(
-        builder: (ctrl) {
-          final featured =
-              ctrl.allProducts.where((p) => p.isFeatured).toList();
-          final toShow = featured.isNotEmpty ? featured : ctrl.allProducts;
+  return SizedBox(
+    height: 260,
+    child: GetBuilder<ProductController>(
+      builder: (ctrl) {
+        final featured = ctrl.allProducts
+            .where((p) => p.isFeatured)
+            .toList();
 
-          if (toShow.isEmpty) {
-            return const Center(
-              child: CircularProgressIndicator(color: Color(0xFF4CAF50)),
-            );
-          }
-
-          return ListView.builder(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.only(left: 20),
-            itemCount: toShow.length,
-            itemBuilder: (_, i) => ProductCard(product: toShow[i]),
+        if (featured.isEmpty) {
+          return const Center(
+            child: CircularProgressIndicator(
+              color: Color(0xFF4CAF50),
+            ),
           );
-        },
-      ),
-    );
-  }
+        }
+
+        return CarouselSlider.builder(
+          itemCount: featured.length,
+          itemBuilder: (context, index, realIndex) {
+            return ProductCard(product: featured[index]);
+          },
+          options: CarouselOptions(
+            height: 260,
+            autoPlay: true,
+            autoPlayInterval: const Duration(seconds: 3),
+            autoPlayAnimationDuration: const Duration(milliseconds: 800),
+            enlargeCenterPage: false,
+            viewportFraction: 0.55,
+            enableInfiniteScroll: true,
+          ),
+        );
+      },
+    ),
+  );
+}
 
   // ── HEADER ─────────────────────────────────────────────────────
   Widget _buildHeader() {

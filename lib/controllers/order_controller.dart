@@ -169,7 +169,7 @@ class OrderController extends GetxController {
   bool isLoading = false;
   bool isPlacing = false;
 
-  OrderController(OrderRepository orderRepository);
+  // OrderController(OrderRepository orderRepository);
 
   User? get _user => FirebaseAuth.instance.currentUser;
 

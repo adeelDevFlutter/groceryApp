@@ -9,7 +9,7 @@ class CartBinding extends Bindings {
     // Register if not already registered by OrderBinding
     if (!Get.isRegistered<OrderController>()) {
       Get.lazyPut<OrderController>(
-        () => OrderController(OrderRepository()),
+        () => OrderController(),
       );
     }
   }

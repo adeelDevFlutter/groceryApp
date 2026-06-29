@@ -57,35 +57,35 @@ class FeaturedProductsView extends StatelessWidget {
           : Column(
               children: [
                 // Count bar
-                Container(
-                  color: Colors.white,
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF3E0),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Text('⚡ Best Deals',
-                            style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFFE65100))),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        '${featured.length} featured item${featured.length != 1 ? 's' : ''}',
-                        style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.grey[600],
-                            fontWeight: FontWeight.w500),
-                      ),
-                    ],
-                  ),
-                ),
+                // Container(
+                //   color: Colors.white,
+                //   padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                //   child: Row(
+                //     children: [
+                //       Container(
+                //         padding: const EdgeInsets.symmetric(
+                //             horizontal: 10, vertical: 4),
+                //         decoration: BoxDecoration(
+                //           color: const Color(0xFFFFF3E0),
+                //           borderRadius: BorderRadius.circular(20),
+                //         ),
+                //         child: const Text('⚡ Best Deals',
+                //             style: TextStyle(
+                //                 fontSize: 11,
+                //                 fontWeight: FontWeight.w700,
+                //                 color: Color(0xFFE65100))),
+                //       ),
+                //       const SizedBox(width: 10),
+                //       Text(
+                //         '${featured.length} featured item${featured.length != 1 ? 's' : ''}',
+                //         style: TextStyle(
+                //             fontSize: 13,
+                //             color: Colors.grey[600],
+                //             fontWeight: FontWeight.w500),
+                //       ),
+                //     ],
+                //   ),
+                // ),
                 // Grid
                 Expanded(
                   child: GridView.builder(
