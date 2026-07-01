@@ -136,6 +136,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/cart_controller.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
+import 'package:grocery_app/core/services/guest_mode_service.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 
 class AddToCartSection extends StatelessWidget {
@@ -196,28 +197,34 @@ class AddToCartSection extends StatelessWidget {
             Expanded(
               child: GestureDetector(
                 onTap: () {
+
+                   if (Get.find<GuestService>().isGuest) {
+    GuestService.showLoginPrompt(action: 'add items to cart');
+    return;
+  }
+                  
                   cartController.addToCart(
                     product:  product,
                     quantity: productController.quantity,
                   );
                   productController.resetQuantity();
                   if (product.stock <= 0 || !product.isAvailable) {
-                    Get.snackbar(
-                      '❌ Out of Stock',
-                      '${product.name} cannot be added — out of stock',
-                      snackPosition: SnackPosition.BOTTOM,
-                      backgroundColor: const Color(0xFFE53935),
-                      colorText: Colors.white,
-                      margin: const EdgeInsets.all(16),
-                      borderRadius: 12,
-                      duration: const Duration(seconds: 3),
-                    );
+                    // Get.snackbar(
+                    //   '❌ Out of Stock',
+                    //   '${product.name} cannot be added — out of stock',
+                    //   snackPosition: SnackPosition.TOP,
+                    //   backgroundColor: const Color(0xFFE53935),
+                    //   colorText: Colors.white,
+                    //   margin: const EdgeInsets.all(16),
+                    //   borderRadius: 12,
+                    //   duration: const Duration(seconds: 3),
+                    // );
                     return;
                   }
                   Get.snackbar(
                     '🛒 Added!',
                     '${product.name} added to cart',
-                    snackPosition: SnackPosition.BOTTOM,
+                    snackPosition: SnackPosition.TOP,
                     backgroundColor: const Color(0xFF4CAF50),
                     colorText: Colors.white,
                     borderRadius: 16,

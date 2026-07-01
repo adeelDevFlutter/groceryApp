@@ -208,7 +208,7 @@ class ConnectivityService extends GetxService {
         style: const TextStyle(color: Colors.white70, fontSize: 12),
       ),
       backgroundColor: color,
-      snackPosition: SnackPosition.BOTTOM,
+      snackPosition: SnackPosition.TOP,
       margin: const EdgeInsets.all(12),
       borderRadius: 12,
       duration: const Duration(seconds: 3),

@@ -66,6 +66,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:grocery_app/core/bindings/initial_binding.dart';
 import 'package:grocery_app/core/routes/app_pages.dart';
 import 'package:grocery_app/core/routes/app_routes.dart';
@@ -96,6 +97,7 @@ void main() async {
   // ✅ 2. Hive — fast, local, synchronous-ish
   await Hive.initFlutter();
   Hive.registerAdapter(ProductModelAdapter());
+   await GetStorage.init('credentials');
 
   // ✅ 3. Run app immediately — don't block on network calls
   runApp(const GroceryApp());

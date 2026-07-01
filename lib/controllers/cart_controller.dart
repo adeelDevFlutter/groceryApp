@@ -109,7 +109,7 @@ class CartController extends GetxController {
       Get.snackbar(
         '❌ Out of Stock',
         '${product.name} is currently unavailable',
-        snackPosition: SnackPosition.BOTTOM,
+        snackPosition: SnackPosition.TOP,
         backgroundColor: const Color(0xFFE53935),
         colorText: Colors.white,
         margin: const EdgeInsets.all(16),

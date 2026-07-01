@@ -122,48 +122,51 @@ class _AppSearchBarState extends State<AppSearchBar>
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: widget.margin,
-      height: 50,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+    return TapRegion(
+    onTapOutside: (_) => FocusScope.of(context).unfocus(),
+      child: Container(
+        margin: widget.margin,
+        height: 50,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: TextField(
+          controller: _controller,
+          readOnly: widget.readOnly,
+          onTap: widget.onTap,
+          onChanged: widget.onChanged,
+          decoration: InputDecoration(
+            hintText: _isListening ? 'Listening...' : widget.hintText,
+            border: InputBorder.none,
+            prefixIcon: Icon(Icons.search, color: Colors.grey.shade400),
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_controller.text.isNotEmpty)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      _controller.clear();
+                      widget.onChanged?.call('');
+                    },
+                    child: Icon(Icons.close_rounded,
+                        color: Colors.grey.shade400, size: 18),
+                  ),
+                if (widget.showMic) const SizedBox(width: 4),
+                if (widget.showMic) _buildMicButton(),
+                const SizedBox(width: 6),
+              ],
+            ),
+            contentPadding: const EdgeInsets.symmetric(vertical: 15),
           ),
-        ],
-      ),
-      child: TextField(
-        controller: _controller,
-        readOnly: widget.readOnly,
-        onTap: widget.onTap,
-        onChanged: widget.onChanged,
-        decoration: InputDecoration(
-          hintText: _isListening ? 'Listening...' : widget.hintText,
-          border: InputBorder.none,
-          prefixIcon: Icon(Icons.search, color: Colors.grey.shade400),
-          suffixIcon: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_controller.text.isNotEmpty)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    _controller.clear();
-                    widget.onChanged?.call('');
-                  },
-                  child: Icon(Icons.close_rounded,
-                      color: Colors.grey.shade400, size: 18),
-                ),
-              if (widget.showMic) const SizedBox(width: 4),
-              if (widget.showMic) _buildMicButton(),
-              const SizedBox(width: 6),
-            ],
-          ),
-          contentPadding: const EdgeInsets.symmetric(vertical: 15),
         ),
       ),
     );
