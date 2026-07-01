@@ -242,6 +242,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/auth_controllers.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
+import 'package:grocery_app/core/constants/app_dialogues.dart';
 import 'package:grocery_app/core/routes/app_routes.dart';
 import 'package:grocery_app/core/services/guest_mode_service.dart';
 
@@ -297,10 +298,13 @@ class AppDrawer extends StatelessWidget {
                   },
                 ),
                 _tile(
-                  icon:  Icons.star_outline_rounded,
-                  title: 'Rate Our App',
-                  onTap: () => Get.back(),
-                ),
+  icon:  Icons.star_outline_rounded,
+  title: 'Rate Our App',
+  onTap: () {
+    Get.back();
+    Get.toNamed('/rate-us');
+  },
+),
 
                 // ── Hidden for guests ──────────────────
                 Obx(() {
@@ -321,7 +325,7 @@ class AppDrawer extends StatelessWidget {
                         textColor: Colors.red,
                         onTap: () {
                           Get.back();
-                          _showDeleteAccountDialog();
+                          AppDialogs.showDeleteAccountDialog();
                         },
                       ),
                       _tile(
@@ -513,43 +517,43 @@ class AppDrawer extends StatelessWidget {
     );
   }
 
-  void _showDeleteAccountDialog() {
-    Get.dialog(
-      AlertDialog(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          '⚠️ Delete Account',
-          style: TextStyle(
-              fontWeight: FontWeight.w800, fontSize: 16),
-        ),
-        content: const Text(
-          'This will permanently delete your account, all your orders, '
-          'and personal data. This action cannot be undone.',
-          style: TextStyle(
-              color: Colors.grey, fontSize: 13, height: 1.5),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: const Text('Cancel',
-                style: TextStyle(
-                    color: Colors.grey,
-                    fontWeight: FontWeight.w600)),
-          ),
-          TextButton(
-            onPressed: () {
-              Get.back();
-              Get.find<AuthController>().deleteAccount();
-            },
-            child: const Text('Delete',
-                style: TextStyle(
-                    color: Color(0xFFE53935),
-                    fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
-      barrierDismissible: false,
-    );
-  }
+  // void _showDeleteAccountDialog() {
+  //   Get.dialog(
+  //     AlertDialog(
+  //       shape: RoundedRectangleBorder(
+  //           borderRadius: BorderRadius.circular(20)),
+  //       title: const Text(
+  //         '⚠️ Delete Account',
+  //         style: TextStyle(
+  //             fontWeight: FontWeight.w800, fontSize: 16),
+  //       ),
+  //       content: const Text(
+  //         'This will permanently delete your account, all your orders, '
+  //         'and personal data. This action cannot be undone.',
+  //         style: TextStyle(
+  //             color: Colors.grey, fontSize: 13, height: 1.5),
+  //       ),
+  //       actions: [
+  //         TextButton(
+  //           onPressed: () => Get.back(),
+  //           child: const Text('Cancel',
+  //               style: TextStyle(
+  //                   color: Colors.grey,
+  //                   fontWeight: FontWeight.w600)),
+  //         ),
+  //         TextButton(
+  //           onPressed: () {
+  //             Get.back();
+  //             Get.find<AuthController>().deleteAccount();
+  //           },
+  //           child: const Text('Delete',
+  //               style: TextStyle(
+  //                   color: Color(0xFFE53935),
+  //                   fontWeight: FontWeight.w700)),
+  //         ),
+  //       ],
+  //     ),
+  //     barrierDismissible: false,
+  //   );
+  // }-
 }

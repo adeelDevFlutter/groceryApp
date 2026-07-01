@@ -492,4 +492,97 @@ class ProductRepository {
               d as Map<String, dynamic>, d['\$id'] as String))
         .toList();
   }
+
+  // lib/data/repositories/product_repository.dart
+// Add this method:
+
+// Future<List<ProductModel>> searchProducts(String query) async {
+//   try {
+//     // Appwrite supports search with 'search' query method
+//     final uri = _buildUri(queries: [
+//       jsonEncode({'method': 'search', 'attribute': 'name', 'values': [query]}),
+//       jsonEncode({'method': 'limit', 'values': [100]}),
+//     ]);
+
+//     print('🔍 Searching Appwrite for: $query');
+//     final response = await http.get(uri, headers: _headers);
+//     final results  = _parse(response);
+//     print('✅ Search found ${results.length} results');
+//     return results;
+//   } catch (e) {
+//     print('❌ Search error: $e — falling back to local');
+//     // Offline fallback — search Hive cache
+//     return _local.loadProducts()
+//         .where((p) =>
+//             p.name.toLowerCase().contains(query.toLowerCase()) ||
+//             p.description.toLowerCase().contains(query.toLowerCase()))
+//         .toList();
+//   }
+// }
+
+
+// lib/data/repositories/product_repository.dart
+
+// ── SEARCH WITH OPTIONAL SORT ─────────────────────────
+Future<List<ProductModel>> searchProducts(String query) async {
+  try {
+    final uri = _buildUri(queries: [
+      jsonEncode({'method': 'search', 'attribute': 'name', 'values': [query]}),
+      jsonEncode({'method': 'limit', 'values': [100]}),
+    ]);
+    final response = await http.get(uri, headers: _headers);
+    return _parse(response);
+  } catch (e) {
+    final lower = query.toLowerCase();
+    return _local.loadProducts()
+        .where((p) => p.name.toLowerCase().contains(lower))
+        .toList();
+  }
+}
+
+// ── FETCH ALL WITH SERVER-SIDE SORT ──────────────────
+// Loops all pages until exhausted — returns every product sorted
+Future<List<ProductModel>> getAllSorted({
+  required String orderAttr,   // 'price' or 'name'
+  required bool   ascending,
+}) async {
+  final all    = <ProductModel>[];
+  int   offset = 0;
+
+  while (true) {
+    final uri = _buildUri(queries: [
+      jsonEncode({
+        'method':    ascending ? 'orderAsc' : 'orderDesc',
+        'attribute': orderAttr,
+      }),
+      jsonEncode({'method': 'limit',  'values': [100]}),
+      jsonEncode({'method': 'offset', 'values': [offset]}),
+    ]);
+
+    final response = await http.get(uri, headers: _headers);
+    final page     = _parse(response);
+
+    if (page.isEmpty) break;
+    all.addAll(page);
+    if (page.length < 100) break;
+    offset += page.length;
+  }
+
+  print('✅ getAllSorted(${ascending ? 'asc' : 'desc'} $orderAttr): ${all.length} products');
+  return all;
+}
+
+// ── FETCH ALL BY NAME A-Z ─────────────────────────────
+Future<List<ProductModel>> getAllByName() =>
+    getAllSorted(orderAttr: 'name', ascending: true);
+
+// ── FETCH ALL BY PRICE ASC ────────────────────────────
+Future<List<ProductModel>> getAllByPriceAsc() =>
+    getAllSorted(orderAttr: 'price', ascending: true);
+
+// ── FETCH ALL BY PRICE DESC ───────────────────────────
+Future<List<ProductModel>> getAllByPriceDesc() =>
+    getAllSorted(orderAttr: 'price', ascending: false);
+
+
 }

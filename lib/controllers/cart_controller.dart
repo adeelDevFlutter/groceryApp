@@ -85,6 +85,7 @@
 // lib/controllers/cart_controller.dart
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:grocery_app/core/constants/app_dialogues.dart';
 import 'package:grocery_app/core/services/guest_mode_service.dart';
 
 import 'package:grocery_app/data/models/cart_model.dart';
@@ -99,8 +100,7 @@ class CartController extends GetxController {
   }) {
     // ── Guest check ───────────────────────────────────
     if (Get.find<GuestService>().isGuest) {
-      GuestService.showLoginPrompt(
-          action: 'add items to your cart');
+      AppDialogs.showLoginRequired(action: 'add items to your cart');
       return;
     }
 

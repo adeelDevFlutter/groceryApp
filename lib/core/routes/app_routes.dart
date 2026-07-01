@@ -13,7 +13,7 @@ static const profile = '/profile';
 static const productView = '/product-view';
 static const cart = '/cart';
 static const editProfile = '/edit-profile';
-
+static const rateUs = '/rate-us';
 static const about   = '/about';
 static const terms   = '/terms';
 static const privacy = '/privacy';

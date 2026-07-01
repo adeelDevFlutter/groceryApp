@@ -219,6 +219,8 @@ Future<File?> pickImage(ImageSource source) async {
   }
 }
 
+
+
 // ── UPDATE PROFILE (name, phone, email, avatarUrl) ────
 Future<bool> updateProfileFull({
   required String name,
@@ -238,7 +240,7 @@ Future<bool> updateProfileFull({
     // (No Firebase Storage — encode locally)
     if (imageFile != null) {
       final bytes = await imageFile.readAsBytes();
-      newAvatarUrl = base64Encode(bytes);
+      newAvatarUrl = base64Encode(bytes); 
     }
 
     await _firestore.collection('users').doc(_user!.uid).set({

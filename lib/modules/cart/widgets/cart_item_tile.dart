@@ -308,7 +308,7 @@ SizedBox(
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  "\$${item.product.price}",
+                  "Rs ${item.product.price}",
                   style: const TextStyle(
                     color: Colors.green,
                     fontSize: 16,

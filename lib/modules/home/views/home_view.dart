@@ -654,6 +654,8 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   final TextEditingController _searchTextCtrl = TextEditingController();
   List<ProductModel> _searchResults = [];
   bool _isSearching = false;
+  bool _searchLoading = false;
+  
 
   @override
   void initState() {
@@ -689,23 +691,73 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   }
 
   // ── SEARCH LOGIC — same matching/sorting as SearchView ──
-  void _onSearchChanged(String query) {
-    final q = query.trim();
-    if (q.isEmpty) {
-      setState(() {
-        _isSearching = false;
-        _searchResults = [];
-      });
-      return;
+  // void _onSearchChanged(String query) {
+  //   final q = query.trim();
+  //   if (q.isEmpty) {
+  //     setState(() {
+  //       _isSearching = false;
+  //       _searchResults = [];
+  //     });
+  //     return;
+  //   }
+
+  //   final lower = q.toLowerCase();
+  //   final results = _productCtrl.allProducts.where((p) {
+  //     return p.name.toLowerCase().contains(lower) ||
+  //         p.description.toLowerCase().contains(lower) ||
+  //         p.unit.toLowerCase().contains(lower);
+  //   }).toList();
+
+  //   results.sort((a, b) {
+  //     final aName = a.name.toLowerCase();
+  //     final bName = b.name.toLowerCase();
+  //     if (aName == lower && bName != lower) return -1;
+  //     if (bName == lower && aName != lower) return 1;
+  //     if (aName.startsWith(lower) && !bName.startsWith(lower)) return -1;
+  //     if (bName.startsWith(lower) && !aName.startsWith(lower)) return 1;
+  //     return aName.compareTo(bName);
+  //   });
+
+  //   setState(() {
+  //     _isSearching = true;
+  //     _searchResults = results;
+  //   });
+  // }
+  // Replace the existing _onSearchChanged method:
+Future<void> _onSearchChanged(String query) async {
+  final q = query.trim();
+
+  if (q.isEmpty) {
+    setState(() {
+      _isSearching   = false;
+      _searchResults = [];
+      _searchLoading = false;
+    });
+    return;
+  }
+
+  setState(() {
+    _isSearching   = true;
+    _searchLoading = true;
+    _searchResults = [];
+  });
+
+  try {
+    List<ProductModel> results;
+
+    if (Get.find<ConnectivityService>().isOnline.value) {
+      // ── Online: search ALL products from Appwrite ──
+      results = await _productCtrl.searchFromAppwrite(q);
+    } else {
+      // ── Offline: search Hive cache ─────────────────
+      final lower = q.toLowerCase();
+      results = _productCtrl.allProducts.where((p) =>
+          p.name.toLowerCase().contains(lower) ||
+          p.description.toLowerCase().contains(lower)).toList();
     }
 
+    // Sort — exact match first
     final lower = q.toLowerCase();
-    final results = _productCtrl.allProducts.where((p) {
-      return p.name.toLowerCase().contains(lower) ||
-          p.description.toLowerCase().contains(lower) ||
-          p.unit.toLowerCase().contains(lower);
-    }).toList();
-
     results.sort((a, b) {
       final aName = a.name.toLowerCase();
       final bName = b.name.toLowerCase();
@@ -717,10 +769,13 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
     });
 
     setState(() {
-      _isSearching = true;
       _searchResults = results;
+      _searchLoading = false;
     });
+  } catch (e) {
+    setState(() => _searchLoading = false);
   }
+}
 
   void _clearSearch() {
     _searchTextCtrl.clear();
@@ -738,6 +793,8 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
     _scrollTopSub?.cancel();
     super.dispose();
   }
+
+ 
 
  @override
 Widget build(BuildContext context) {
@@ -841,28 +898,135 @@ Widget build(BuildContext context) {
   );
 }
 
+// Widget _buildSearchResults() {
+//   return Padding(
+//     padding: const EdgeInsets.symmetric(horizontal: 20),
+//     child: Column(
+//       crossAxisAlignment: CrossAxisAlignment.start,
+//       children: [
+//         // ── RESULT COUNT + CLEAR BUTTON ──────────────────
+//         Padding(
+//           padding: const EdgeInsets.symmetric(vertical: 12),
+//           child: Row(
+//             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//             children: [
+//               Expanded(
+//                 child: Text(
+//                   '${_searchResults.length} result${_searchResults.length != 1 ? 's' : ''} for "${_searchTextCtrl.text.trim()}"',
+//                   style: const TextStyle(
+//                     fontSize: 13,
+//                     fontWeight: FontWeight.w600,
+//                     color: Colors.grey,
+//                   ),
+//                   overflow: TextOverflow.ellipsis,
+//                 ),
+//               ),
+//               GestureDetector(
+//                 onTap: _clearSearch,
+//                 child: Container(
+//                   margin: const EdgeInsets.only(left: 8),
+//                   padding: const EdgeInsets.symmetric(
+//                       horizontal: 10, vertical: 4),
+//                   decoration: BoxDecoration(
+//                     color: const Color(0xFFFFEBEE),
+//                     borderRadius: BorderRadius.circular(20),
+//                   ),
+//                   child: const Row(
+//                     mainAxisSize: MainAxisSize.min,
+//                     children: [
+//                       Icon(Icons.close_rounded,
+//                           size: 12, color: Color(0xFFE53935)),
+//                       SizedBox(width: 4),
+//                       Text(
+//                         'Clear',
+//                         style: TextStyle(
+//                           fontSize: 11,
+//                           fontWeight: FontWeight.w600,
+//                           color: Color(0xFFE53935),
+//                         ),
+//                       ),
+//                     ],
+//                   ),
+//                 ),
+//               ),
+//             ],
+//           ),
+//         ),
+
+//         // ── EMPTY STATE ───────────────────────────────────
+//         if (_searchResults.isEmpty)
+//           Padding(
+//             padding: const EdgeInsets.symmetric(vertical: 30),
+//             child: Center(
+//               child: Column(
+//                 children: [
+//                   const Text('😔', style: TextStyle(fontSize: 48)),
+//                   const SizedBox(height: 12),
+//                   Text(
+//                     'No products found for "${_searchTextCtrl.text.trim()}"',
+//                     textAlign: TextAlign.center,
+//                     style: const TextStyle(color: Colors.grey, fontSize: 14),
+//                   ),
+//                 ],
+//               ),
+//             ),
+//           )
+//         else
+//           GridView.builder(
+//             shrinkWrap: true,
+//             physics: const NeverScrollableScrollPhysics(),
+//             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+//               crossAxisCount: 2,
+//               childAspectRatio: 0.75,
+//               crossAxisSpacing: 14,
+//               mainAxisSpacing: 14,
+//             ),
+//             itemCount: _searchResults.length,
+//             itemBuilder: (_, i) =>
+//                 VerticalProductCard(product: _searchResults[i]),
+//           ),
+//       ],
+//     ),
+//   );
+// }
+
+
 Widget _buildSearchResults() {
   return Padding(
     padding: const EdgeInsets.symmetric(horizontal: 20),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ── RESULT COUNT + CLEAR BUTTON ──────────────────
+        // Count + clear
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Text(
-                  '${_searchResults.length} result${_searchResults.length != 1 ? 's' : ''} for "${_searchTextCtrl.text.trim()}"',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
+                child: _searchLoading
+                    ? const Row(
+                        children: [
+                          SizedBox(
+                            width: 14, height: 14,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFF4CAF50)),
+                          ),
+                          SizedBox(width: 8),
+                          Text('Searching all products...',
+                              style: TextStyle(
+                                  color: Colors.grey, fontSize: 13)),
+                        ],
+                      )
+                    : Text(
+                        '${_searchResults.length} result${_searchResults.length != 1 ? 's' : ''} for "${_searchTextCtrl.text.trim()}"',
+                        style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.grey),
+                        overflow: TextOverflow.ellipsis,
+                      ),
               ),
               GestureDetector(
                 onTap: _clearSearch,
@@ -880,14 +1044,11 @@ Widget _buildSearchResults() {
                       Icon(Icons.close_rounded,
                           size: 12, color: Color(0xFFE53935)),
                       SizedBox(width: 4),
-                      Text(
-                        'Clear',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFE53935),
-                        ),
-                      ),
+                      Text('Clear',
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFE53935))),
                     ],
                   ),
                 ),
@@ -896,29 +1057,42 @@ Widget _buildSearchResults() {
           ),
         ),
 
-        // ── EMPTY STATE ───────────────────────────────────
-        if (_searchResults.isEmpty)
+        // Loading spinner
+        if (_searchLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(
+              child: CircularProgressIndicator(
+                  color: Color(0xFF4CAF50)),
+            ),
+          )
+        // Empty state
+        else if (_searchResults.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 30),
             child: Center(
               child: Column(
                 children: [
-                  const Text('😔', style: TextStyle(fontSize: 48)),
+                  const Text('😔',
+                      style: TextStyle(fontSize: 48)),
                   const SizedBox(height: 12),
                   Text(
                     'No products found for "${_searchTextCtrl.text.trim()}"',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.grey, fontSize: 14),
+                    style: const TextStyle(
+                        color: Colors.grey, fontSize: 14),
                   ),
                 ],
               ),
             ),
           )
+        // Results grid
         else
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate:
+                const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               childAspectRatio: 0.75,
               crossAxisSpacing: 14,
@@ -1285,6 +1459,8 @@ Widget _buildSearchResults() {
   //     ),
   //   );
   // }
+
+  
 
   // ── PROMO BANNER ───────────────────────────────────────────────
   Widget _buildPromoBanner() {

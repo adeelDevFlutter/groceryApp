@@ -689,7 +689,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
+import 'package:grocery_app/core/constants/app_dialogues.dart';
 import 'package:grocery_app/core/routes/app_routes.dart';
+import 'package:grocery_app/core/services/guest_mode_service.dart';
 
 class ProfileView extends StatefulWidget {
   const ProfileView({super.key});
@@ -752,16 +754,25 @@ class _ProfileViewState extends State<ProfileView>
                 borderRadius: BorderRadius.circular(20),
               ),
               child: GestureDetector(
-                onTap: () => Get.toNamed(AppRoutes.editProfile),
-                child: const Text(
-                  'Edit',
-                  style: TextStyle(
-                    color: Color(0xFF4CAF50),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+  onTap: () {
+    if (Get.find<GuestService>().isGuest) {
+      AppDialogs.showLoginRequired(
+        action: 'edit your profile',
+      );
+      return;
+    }
+
+    Get.toNamed(AppRoutes.editProfile);
+  },
+  child: const Text(
+    'Edit',
+    style: TextStyle(
+      color: Color(0xFF4CAF50),
+      fontSize: 12,
+      fontWeight: FontWeight.w700,
+    ),
+  ),
+),
             ),
           ),
         ],
@@ -1100,33 +1111,8 @@ class _ProfileViewState extends State<ProfileView>
   // ── LOGOUT ────────────────────────────────────────────
   Widget _logoutButton(ProfileController ctrl) {
     return GestureDetector(
-      onTap: () => Get.dialog(
-        AlertDialog(
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20)),
-          title: const Text('Log Out?',
-              style:
-                  TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          content: const Text(
-            'Are you sure you want to log out?',
-            style: TextStyle(color: Colors.grey, fontSize: 13),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Get.back(),
-              child: const Text('Cancel',
-                  style: TextStyle(color: Colors.grey)),
-            ),
-            TextButton(
-              onPressed: () { Get.back(); ctrl.logout(); },
-              child: const Text('Log Out',
-                  style: TextStyle(
-                      color: Color(0xFFE53935),
-                      fontWeight: FontWeight.w700)),
-            ),
-          ],
-        ),
-      ),
+      onTap: () => AppDialogs.showLogoutDialog(),
+      
       child: Container(
         width: double.infinity,
         height: 54,

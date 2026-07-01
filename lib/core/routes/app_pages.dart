@@ -16,6 +16,7 @@ import 'package:grocery_app/modules/orders/view/order_view.dart';
 import 'package:grocery_app/modules/pages/about_view.dart';
 import 'package:grocery_app/modules/pages/faq_view.dart';
 import 'package:grocery_app/modules/pages/privacy_view.dart';
+import 'package:grocery_app/modules/pages/rate_us_view.dart';
 import 'package:grocery_app/modules/pages/terms_view.dart';
 import 'package:grocery_app/modules/product/views/all_product_view.dart';
 import 'package:grocery_app/modules/product/views/featured_products_view.dart';
@@ -112,6 +113,7 @@ GetPage(
 GetPage(name: AppRoutes.terms,   page: () => const TermsView()),
 GetPage(name: AppRoutes.privacy, page: () => const PrivacyView()),
 GetPage(name: AppRoutes.faqs,    page: () => const FaqsView()),
+GetPage(name: '/rate-us', page: () => const RateUsView()),
 GetPage(name: '/search', page: () => const SearchView()),
 GetPage(name: AppRoutes.featuredProducts, page: () => const FeaturedProductsView()),
 GetPage(name: AppRoutes.allProducts,      page: () => const AllProductsView()),

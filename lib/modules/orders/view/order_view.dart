@@ -224,7 +224,7 @@ class _OrderCard extends StatelessWidget {
                               fontWeight: FontWeight.w600),
                         ),
                         Text(
-                          'x${item.quantity}  ·  \$${item.subtotal.toStringAsFixed(0)}',
+                          'x${item.quantity}  ·  Rs ${item.subtotal.toStringAsFixed(0)}',
                           style: const TextStyle(
                               color: Colors.grey, fontSize: 13),
                         ),
@@ -249,7 +249,7 @@ class _OrderCard extends StatelessWidget {
                   style: const TextStyle(color: Colors.grey),
                 ),
                 Text(
-                  'Total: \$${order.totalAmount.toStringAsFixed(0)}',
+                  'Total: Rs ${order.totalAmount.toStringAsFixed(0)}',
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,

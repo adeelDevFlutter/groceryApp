@@ -283,7 +283,7 @@ AppNetworkImage(
 
                       Text(
 
-                        "\$${product.price}",
+                        "Rs ${product.price}",
 
                         style: const TextStyle(
                           color: Colors.green,
@@ -448,7 +448,7 @@ class VerticalProductCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '\$${product.price}',
+                          'Rs ${product.price}',
                           style: const TextStyle(
                             color: Color(0xFF2E7D32),
                             fontSize: 16,

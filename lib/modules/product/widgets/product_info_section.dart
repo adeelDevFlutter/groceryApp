@@ -324,7 +324,7 @@ class ProductInfoSection extends StatelessWidget {
                 ),
               ),
               Text(
-                '\$${product.price.toStringAsFixed(0)}',
+                'Rs ${product.price.toStringAsFixed(0)}',
                 style: const TextStyle(
                   fontSize: 28,
                   color: Color(0xFF4CAF50),

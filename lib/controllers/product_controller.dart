@@ -574,6 +574,7 @@
 
 
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
@@ -588,8 +589,13 @@ class ProductController extends GetxController {
   ProductController(this._repo, this._connectivity);
 
   List<ProductModel> allProducts     = [];
+  
   List<ProductModel> displayProducts = [];
   CategoryModel?     selectedCategory;
+  List<ProductModel> searchResults  = [];
+bool isSearching                  = false;
+bool isSearchLoading              = false;
+String currentQuery               = '';
 
   bool isLoading     = false;
   bool isLoadingMore = false;
@@ -601,6 +607,11 @@ class ProductController extends GetxController {
   int    quantity         = 1;
   int    currentImage     = 0;
   String currentProductId = '';
+  List<ProductModel> sortedResults   = [];
+bool isSortLoading                 = false;
+String activeSort                  = 'default';
+bool _isSyncing = false;
+  
 
   bool get _online => _connectivity.isOnline.value;
 
@@ -612,101 +623,197 @@ class ProductController extends GetxController {
   }
 
   // ── CONNECTIVITY ──────────────────────────────────────
-  void _onConnectivityChanged(bool online) {
-    if (!online) { isOffline = true; update(); return; }
-    isOffline = false;
-    // Back online — reload fresh first page only
-    allProducts.isEmpty ? loadInitial() : _refreshFirstPage();
-  }
+  // void _onConnectivityChanged(bool online) {
+  //   if (!online) { isOffline = true; update(); return; }
+  //   isOffline = false;
+  //   // Back online — reload fresh first page only
+  //   allProducts.isEmpty ? loadInitial() : _refreshFirstPage();
+  // }
 
+void _onConnectivityChanged(bool online) {
+  if (!online) { isOffline = true; update(); return; }
+  isOffline = false;
+  if (allProducts.isEmpty) {
+    loadInitial();
+  } else if (!_isSyncing) {
+    // Only refresh if not mid-pagination
+    _refreshFirstPage();
+  }
+}
   
 
   // ── INITIAL LOAD ──────────────────────────────────────
-  Future<void> loadInitial() async {
-    _offset = 0;
-    hasMore = true;
+  // Future<void> loadInitial() async {
+  //   _offset = 0;
+  //   hasMore = true;
 
-    if (_online) {
-      // ✅ Online: show cache instantly then replace with fresh
-      final cached = _repo.loadFromLocal();
-      if (cached.isNotEmpty) {
-        _setProducts(cached);
-      } else {
-        isLoading = true;
-        update();
-      }
+  //   if (_online) {
+  //     // ✅ Online: show cache instantly then replace with fresh
+  //     final cached = _repo.loadFromLocal();
+  //     if (cached.isNotEmpty) {
+  //       _setProducts(cached);
+  //     } else {
+  //       isLoading = true;
+  //       update();
+  //     }
 
-      try {
-        final fresh = await _repo.getFirstPage();
-        if (fresh.isNotEmpty) _setProducts(fresh);
-      } catch (e) {
-        print('❌ loadInitial remote: $e');
-      } finally {
-        isLoading = false;
-        update();
-      }
-    } else {
-      // ✅ Offline: show cache only
-      isOffline = true;
-      final cached = _repo.loadFromLocal();
-      if (cached.isNotEmpty) {
-        _setProducts(cached);
-        hasMore = false; // no pagination offline
-      } else {
-        isLoading = false;
-      }
-      update();
-    }
+  //     try {
+  //       final fresh = await _repo.getFirstPage();
+  //       if (fresh.isNotEmpty) _setProducts(fresh);
+  //     } catch (e) {
+  //       print('❌ loadInitial remote: $e');
+  //     } finally {
+  //       isLoading = false;
+  //       update();
+  //     }
+  //   } else {
+  //     // ✅ Offline: show cache only
+  //     isOffline = true;
+  //     final cached = _repo.loadFromLocal();
+  //     if (cached.isNotEmpty) {
+  //       _setProducts(cached);
+  //       hasMore = false; // no pagination offline
+  //     } else {
+  //       isLoading = false;
+  //     }
+  //     update();
+  //   }
+  // }
+
+ // product_controller.dart — replace loadInitial() with this:
+Future<void> loadInitial() async {
+  _offset = 0;
+  hasMore = true;
+
+  // Step 1 — show cache instantly (zero delay)
+  final cached = _repo.loadFromLocal();
+  if (cached.isNotEmpty) {
+    _setProducts(cached);
+    print('📦 Showing ${cached.length} cached products instantly');
+  } else {
+    isLoading = true;
+    update();
   }
 
-  // Silent first-page refresh when coming back online
-  Future<void> _refreshFirstPage() async {
+  // Step 2 — fetch fresh from remote (normal async, no isolate)
+  if (_online) {
     try {
       final fresh = await _repo.getFirstPage();
-      if (fresh.isNotEmpty) {
-        // Only reset if on first page still
-        if (_offset <= ProductRepository.pageSize) {
-          _setProducts(fresh);
-        }
-      }
-    } catch (_) {}
-  }
-
-  // ── LOAD MORE ─────────────────────────────────────────
-  Future<void> loadMore() async {
-    if (isLoadingMore || !hasMore || selectedCategory != null) return;
-    if (!_online) { hasMore = false; update(); return; }
-
-    isLoadingMore = true;
-    update();
-
-    try {
-      final page = await _repo.getPage(_offset);
-
-      if (page.isEmpty) {
-        hasMore = false;
-      } else {
-        final seen  = allProducts.map((p) => p.id).toSet();
-        final fresh = page.where((p) => !seen.contains(p.id)).toList();
-
-        if (fresh.isNotEmpty) {
-          allProducts.addAll(fresh);
-          displayProducts.addAll(fresh);
-          _offset += fresh.length;
-          hasMore  = page.length >= ProductRepository.pageSize;
-          print('✅ +${fresh.length} — total ${allProducts.length}');
-        } else {
-          hasMore = false;
-        }
-      }
+      if (fresh.isNotEmpty) _setProducts(fresh);
     } catch (e) {
-      print('❌ loadMore: $e');
-      hasMore = false;
+      print('❌ loadInitial fetch: $e');
     } finally {
-      isLoadingMore = false;
+      isLoading = false;
       update();
     }
+  } else {
+    isOffline = true;
+    hasMore   = false;
+    isLoading = false;
+    update();
   }
+}
+Future<List<ProductModel>> _fetchProducts(ProductRepository repo) =>
+    repo.getFirstPage();
+
+  // Silent first-page refresh when coming back online
+  // Future<void> _refreshFirstPage() async {
+  //   try {
+  //     final fresh = await _repo.getFirstPage();
+  //     if (fresh.isNotEmpty) {
+  //       // Only reset if on first page still
+  //       if (_offset <= ProductRepository.pageSize) {
+  //         _setProducts(fresh);
+  //       }
+  //     }
+  //   } catch (_) {}
+  // }
+
+  // ── LOAD MORE ─────────────────────────────────────────
+  // Future<void> loadMore() async {
+  //   if (isLoadingMore || !hasMore || selectedCategory != null) return;
+  //   if (!_online) { hasMore = false; update(); return; }
+
+  //   isLoadingMore = true;
+  //   update();
+
+  //   try {
+  //     final page = await _repo.getPage(_offset);
+
+  //     if (page.isEmpty) {
+  //       hasMore = false;
+  //     } else {
+  //       final seen  = allProducts.map((p) => p.id).toSet();
+  //       final fresh = page.where((p) => !seen.contains(p.id)).toList();
+
+  //       if (fresh.isNotEmpty) {
+  //         allProducts.addAll(fresh);
+  //         displayProducts.addAll(fresh);
+  //         _offset += fresh.length;
+  //         hasMore  = page.length >= ProductRepository.pageSize;
+  //         print('✅ +${fresh.length} — total ${allProducts.length}');
+  //       } else {
+  //         hasMore = false;
+  //       }
+  //     }
+  //   } catch (e) {
+  //     print('❌ loadMore: $e');
+  //     hasMore = false;
+  //   } finally {
+  //     isLoadingMore = false;
+  //     update();
+  //   }
+  // }
+
+  Future<void> loadMore() async {
+  if (isLoadingMore || !hasMore || selectedCategory != null) return;
+  if (!_online) { hasMore = false; update(); return; }
+
+  isLoadingMore = true;
+  _isSyncing    = true; // ← block background sync
+  update();
+
+  try {
+    final page = await _repo.getPage(_offset);
+
+    if (page.isEmpty) {
+      hasMore = false;
+    } else {
+      final seen  = allProducts.map((p) => p.id).toSet();
+      final fresh = page.where((p) => !seen.contains(p.id)).toList();
+
+      if (fresh.isNotEmpty) {
+        allProducts.addAll(fresh);
+        displayProducts.addAll(fresh);
+        _offset += fresh.length;
+        hasMore  = page.length >= ProductRepository.pageSize;
+        print('✅ +${fresh.length} — total ${allProducts.length}');
+      } else {
+        hasMore = false;
+      }
+    }
+  } catch (e) {
+    print('❌ loadMore: $e');
+    hasMore = false;
+  } finally {
+    isLoadingMore = false;
+    _isSyncing    = false; // ← allow sync again
+    update();
+  }
+}
+
+// Update _refreshFirstPage() — skip if paginating:
+Future<void> _refreshFirstPage() async {
+  if (_isSyncing) return; // ← don't run during loadMore
+  try {
+    final fresh = await _repo.getFirstPage();
+    if (fresh.isNotEmpty && _offset <= ProductRepository.pageSize) {
+      _setProducts(fresh);
+    }
+  } catch (_) {}
+}
+
+
 
   // ── CATEGORY FILTER ───────────────────────────────────
   Future<void> filterByCategory(CategoryModel category) async {
@@ -755,6 +862,126 @@ class ProductController extends GetxController {
     currentImage     = 0;
     update();
   }
+
+  Future<void> searchProducts(String query) async {
+  currentQuery = query;
+
+  if (query.trim().isEmpty) {
+    // Back to normal — clear search
+    isSearching   = false;
+    searchResults = [];
+    update();
+    return;
+  }
+
+  isSearching     = true;
+  isSearchLoading = true;
+  update();
+
+  try {
+    if (_connectivity.isOnline.value) {
+      // Online — search Appwrite (finds ALL products across all pages)
+      searchResults = await _repo.searchProducts(query.trim());
+    } else {
+      // Offline — search Hive cache only
+      searchResults = _repo.loadFromLocal()
+          .where((p) =>
+              p.name.toLowerCase().contains(query.toLowerCase()) ||
+              p.description.toLowerCase().contains(query.toLowerCase()))
+          .toList();
+    }
+  } catch (e) {
+    // Fallback to local
+    searchResults = _repo.loadFromLocal()
+        .where((p) =>
+            p.name.toLowerCase().contains(query.toLowerCase()))
+        .toList();
+  }
+
+  isSearchLoading = false;
+  update();
+}
+
+void clearSearch() {
+  currentQuery  = '';
+  searchResults = [];
+  isSearching   = false;
+  update();
+}
+
+
+// lib/controllers/product_controller.dart
+Future<List<ProductModel>> searchFromAppwrite(String query) async {
+  try {
+    return await _repo.searchProducts(query);
+  } catch (e) {
+    print('❌ searchFromAppwrite: $e');
+    // Fallback to local
+    final lower = query.toLowerCase();
+    return allProducts
+        .where((p) => p.name.toLowerCase().contains(lower))
+        .toList();
+  }
+}
+
+Future<void> applySortFromServer(String sort) async {
+  activeSort = sort;
+
+  if (sort == 'default') {
+    // Back to normal paginated view
+    sortedResults = [];
+    isSortLoading = false;
+    update();
+    return;
+  }
+
+  isSortLoading = true;
+  update();
+
+  try {
+    switch (sort) {
+      case 'price_asc':
+        sortedResults = await _repo.getAllByPriceAsc();
+        break;
+      case 'price_desc':
+        sortedResults = await _repo.getAllByPriceDesc();
+        break;
+      case 'name':
+        sortedResults = await _repo.getAllByName();
+        break;
+    }
+  } catch (e) {
+    print('❌ applySortFromServer: $e');
+    // Fallback — sort local cache
+    sortedResults = List.from(allProducts);
+    switch (sort) {
+      case 'price_asc':
+        sortedResults.sort((a, b) => a.price.compareTo(b.price));
+        break;
+      case 'price_desc':
+        sortedResults.sort((a, b) => b.price.compareTo(a.price));
+        break;
+      case 'name':
+        sortedResults.sort((a, b) => a.name.compareTo(b.name));
+        break;
+    }
+  }
+
+  isSortLoading = false;
+  update();
+}
+
+// void clearSort() {
+//   activeSort    = 'default';
+//   sortedResults = [];
+//   update();
+// }
+
+void clearSortSilent() {
+  activeSort    = 'default';
+  sortedResults = [];
+  // NO update()
+}
 
   void increaseQuantity() { quantity++; update(); }
   void decreaseQuantity() { if (quantity > 1) { quantity--; update(); } }

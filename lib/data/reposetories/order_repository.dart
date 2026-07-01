@@ -66,48 +66,83 @@ class OrderRepository {
     return null;
   }
 
+// Future<List<OrderModel>> getOrdersByUser(String userId) async {
+//   // Try Appwrite 1.9.5 JSON array format
+//   final baseUrl =
+//     '${AppwriteService.endpoint}'
+//     '/databases/${AppwriteConstants.databaseId}'
+//     '/collections/${AppwriteConstants.ordersCollectionId}'
+//     '/documents';
+
+// final uri = Uri.parse(baseUrl).replace(
+//   queryParameters: {
+//     'queries[]': 'equal("userId","$userId")',
+//   },
+// );
+
+// print(uri.toString());
+
+// final request = http.Request('GET', uri);
+// request.headers.addAll(_headers);
+
+
+//   final streamedResponse = await request.send();
+//   final response = await http.Response.fromStream(streamedResponse);
+
+//   print('Get orders ${response.statusCode}: ${response.body}');
+
+//   if (response.statusCode == 200) {
+//     final json = jsonDecode(response.body) as Map<String, dynamic>;
+//     final docs = json['documents'] as List<dynamic>;
+//     final orders = docs
+//         .map((d) => OrderModel.fromMap(
+//               d as Map<String, dynamic>,
+//               d['\$id'] as String,
+//             ))
+//         .toList();
+//     orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+//     return orders;
+//   }
+
+//   // If still failing, fall back to fetching all and filtering client-side
+//   print('Query failed, falling back to client-side filter');
+//   return await _getAllOrdersAndFilter(userId);
+// }
+
+
 Future<List<OrderModel>> getOrdersByUser(String userId) async {
-  // Try Appwrite 1.9.5 JSON array format
-  final baseUrl =
+  // ✅ Correct Appwrite 1.9.x format
+  final uri = Uri.parse(
     '${AppwriteService.endpoint}'
     '/databases/${AppwriteConstants.databaseId}'
     '/collections/${AppwriteConstants.ordersCollectionId}'
-    '/documents';
+    '/documents',
+  ).replace(queryParameters: {
+    'queries[]': [
+      jsonEncode({'method': 'equal',    'attribute': 'userId',      'values': [userId]}),
+      jsonEncode({'method': 'orderDesc','attribute': '\$createdAt'}),
+      jsonEncode({'method': 'limit',    'values': [50]}),
+    ],
+  });
 
-final uri = Uri.parse(baseUrl).replace(
-  queryParameters: {
-    'queries[]': 'equal("userId","$userId")',
-  },
-);
+  print('📦 Fetching orders for $userId');
 
-print(uri.toString());
-
-final request = http.Request('GET', uri);
-request.headers.addAll(_headers);
-
-
-  final streamedResponse = await request.send();
-  final response = await http.Response.fromStream(streamedResponse);
-
-  print('Get orders ${response.statusCode}: ${response.body}');
+  final response = await http.get(uri, headers: _headers);
+  print('Orders status: ${response.statusCode}');
 
   if (response.statusCode == 200) {
-    final json = jsonDecode(response.body) as Map<String, dynamic>;
-    final docs = json['documents'] as List<dynamic>;
-    final orders = docs
-        .map((d) => OrderModel.fromMap(
-              d as Map<String, dynamic>,
-              d['\$id'] as String,
-            ))
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    final docs = body['documents'] as List;
+    return docs
+        .map((d) => OrderModel.fromMap(d, d['\$id']))
         .toList();
-    orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return orders;
   }
 
-  // If still failing, fall back to fetching all and filtering client-side
-  print('Query failed, falling back to client-side filter');
-  return await _getAllOrdersAndFilter(userId);
+  print('❌ Orders error: ${response.body}');
+  return [];
 }
+
+// DELETE _getAllOrdersAndFilter entirely — security risk
 
 // Fallback — fetch all orders and filter by userId in Dart
 Future<List<OrderModel>> _getAllOrdersAndFilter(String userId) async {

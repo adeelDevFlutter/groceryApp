@@ -195,6 +195,7 @@ import 'package:get/get.dart';
 import 'package:grocery_app/controllers/favourate_controller.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
+import 'package:grocery_app/core/constants/app_dialogues.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/modules/favourites/view/favourite_view.dart';
 import 'package:grocery_app/modules/profile/views/profile_view.dart';
@@ -221,48 +222,13 @@ Widget build(BuildContext context) {
     return PopScope(
       canPop: false, // we handle all pops ourselves
       onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
-        if (index == 0) {
-          // On home tab → show exit dialog
-          final shouldExit = await showDialog<bool>(
-            context: context,
-            builder: (_) => AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              title: const Text(
-                'Exit App?',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-              ),
-              content: const Text(
-                'Are you sure you want to exit?',
-                style: TextStyle(color: Colors.grey, fontSize: 13),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: const Text('Cancel',
-                      style: TextStyle(color: Colors.grey)),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  child: const Text(
-                    'Exit',
-                    style: TextStyle(
-                      color: Color(0xFFE53935),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-          if (shouldExit == true) SystemNavigator.pop();
-        } else {
-          // On any other tab → go back to home
-          navController.changeIndex(0);
-        }
-      },
+  if (didPop) return;
+  if (index == 0) {
+    await AppDialogs.showExitDialog(context); // ✅
+  } else {
+    navController.changeIndex(0);
+  }
+},
       child: Scaffold(
         extendBody: true,
         body: IndexedStack(

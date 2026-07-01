@@ -449,7 +449,9 @@ class ProductView extends StatelessWidget {
 
                     // QuantitySelector(),
 
-                    RelatedProductsSection(),
+                    RelatedProductsSection(
+                      currentProduct: product,
+                    ),
 
                     const SizedBox(height: 120),
 
