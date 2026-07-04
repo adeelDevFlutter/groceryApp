@@ -18,6 +18,7 @@ static const about   = '/about';
 static const terms   = '/terms';
 static const privacy = '/privacy';
 static const faqs    = '/faqs';
+static const helpSupport = '/help-support';
 static const featuredProducts = '/featured-products';
 static const allProducts      = '/all-products';
 static const allCategories    = '/all-categories';

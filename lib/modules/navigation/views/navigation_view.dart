@@ -240,7 +240,7 @@ Widget build(BuildContext context) {
             ProfileView(),
           ],
         ),
-        bottomNavigationBar: _buildBottomNav(),
+        bottomNavigationBar: SafeArea(child: _buildBottomNav()),
       ),
     );
   });

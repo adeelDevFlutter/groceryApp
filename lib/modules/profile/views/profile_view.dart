@@ -687,9 +687,11 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
 import 'package:grocery_app/core/constants/app_dialogues.dart';
+import 'package:grocery_app/core/constants/widgetHelpers.dart';
 import 'package:grocery_app/core/routes/app_routes.dart';
 import 'package:grocery_app/core/services/guest_mode_service.dart';
 
@@ -788,112 +790,132 @@ class _ProfileViewState extends State<ProfileView>
                 const SizedBox(height: 24),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // ── ACCOUNT ──
-                      _sectionTitle('Account'),
-                      const SizedBox(height: 12),
-                      _menuCard([
-                        _tile(
-                          icon: Icons.person_outline_rounded,
-                          label: 'Personal Information',
-                          iconBg: const Color(0xFFE3F2FD),
-                          iconColor: const Color(0xFF1E88E5),
-                          onTap: () => {}
-                          
-                          // Get.toNamed(AppRoutes.editProfile),
-                        ),
-                        _tile(
-                          icon: Icons.receipt_long_outlined,
-                          label: 'Order History',
-                          iconBg: const Color(0xFFF3E5F5),
-                          iconColor: const Color(0xFF9C27B0),
-                          onTap: () => Get.toNamed(AppRoutes.orders),
-                        ),
-                        _tile(
-                          icon: Icons.location_on_outlined,
-                          label: 'Saved Addresses',
-                          iconBg: const Color(0xFFE8F5E9),
-                          iconColor: const Color(0xFF4CAF50),
-                          onTap: () {},
-                        ),
-                      ]),
-                      const SizedBox(height: 20),
-
-                      // ── PREFERENCES ──
-                      _sectionTitle('Preferences'),
-                      const SizedBox(height: 12),
-                      _menuCard([
-                        _tile(
-                          icon: Icons.notifications_outlined,
-                          label: 'Notifications',
-                          iconBg: const Color(0xFFFFF3E0),
-                          iconColor: const Color(0xFFFF9800),
-                          onTap: () {},
-                          trailing: _toggle(ctrl.notificationsEnabled,
-                              ctrl.toggleNotifications),
-                        ),
-                        _tile(
-                          icon: Icons.dark_mode_outlined,
-                          label: 'Dark Mode',
-                          iconBg: const Color(0xFFEEEEEE),
-                          iconColor: const Color(0xFF1A1A2E),
-                          onTap: () {},
-                          trailing: _toggle(
-                              ctrl.darkModeEnabled, ctrl.toggleDarkMode),
-                        ),
-                        _tile(
-                          icon: Icons.language_outlined,
-                          label: 'Language',
-                          iconBg: const Color(0xFFE3F2FD),
-                          iconColor: const Color(0xFF1E88E5),
-                          onTap: () {},
-                          value: ctrl.selectedLanguage,
-                        ),
-                      ]),
-                      const SizedBox(height: 20),
-
-                      // ── SUPPORT ──
-                      _sectionTitle('Support'),
-                      const SizedBox(height: 12),
-                      _menuCard([
-                        _tile(
-                          icon: Icons.help_outline_rounded,
-                          label: 'Help & Support',
-                          iconBg: const Color(0xFFE8F5E9),
-                          iconColor: const Color(0xFF4CAF50),
-                          onTap: () {},
-                        ),
-                        _tile(
-                          icon: Icons.privacy_tip_outlined,
-                          label: 'Privacy Policy',
-                          iconBg: const Color(0xFFF3E5F5),
-                          iconColor: const Color(0xFF9C27B0),
-                          onTap: () {},
-                        ),
-                        _tile(
-                          icon: Icons.star_outline_rounded,
-                          label: 'Rate Our App',
-                          iconBg: const Color(0xFFFFF9C4),
-                          iconColor: const Color(0xFFF9A825),
-                          onTap: () {},
-                        ),
-                      ]),
-                      const SizedBox(height: 24),
-
-                      // ── LOGOUT ──
-                      _logoutButton(ctrl),
-                      const SizedBox(height: 12),
-                      Center(
-                        child: Text(
-                          'Version 1.0.0',
-                          style: TextStyle(
-                              fontSize: 12, color: Colors.grey[400]),
-                        ),
-                      ),
-                      const SizedBox(height: 40),
-                    ],
+                  child: SafeArea(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // ── ACCOUNT ──
+                        _sectionTitle('Account'),
+                        const SizedBox(height: 12),
+                        _menuCard([
+                          _tile(
+                            icon: Icons.person_outline_rounded,
+                            label: 'Personal Information',
+                            iconBg: const Color(0xFFE3F2FD),
+                            iconColor: const Color(0xFF1E88E5),
+                            onTap: () => {
+                              Fluttertoast.showToast(
+                                  msg: 'Comming soon!',
+                                  toastLength: Toast.LENGTH_SHORT,
+                                  gravity: ToastGravity.CENTER,
+                                  backgroundColor: Colors.black.withOpacity(0.7),
+                                  textColor: Colors.white,
+                                  fontSize: 14.0)
+                            }
+                            
+                            // Get.toNamed(AppRoutes.editProfile),
+                          ),
+                          _tile(
+                            icon: Icons.receipt_long_outlined,
+                            label: 'Order History',
+                            iconBg: const Color(0xFFF3E5F5),
+                            iconColor: const Color(0xFF9C27B0),
+                            onTap: () => Get.toNamed(AppRoutes.orders),
+                          ),
+                          _tile(
+                            icon: Icons.location_on_outlined,
+                            label: 'Saved Addresses',
+                            iconBg: const Color(0xFFE8F5E9),
+                            iconColor: const Color(0xFF4CAF50),
+                            onTap: () {
+                              Fluttertoast.showToast(
+                                  msg: 'Comming soon!',
+                                  toastLength: Toast.LENGTH_SHORT,
+                                  gravity: ToastGravity.CENTER,
+                                  backgroundColor: Colors.black.withOpacity(0.7),
+                                  textColor: Colors.white,
+                                  fontSize: 14.0);
+                            },
+                          ),
+                        ]),
+                        const SizedBox(height: 20),
+                    
+                        // ── PREFERENCES ──
+                        _sectionTitle('Preferences'),
+                        const SizedBox(height: 12),
+                        _menuCard([
+                          _tile(
+                            icon: Icons.notifications_outlined,
+                            label: 'Notifications',
+                            iconBg: const Color(0xFFFFF3E0),
+                            iconColor: const Color(0xFFFF9800),
+                            onTap: () {},
+                            trailing: _toggle(ctrl.notificationsEnabled,
+                                ctrl.toggleNotifications),
+                          ),
+                          _tile(
+                            icon: Icons.dark_mode_outlined,
+                            label: 'Dark Mode',
+                            iconBg: const Color(0xFFEEEEEE),
+                            iconColor: const Color(0xFF1A1A2E),
+                            onTap: () {},
+                            trailing: _toggle(
+                                ctrl.darkModeEnabled, ctrl.toggleDarkMode),
+                          ),
+                          _tile(
+                            icon: Icons.language_outlined,
+                            label: 'Language',
+                            iconBg: const Color(0xFFE3F2FD),
+                            iconColor: const Color(0xFF1E88E5),
+                            onTap: () {
+                              Fluttertoast.showToast(
+                                  msg: 'Comming soon!',
+                                  toastLength: Toast.LENGTH_SHORT,
+                                  gravity: ToastGravity.CENTER,
+                                  backgroundColor: Colors.black.withOpacity(0.7),
+                                  textColor: Colors.white,
+                                  fontSize: 14.0);
+                            },
+                            value: ctrl.selectedLanguage,
+                          ),
+                        ]),
+                        const SizedBox(height: 20),
+                    
+                        // ── SUPPORT ──
+                        // _sectionTitle('Support'),
+                        // const SizedBox(height: 12),
+                        // _menuCard([
+                        //   _tile(
+                        //     icon: Icons.help_outline_rounded,
+                        //     label: 'Help & Support',
+                        //     iconBg: const Color(0xFFE8F5E9),
+                        //     iconColor: const Color(0xFF4CAF50),
+                        //     onTap: () {},
+                        //   ),
+                        //   _tile(
+                        //     icon: Icons.privacy_tip_outlined,
+                        //     label: 'Privacy Policy',
+                        //     iconBg: const Color(0xFFF3E5F5),
+                        //     iconColor: const Color(0xFF9C27B0),
+                        //     onTap: () {},
+                        //   ),
+                        //   _tile(
+                        //     icon: Icons.star_outline_rounded,
+                        //     label: 'Rate Our App',
+                        //     iconBg: const Color(0xFFFFF9C4),
+                        //     iconColor: const Color(0xFFF9A825),
+                        //     onTap: () {},
+                        //   ),
+                        // ]),
+                        const SizedBox(height: 24),
+                    
+                        // ── LOGOUT ──
+                        _logoutButton(ctrl),
+                        const SizedBox(height: 12),
+                        
+                       
+                      ],
+                    ),
                   ),
                 ),
               ],

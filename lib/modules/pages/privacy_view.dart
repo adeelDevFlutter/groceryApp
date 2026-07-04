@@ -27,7 +27,7 @@ class PrivacyView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _lastUpdated('January 1, 2025'),
+            _lastUpdated('July 1, 2026'),
             const SizedBox(height: 20),
             _section('1. Information We Collect',
                 'We collect information you provide directly:\n\n'

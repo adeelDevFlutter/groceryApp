@@ -17,7 +17,7 @@ class TermsView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _lastUpdated('January 1, 2025'),
+            _lastUpdated('July 1, 2026'),
             const SizedBox(height: 20),
             _section('1. Acceptance of Terms',
                 'By downloading or using the Fresh Groceries app, you agree to be '

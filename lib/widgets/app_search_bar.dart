@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
@@ -33,6 +35,7 @@ class _AppSearchBarState extends State<AppSearchBar>
 
   bool _speechAvailable = false;
   bool _isListening = false;
+  Timer? _speechTimer;
 
   @override
   void initState() {
@@ -65,44 +68,117 @@ class _AppSearchBarState extends State<AppSearchBar>
   }
 
   void _onSpeechStatus(String status) {
-    if (status == 'notListening' || status == 'done') {
-      if (mounted) setState(() => _isListening = false);
+  debugPrint("Speech Status: $status");
+
+  if (status == 'done' ||
+      status == 'notListening' ||
+      status == 'doneNoResult') {
+    _speechTimer?.cancel();
+
+    if (mounted) {
+      setState(() => _isListening = false);
     }
   }
+}
+
+  // void _onSpeechStatus(String status) {
+  //   if (status == 'notListening' || status == 'done') {
+  //     if (mounted) setState(() => _isListening = false);
+  //   }
+  // }
+
+  // Future<void> _toggleListening() async {
+  //   if (!_speechAvailable) {
+  //     _showSnack('Voice search isn\'t available on this device.');
+  //     return;
+  //   }
+
+  //   if (_isListening) {
+  //     await _speech.stop();
+  //     setState(() => _isListening = false);
+  //     return;
+  //   }
+
+  //   setState(() => _isListening = true);
+  //   await _speech.listen(
+  //     onResult: (result) {
+  //       _controller.text = result.recognizedWords;
+  //       _controller.selection = TextSelection.fromPosition(
+  //         TextPosition(offset: _controller.text.length),
+  //       );
+  //       // 🔑 This is what actually triggers the search — make sure
+  //       // whatever screen uses this bar passes a real onChanged.
+  //       widget.onChanged?.call(result.recognizedWords);
+
+  //       if (result.finalResult) {
+  //         setState(() => _isListening = false);
+  //       }
+  //     },
+  //     listenFor: const Duration(seconds: 15),
+  //     pauseFor: const Duration(seconds: 3),
+  //     localeId: 'en_US',
+  //     cancelOnError: true,
+  //   );
+  // }
+
 
   Future<void> _toggleListening() async {
-    if (!_speechAvailable) {
-      _showSnack('Voice search isn\'t available on this device.');
-      return;
-    }
+  if (!_speechAvailable) {
+    _showSnack('Voice search isn\'t available on this device.');
+    return;
+  }
 
-    if (_isListening) {
-      await _speech.stop();
+  // Stop if already listening
+  if (_isListening) {
+    _speechTimer?.cancel();
+    await _speech.stop();
+
+    if (mounted) {
       setState(() => _isListening = false);
-      return;
     }
+    return;
+  }
 
-    setState(() => _isListening = true);
-    await _speech.listen(
-      onResult: (result) {
-        _controller.text = result.recognizedWords;
-        _controller.selection = TextSelection.fromPosition(
-          TextPosition(offset: _controller.text.length),
-        );
-        // 🔑 This is what actually triggers the search — make sure
-        // whatever screen uses this bar passes a real onChanged.
-        widget.onChanged?.call(result.recognizedWords);
+  setState(() => _isListening = true);
 
-        if (result.finalResult) {
+  // Auto stop after 8 seconds
+  _speechTimer?.cancel();
+  _speechTimer = Timer(const Duration(seconds: 8), () async {
+    if (_speech.isListening) {
+      await _speech.stop();
+
+      if (mounted) {
+        setState(() => _isListening = false);
+      }
+    }
+  });
+
+  await _speech.listen(
+    onResult: (result) {
+      _controller.text = result.recognizedWords;
+      _controller.selection = TextSelection.fromPosition(
+        TextPosition(offset: _controller.text.length),
+      );
+
+      widget.onChanged?.call(result.recognizedWords);
+
+      if (result.finalResult) {
+        _speechTimer?.cancel();
+
+        _speech.stop();
+
+        if (mounted) {
           setState(() => _isListening = false);
         }
-      },
-      listenFor: const Duration(seconds: 15),
-      pauseFor: const Duration(seconds: 3),
-      localeId: 'en_US',
-      cancelOnError: true,
-    );
-  }
+      }
+    },
+    listenFor: const Duration(seconds: 15),
+    pauseFor: const Duration(seconds: 4),
+    cancelOnError: true,
+    partialResults: true,
+    localeId: 'en_US',
+  );
+}
 
   void _showSnack(String msg) {
     if (!mounted) return;
@@ -113,10 +189,12 @@ class _AppSearchBarState extends State<AppSearchBar>
 
   @override
   void dispose() {
+    _speechTimer?.cancel();
     _controller.removeListener(_handleTextChange);
     _pulseCtrl.dispose();
     if (widget.controller == null) _controller.dispose();
     _speech.stop();
+    
     super.dispose();
   }
 

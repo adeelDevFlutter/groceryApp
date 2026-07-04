@@ -256,9 +256,10 @@ class AppDrawer extends StatelessWidget {
       child: Column(
         children: [
           // ── HEADER ────────────────────────────────────
-          GetBuilder<ProfileController>(
-            builder: (ctrl) => _buildHeader(ctrl),
-          ),
+          // GetBuilder<ProfileController>(
+          //   builder: (ctrl) => _buildHeader(ctrl),
+          // ),
+          _buildHeader(context),
 
           // ── MENU ──────────────────────────────────────
           Expanded(
@@ -287,6 +288,14 @@ class AppDrawer extends StatelessWidget {
                   onTap: () {
                     Get.back();
                     Get.toNamed(AppRoutes.privacy);
+                  },
+                ),
+                _tile(
+                  icon:  Icons.help_outline_rounded,
+                title: 'Help & Support',
+                  onTap: () {
+                    Get.back();
+                    Get.toNamed(AppRoutes.helpSupport);
                   },
                 ),
                 _tile(
@@ -409,79 +418,172 @@ class AppDrawer extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(ProfileController ctrl) {
-    final isGuest =
-        Get.find<GuestService>().isGuest;
+  // Widget _buildHeader(ProfileController ctrl) {
+  //   final isGuest =
+  //       Get.find<GuestService>().isGuest;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 60, 20, 24),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF43A047), Color(0xFF66BB6A)],
-        ),
+  //   return Container(
+  //     width: double.infinity,
+  //     padding: const EdgeInsets.fromLTRB(20, 60, 20, 24),
+  //     decoration: const BoxDecoration(
+  //       gradient: LinearGradient(
+  //         colors: [Color(0xFF43A047), Color(0xFF66BB6A)],
+  //       ),
+  //     ),
+  //     child: Row(
+  //       children: [
+  //         // Avatar
+  //         CircleAvatar(
+  //           radius: 36,
+  //           backgroundColor: Colors.white.withOpacity(0.3),
+  //           child: isGuest
+  //               ? const Icon(Icons.person_rounded,
+  //                   color: Colors.white, size: 36)
+  //               : ctrl.avatarUrl.isNotEmpty
+  //                   ? ClipOval(
+  //                       child: Image.network(
+  //                         ctrl.avatarUrl,
+  //                         fit: BoxFit.cover,
+  //                         width: 72, height: 72,
+  //                         errorBuilder: (_, __, ___) =>
+  //                             _avatarFallback(ctrl.name),
+  //                       ),
+  //                     )
+  //                   : _avatarFallback(ctrl.name),
+  //         ),
+  //         const SizedBox(width: 14),
+
+  //         // Name + email
+  //         Expanded(
+  //           child: Column(
+  //             crossAxisAlignment: CrossAxisAlignment.start,
+  //             children: [
+  //               Text(
+  //                 isGuest
+  //                     ? 'Guest User'
+  //                     : (ctrl.name.isNotEmpty
+  //                         ? ctrl.name
+  //                         : 'Welcome!'),
+  //                 style: const TextStyle(
+  //                   color: Colors.white,
+  //                   fontSize: 18,
+  //                   fontWeight: FontWeight.w700,
+  //                 ),
+  //                 maxLines: 1,
+  //                 overflow: TextOverflow.ellipsis,
+  //               ),
+  //               const SizedBox(height: 4),
+  //               Text(
+  //                 isGuest
+  //                     ? 'Browsing as guest'
+  //                     : ctrl.email,
+  //                 style: TextStyle(
+  //                   color: Colors.white.withOpacity(0.85),
+  //                   fontSize: 12,
+  //                 ),
+  //                 maxLines: 1,
+  //                 overflow: TextOverflow.ellipsis,
+  //               ),
+  //             ],
+  //           ),
+  //         ),
+  //       ],
+  //     ),
+  //   );
+  // }
+
+  // app_drawer.dart — replace _buildHeader method:
+Widget _buildHeader(BuildContext context) {
+  final isGuest = Get.find<GuestService>().isGuest;
+
+  // ── Safe profile access — may not exist in guest mode ──
+  String name      = '';
+  String email     = '';
+  String avatarUrl = '';
+
+  if (!isGuest && Get.isRegistered<ProfileController>()) {
+    final profile = Get.find<ProfileController>();
+    name      = profile.name;
+    email     = profile.email;
+    avatarUrl = profile.avatarUrl;
+  }
+
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.fromLTRB(20, 60, 20, 24),
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        colors: [Color(0xFF43A047), Color(0xFF66BB6A)],
       ),
-      child: Row(
-        children: [
-          // Avatar
-          CircleAvatar(
-            radius: 36,
-            backgroundColor: Colors.white.withOpacity(0.3),
-            child: isGuest
-                ? const Icon(Icons.person_rounded,
-                    color: Colors.white, size: 36)
-                : ctrl.avatarUrl.isNotEmpty
-                    ? ClipOval(
-                        child: Image.network(
-                          ctrl.avatarUrl,
-                          fit: BoxFit.cover,
-                          width: 72, height: 72,
-                          errorBuilder: (_, __, ___) =>
-                              _avatarFallback(ctrl.name),
-                        ),
-                      )
-                    : _avatarFallback(ctrl.name),
-          ),
-          const SizedBox(width: 14),
+    ),
+    child: Row(
+      children: [
+        // Avatar
+        CircleAvatar(
+          radius: 36,
+          backgroundColor: Colors.white.withOpacity(0.3),
+          child: isGuest || avatarUrl.isEmpty
+              ? (isGuest
+                  ? const Icon(Icons.person_rounded,
+                      color: Colors.white, size: 36)
+                  : Text(
+                      name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                      style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white),
+                    ))
+              : ClipOval(
+                  child: Image.network(
+                    avatarUrl,
+                    fit: BoxFit.cover,
+                    width: 72, height: 72,
+                    errorBuilder: (_, __, ___) => Text(
+                      name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                      style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white),
+                    ),
+                  ),
+                ),
+        ),
+        const SizedBox(width: 14),
 
-          // Name + email
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isGuest
-                      ? 'Guest User'
-                      : (ctrl.name.isNotEmpty
-                          ? ctrl.name
-                          : 'Welcome!'),
-                  style: const TextStyle(
+        // Name + email
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isGuest
+                    ? 'Guest User'
+                    : (name.isNotEmpty ? name : 'Welcome!'),
+                style: const TextStyle(
                     color: Colors.white,
                     fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  isGuest
-                      ? 'Browsing as guest'
-                      : ctrl.email,
-                  style: TextStyle(
+                    fontWeight: FontWeight.w700),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                isGuest
+                    ? 'Browsing as guest'
+                    : (email.isNotEmpty ? email : ''),
+                style: TextStyle(
                     color: Colors.white.withOpacity(0.85),
-                    fontSize: 12,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
+                    fontSize: 12),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
+}
 
   Widget _avatarFallback(String name) => Text(
         name.isNotEmpty ? name[0].toUpperCase() : 'U',

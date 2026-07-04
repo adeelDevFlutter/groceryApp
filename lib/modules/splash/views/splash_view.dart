@@ -755,7 +755,7 @@ class _SplashScreenState extends State<SplashView>
                             text: const TextSpan(
                               children: [
                                 TextSpan(
-                                  text: 'Fresh',
+                                  text: 'Grocery',
                                   style: TextStyle(
                                     fontSize: 44,
                                     fontWeight: FontWeight.w900,
@@ -764,7 +764,7 @@ class _SplashScreenState extends State<SplashView>
                                   ),
                                 ),
                                 TextSpan(
-                                  text: 'Mart',
+                                  text: 'App',
                                   style: TextStyle(
                                     fontSize: 44,
                                     fontWeight: FontWeight.w900,

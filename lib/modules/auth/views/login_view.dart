@@ -985,8 +985,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/auth_controllers.dart';
+import 'package:grocery_app/core/helpers/validators.dart';
 import 'package:grocery_app/core/services/credentials_storage.dart';
 import 'package:grocery_app/core/services/guest_mode_service.dart';
+import 'package:grocery_app/shared/widgets/app_textField.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -1000,6 +1002,8 @@ class _LoginViewState extends State<LoginView> {
   final _passwordCtrl = TextEditingController();
   bool _obscure       = true;
   bool _rememberMe    = false; // ← tracks checkbox state
+  final _emailKey = GlobalKey<AppTextFieldState>();
+final _passwordKey = GlobalKey<AppTextFieldState>();
 
   @override
   void initState() {
@@ -1065,35 +1069,45 @@ class _LoginViewState extends State<LoginView> {
                 const SizedBox(height: 36),
 
                 // ── Email ──────────────────────────────────
-                _buildLabel('Email Address'),
+           
                 const SizedBox(height: 8),
-                _buildTextField(
-                  controller:   _emailCtrl,
-                  hint:         'Enter your email',
-                  icon:         Icons.email_outlined,
-                  keyboardType: TextInputType.emailAddress,
-                ),
+             
+                // ),
+                AppTextField(
+  key: _emailKey,
+  controller: _emailCtrl,
+  label: 'Email Address',
+  hint: 'Enter your email',
+  prefixIcon: Icons.email_outlined,
+  validator: AppValidators.email,
+),
                 const SizedBox(height: 16),
 
-                // ── Password ───────────────────────────────
-                _buildLabel('Password'),
-                const SizedBox(height: 8),
-                _buildTextField(
-                  controller: _passwordCtrl,
-                  hint:       'Enter your password',
-                  icon:       Icons.lock_outline,
-                  obscure:    _obscure,
-                  suffix: IconButton(
-                    icon: Icon(
-                      _obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      color: Colors.grey,
-                      size: 20,
-                    ),
-                    onPressed: () => setState(() => _obscure = !_obscure),
-                  ),
-                ),
+                
+
+                AppTextField(
+  key: _passwordKey,
+  controller: _passwordCtrl,
+  label: 'Password',
+  hint: 'Enter your password',
+  prefixIcon: Icons.lock_outline,
+  isPassword: true,
+  suffix: IconButton(
+    icon: Icon(
+      _obscure
+          ? Icons.visibility_outlined
+          : Icons.visibility_off_outlined,
+      color: Colors.grey,
+      size: 20,
+    ),
+    onPressed: () {
+      setState(() {
+        _obscure = !_obscure;
+      });
+    },
+  ),
+  validator: AppValidators.password,
+),
                 const SizedBox(height: 16),
 
                 // ── Remember Me + Forgot Password ──────────
@@ -1172,12 +1186,24 @@ class _LoginViewState extends State<LoginView> {
                     height: 56,
                     child: ElevatedButton(
                       onPressed: ctrl.isLoading
-                          ? null
-                          : () => ctrl.login(
-                                email:      _emailCtrl.text.trim(),
-                                password:   _passwordCtrl.text,
-                                rememberMe: _rememberMe, // ← pass the flag
-                              ),
+    ? null
+    : () {
+        final emailError =
+            _emailKey.currentState?.validate();
+
+        final passwordError =
+            _passwordKey.currentState?.validate();
+
+        if (emailError != null || passwordError != null) {
+          return;
+        }
+
+        ctrl.login(
+          email: _emailCtrl.text.trim(),
+          password: _passwordCtrl.text,
+          rememberMe: _rememberMe,
+        );
+      },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF4CAF50),
                         foregroundColor: Colors.white,
@@ -1273,48 +1299,7 @@ class _LoginViewState extends State<LoginView> {
 
   // ── HELPERS — all unchanged from your original ──────────────────
 
-  Widget _buildLabel(String text) => Text(
-        text,
-        style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF1A1A2E)),
-      );
-
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String hint,
-    required IconData icon,
-    bool obscure = false,
-    TextInputType keyboardType = TextInputType.text,
-    Widget? suffix,
-  }) =>
-      TextField(
-        controller:   controller,
-        obscureText:  obscure,
-        keyboardType: keyboardType,
-        style: const TextStyle(fontSize: 14, color: Color(0xFF1A1A2E)),
-        decoration: InputDecoration(
-          hintText:  hint,
-          hintStyle: const TextStyle(color: Colors.grey, fontSize: 14),
-          prefixIcon: Icon(icon, color: Colors.grey, size: 20),
-          suffixIcon: suffix,
-          filled:    true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
-          enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
-          focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide:
-                  const BorderSide(color: Color(0xFF4CAF50), width: 1.5)),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-        ),
-      );
+ 
 
   Widget _buildDivider() => Row(
         children: [
