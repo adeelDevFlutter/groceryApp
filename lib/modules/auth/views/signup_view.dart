@@ -525,16 +525,26 @@ class _SignupViewState extends State<SignupView> {
                 // ── Confirm password — re-validate live if user edits
                 //    the password AFTER already typing a confirm value ──
                 AppTextField(
-                  key: _confirmKey,
-                  controller: _confirmCtrl,
-                  label: 'Confirm Password',
-                  hint: 'Re-enter your password',
-                  prefixIcon: Icons.lock_outline,
-                  isPassword: true,
-                  validator: AppValidators.confirmPassword(_passCtrl.text),
-                  focusNode: _confirmFocus,
-                  textInputAction: TextInputAction.done,
-                ),
+  key: _confirmKey,
+  controller: _confirmCtrl,
+  label: 'Confirm Password',
+  hint: 'Re-enter your password',
+  prefixIcon: Icons.lock_outline,
+  isPassword: true,
+  validator: (value) {
+    if (value == null || value.isEmpty) {
+      return 'Please confirm your password';
+    }
+
+    if (value != _passCtrl.text) {
+      return 'Passwords do not match';
+    }
+
+    return null;
+  },
+  focusNode: _confirmFocus,
+  textInputAction: TextInputAction.done,
+),
                 const SizedBox(height: 28),
 
                 // ── Signup button ────────────────────────

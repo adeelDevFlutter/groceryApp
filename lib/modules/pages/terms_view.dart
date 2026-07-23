@@ -20,7 +20,7 @@ class TermsView extends StatelessWidget {
             _lastUpdated('July 1, 2026'),
             const SizedBox(height: 20),
             _section('1. Acceptance of Terms',
-                'By downloading or using the Fresh Groceries app, you agree to be '
+                'By downloading or using the GroceryGhar app, you agree to be '
                 'bound by these Terms and Conditions. If you do not agree to these '
                 'terms, please do not use our app.'),
             _section('2. Use of the App',
@@ -50,11 +50,11 @@ class TermsView extends StatelessWidget {
                 'these terms.'),
             _section('7. Intellectual Property',
                 'All content in this app including logos, text, graphics and software '
-                'is the property of Fresh Groceries and is protected by applicable '
+                'is the property of GroceryGhar and is protected by applicable '
                 'intellectual property laws. You may not reproduce or distribute '
                 'any content without our written permission.'),
             _section('8. Limitation of Liability',
-                'Fresh Groceries shall not be liable for any indirect, incidental, '
+                'GroceryGhar shall not be liable for any indirect, incidental, '
                 'or consequential damages arising from your use of the app. Our total '
                 'liability shall not exceed the amount you paid for the order in question.'),
             _section('9. Changes to Terms',
@@ -63,7 +63,7 @@ class TermsView extends StatelessWidget {
                 'of the app after changes constitutes acceptance of the new terms.'),
             _section('10. Contact',
                 'For questions about these Terms, contact us at:\n'
-                'support@freshgroceries.app'),
+                'groceryghar.team@gmail.com'),
             const SizedBox(height: 30),
           ],
         ),

@@ -52,7 +52,7 @@ class AboutView extends StatelessWidget {
                   const Text('🛒', style: TextStyle(fontSize: 56)),
                   const SizedBox(height: 12),
                   const Text(
-                    'Fresh Groceries',
+                    'GroceryGhar',
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w900,
@@ -136,9 +136,9 @@ class AboutView extends StatelessWidget {
                 children: [
                   _cardTitle('📬 Contact Us'),
                   const SizedBox(height: 14),
-                  _contactRow(Icons.email_outlined, 'support@freshgroceries.app'),
+                  _contactRow(Icons.email_outlined, 'groceryghar.team@gmail.com'),
                   const SizedBox(height: 10),
-                  _contactRow(Icons.phone_outlined, '+92 300 0000000'),
+                  _contactRow(Icons.phone_outlined, '+92 3331727772'),
                   const SizedBox(height: 10),
                   _contactRow(Icons.location_on_outlined, 'Pakistan'),
                 ],
@@ -149,7 +149,7 @@ class AboutView extends StatelessWidget {
             // ── VERSION ──
             Center(
               child: Text(
-                'Version 1.0.0 • © 2025 Fresh Groceries',
+                'Version 1.0.0 • © 2025 GroceryGhar',
                 style: TextStyle(fontSize: 12, color: Colors.grey[400]),
               ),
             ),

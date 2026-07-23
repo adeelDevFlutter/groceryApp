@@ -628,9 +628,11 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/navigation_controller.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
+import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/data/models/category_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
+import 'package:grocery_app/modules/home/views/chat_agnet_view.dart';
 import 'package:grocery_app/modules/home/widgets/local_categories.dart';
 import 'package:grocery_app/shared/widgets/app_drawer.dart';
 import 'package:grocery_app/widgets/app_search_bar.dart';
@@ -689,6 +691,34 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
       _productCtrl.loadMore();
     }
   }
+
+  String getGreeting() {
+  final hour = DateTime.now().hour;
+
+  if (hour >= 5 && hour < 12) {
+    return "🌅 Good Morning";
+  } else if (hour >= 12 && hour < 17) {
+    return "☀️ Good Afternoon";
+  } else if (hour >= 17 && hour < 21) {
+    return "🌇 Good Evening";
+  } else {
+    return "🌙 Good Night";
+  }
+}
+
+String getGreetingMessage() {
+  final hour = DateTime.now().hour;
+
+  if (hour >= 5 && hour < 12) {
+    return "Ready for fresh groceries?";
+  } else if (hour >= 12 && hour < 17) {
+    return "Time to restock your kitchen.";
+  } else if (hour >= 17 && hour < 21) {
+    return "What's for dinner tonight?";
+  } else {
+    return "Plan tomorrow's grocery list with us.";
+  }
+}
 
   // ── SEARCH LOGIC — same matching/sorting as SearchView ──
   // void _onSearchChanged(String query) {
@@ -808,6 +838,46 @@ Widget build(BuildContext context) {
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
       ),
+      title: Row(
+  mainAxisSize: MainAxisSize.min,
+  children: [
+     Image.asset(
+      'assets/images/App_logo.png',
+      height: 30,
+      width: 30,
+    ),
+    
+   
+   
+    RichText(
+  text: const TextSpan(
+    children: [
+      
+      TextSpan(
+        text: 'rocery',
+        style: TextStyle(
+          color: AppColors.green, // Green from logo
+          fontSize: 26,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
+        ),
+      ),
+      TextSpan(
+        text: 'Ghar',
+        style: TextStyle(
+          color: AppColors.orange, // Orange from logo
+          fontSize: 26,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
+        ),
+      ),
+    ],
+  ),
+)
+    
+  ],
+),
+                  centerTitle: true,
     ),
     drawer: const AppDrawer(),
     body: Column(
@@ -893,8 +963,26 @@ Widget build(BuildContext context) {
             ),
           ),
         ),
+        
       ],
     ),
+    // In HomeView scaffold, add floatingActionButton:
+floatingActionButton: Padding(
+  padding: const EdgeInsets.only(bottom: 60),
+  child: FloatingActionButton(
+    onPressed: () => Get.to(
+      () => const VoiceAgentView(),
+      transition: Transition.downToUp,
+      duration: const Duration(milliseconds: 300),
+    ),
+    backgroundColor: const Color(0xFF4CAF50),
+    elevation: 6,
+    child: const Text(
+      '🤖',
+      style: TextStyle(fontSize: 24),
+    ),
+  ),
+),
   );
 }
 
@@ -1376,57 +1464,69 @@ Widget _buildSearchResults() {
 
   // ── HEADER ─────────────────────────────────────────────────────
   Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Column(
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Good Morning! 👋',
+                getGreeting(),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF1A1A2E),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                getGreetingMessage(),
                 style: TextStyle(
                   fontSize: 13,
                   color: Colors.grey[600],
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              const SizedBox(height: 4),
-              const Text(
-                'Fresh Groceries',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF1A1A2E),
-                ),
+              // const SizedBox(height: 8),
+              // const Text(
+              //   'Fresh Groceries',
+              //   style: TextStyle(
+              //     fontSize: 24,
+              //     fontWeight: FontWeight.w800,
+              //     color: Color(0xFF1A1A2E),
+              //   ),
+              // ),
+            ],
+          ),
+        ),
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.08),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.08),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.notifications_outlined,
-              color: Color(0xFF1A1A2E),
-              size: 22,
-            ),
+          child: const Icon(
+            Icons.notifications_outlined,
+            color: Color(0xFF1A1A2E),
+            size: 22,
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
+}
 
   // ── SEARCH BAR ─────────────────────────────────────────────────
   // Widget _buildSearchBar() {

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/cart_controller.dart';
 import 'package:grocery_app/controllers/favourate_controller.dart';
+import 'package:grocery_app/controllers/navigation_controller.dart';
 import 'package:grocery_app/core/helpers/appwrite_helper.dart';
 import 'package:grocery_app/core/routes/app_routes.dart';
 import 'package:grocery_app/core/services/guest_mode_service.dart';
@@ -257,7 +258,8 @@ class _FavouritesViewState extends State<FavouritesView>
           ),
           const SizedBox(height: 28),
           GestureDetector(
-            onTap: () => Get.back(),
+            onTap: () => Get.find<NavigationController>().currentIndex = 0.obs,
+            
             child: Container(
               padding:
                   const EdgeInsets.symmetric(horizontal: 28, vertical: 14),

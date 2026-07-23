@@ -342,10 +342,10 @@ class AppDrawer extends StatelessWidget {
                         title:     'Logout',
                         iconColor: Colors.red,
                         textColor: Colors.red,
-                        onTap: () async {
+                        onTap: ()  {
                           Get.back();
-                          await Get.find<AuthController>()
-                              .logout();
+                         AppDialogs.showLogoutDialog ();
+                         
                         },
                       ),
                     ],

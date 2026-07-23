@@ -1417,6 +1417,7 @@ final _passwordKey = GlobalKey<AppTextFieldState>();
                     keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(
                       hintText:  'Enter your email',
+                      
                       hintStyle:
                           const TextStyle(color: Colors.grey, fontSize: 14),
                       prefixIcon: const Icon(Icons.email_outlined,

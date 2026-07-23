@@ -75,6 +75,7 @@ import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/core/services/guest_mode_service.dart';
 import 'package:grocery_app/core/services/local_db_service.dart';
 import 'package:grocery_app/core/services/notification_service.dart';
+import 'package:grocery_app/core/services/voice_agent_service.dart';
 import 'package:grocery_app/core/theme/app_theme.dart';
 import 'package:grocery_app/data/models/product_model_adapter.dart';
 import 'package:grocery_app/firebase_options.dart';
@@ -113,6 +114,7 @@ Future<void> _initBackgroundServices() async {
     Get.put(localDb, permanent: true);
     Get.put(ConnectivityService(), permanent: true);
     Get.put(GuestService(), permanent: true);
+    Get.put(VoiceAgentService(), permanent: true);
 
     // These can fail silently — not critical for app launch
     await Future.wait([

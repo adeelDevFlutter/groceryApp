@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  static const primary = Color(0xFF6BAF92);
+  static const primary = Color.fromARGB(255, 22, 183, 113);
   static const secondary = Color(0xFFFFD166);
+  static const orange = Color(0xFFFF9B2F);
+  static const green = Color(0xFF1E9E4A);
 
   static const background = Color(0xFFF8F8F8);
 

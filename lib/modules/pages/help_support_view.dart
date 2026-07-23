@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/core/routes/app_routes.dart';
 import 'package:grocery_app/widgets/appBackButton.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class HelpSupportView extends StatelessWidget {
   const HelpSupportView({super.key});
@@ -92,38 +93,38 @@ class HelpSupportView extends StatelessWidget {
                   child: _contactCard(
                     emoji: '📞',
                     title: 'Call Us',
-                    subtitle: '+92 300 0000000',
+                    subtitle: '+92 3331727772',
                     color: const Color(0xFFE8F5E9),
                     accentColor: const Color(0xFF4CAF50),
                     onTap: () {},
                   ),
                 ),
                 const SizedBox(width: 12),
-                Expanded(
-                  child: _contactCard(
-                    emoji: '💬',
-                    title: 'WhatsApp',
-                    subtitle: 'Chat with us',
-                    color: const Color(0xFFE8F5E9),
-                    accentColor: const Color(0xFF4CAF50),
-                    onTap: () {},
-                  ),
-                ),
+               Expanded(
+  child: _contactCard(
+    emoji: '💬',
+    title: 'WhatsApp',
+    subtitle: 'Chat with us',
+    color: const Color(0xFFE8F5E9),
+    accentColor: const Color(0xFF4CAF50),
+    onTap: openWhatsApp,
+  ),
+),
               ],
             ),
             const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
-                  child: _contactCard(
-                    emoji: '📧',
-                    title: 'Email',
-                    subtitle: 'support@groceryApp.app',
-                    color: const Color(0xFFE3F2FD),
-                    accentColor: const Color(0xFF1976D2),
-                    onTap: () {},
-                  ),
-                ),
+  child: _contactCard(
+    emoji: '📧',
+    title: 'Email',
+    subtitle: 'groceryghar.team@gmail.com',
+    color: const Color(0xFFE3F2FD),
+    accentColor: const Color(0xFF1976D2),
+    onTap: openEmail,
+  ),
+),
                 // const SizedBox(width: 12),
                 // Expanded(
                 //   child: _contactCard(
@@ -299,6 +300,38 @@ class HelpSupportView extends StatelessWidget {
       ),
     );
   }
+
+
+  Future<void> openEmail() async {
+  final Uri emailUri = Uri(
+    scheme: 'mailto',
+    path: 'groceryghar.team@gmail.com',
+    queryParameters: {
+      'subject': 'Support Request',
+      'body': 'Hello GroceryGhar Team,',
+    },
+  );
+
+  if (!await launchUrl(emailUri)) {
+    throw Exception('Could not launch email');
+  }
+}
+
+Future<void> openWhatsApp() async {
+  const phone = '923007034543'; // Country code without +
+  const message = 'Hello GroceryGhar Team';
+
+  final Uri whatsappUri = Uri.parse(
+    'https://wa.me/$phone?text=${Uri.encodeComponent(message)}',
+  );
+
+  if (!await launchUrl(
+    whatsappUri,
+    mode: LaunchMode.externalApplication,
+  )) {
+    throw Exception('Could not launch WhatsApp');
+  }
+}
 
   // ── Section title ─────────────────────────────────────
   Widget _sectionTitle(String title) => Text(

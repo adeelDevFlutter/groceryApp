@@ -65,7 +65,7 @@ class PrivacyView extends StatelessWidget {
                 '• Request correction of inaccurate data\n'
                 '• Request deletion of your data\n'
                 '• Opt out of marketing communications\n\n'
-                'To exercise these rights, contact us at support@freshgroceries.app'),
+                'To exercise these rights, contact us at groceryghar.team@gmail.com'),
             _section('7. Cookies & Analytics',
                 'Our app may use analytics tools to understand usage patterns and '
                 'improve performance. This data is aggregated and does not identify '
@@ -80,8 +80,8 @@ class PrivacyView extends StatelessWidget {
                 'changes constitutes acceptance of the updated policy.'),
             _section('10. Contact Us',
                 'For privacy-related questions or requests:\n\n'
-                'Email: support@freshgroceries.app\n'
-                'Phone: +92 300 0000000'),
+                'Email: groceryghar.team@gmail.com\n'
+                'Phone: +92 3331727772'),
             const SizedBox(height: 30),
           ],
         ),

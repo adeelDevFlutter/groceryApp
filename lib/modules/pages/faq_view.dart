@@ -47,9 +47,8 @@ class FaqsView extends StatelessWidget {
           'checks before dispatch. Freshness and quality are our top priority.',
     ),
     (
-      q: 'Is there a minimum order value?',
-      a: 'There is no minimum order value currently. Order as little or as much '
-          'as you need.',
+     q: 'Is there a minimum order value?',
+     a: 'Yes. The minimum order value is Rs. 1,000. This helps us maintain efficient delivery and ensure the best service for all customers.',
     ),
     (
       q: 'How do I track my order?',
@@ -58,8 +57,8 @@ class FaqsView extends StatelessWidget {
     ),
     (
       q: 'How do I contact customer support?',
-      a: 'You can reach us via email at support@freshgroceries.app or call us at '
-          '+92 300 0000000. We are available 7 days a week.',
+      a: 'You can reach us via email at groceryGhar.team@gmail.com or call us at '
+          '+92 333 1727772. We are available 7 days a week.',
     ),
   ];
 

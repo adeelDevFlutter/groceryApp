@@ -291,6 +291,7 @@ class AuthController extends GetxController {
 
 // ── LOGOUT ────────────────────────────────────────────
 Future<void> logout() async {
+
   await _auth.signOut();
   if (Get.isRegistered<ProfileController>()) {
     Get.delete<ProfileController>(force: true);
