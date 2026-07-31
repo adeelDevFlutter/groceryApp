@@ -291,6 +291,7 @@ import 'package:get/get.dart';
 
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/home/widgets/local_categories.dart';
+import 'package:readmore/readmore.dart';
 
 class ProductInfoSection extends StatelessWidget {
   final ProductModel product;
@@ -303,7 +304,7 @@ class ProductInfoSection extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(24, 28, 24, 120),
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
       decoration: const BoxDecoration(
         color: Color(0xFFF8F8F8),
         borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
@@ -416,33 +417,45 @@ class ProductInfoSection extends StatelessWidget {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
-          Text(
-            product.description.isNotEmpty
-                ? product.description
-                : 'No description available.',
-            style: TextStyle(
-              color: Colors.grey.shade700,
-              height: 1.7,
-              fontSize: 15,
-            ),
-          ),
+          ReadMoreText(
+  product.description.isNotEmpty
+      ? product.description
+      : 'No description available.',
+  trimLines: 10,
+  trimMode: TrimMode.Line,
+  trimCollapsedText: ' Show more',
+  trimExpandedText: ' Show less',
+  style: TextStyle(
+    color: Colors.grey.shade700,
+    height: 1.7,
+    fontSize: 15,
+  ),
+  moreStyle: const TextStyle(
+    color: Color(0xFF4CAF50),
+    fontWeight: FontWeight.bold,
+  ),
+  lessStyle: const TextStyle(
+    color: Color(0xFF4CAF50),
+    fontWeight: FontWeight.bold,
+  ),
+),
 
-          const SizedBox(height: 24),
+          // const SizedBox(height: 24),
 
-          // ── NUTRITION CARDS ───────────────────────────
-          const Text(
-            'Nutrition',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _nutritionCard('100', 'Calories'),
-              _nutritionCard('35g', 'Protein'),
-              _nutritionCard('15%', 'Vitamin'),
-            ],
-          ),
+          // // ── NUTRITION CARDS ───────────────────────────
+          // const Text(
+          //   'Nutrition',
+          //   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          // ),
+          // const SizedBox(height: 16),
+          // Row(
+          //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          //   children: [
+          //     _nutritionCard('100', 'Calories'),
+          //     _nutritionCard('35g', 'Protein'),
+          //     _nutritionCard('15%', 'Vitamin'),
+          //   ],
+          // ),
         ],
       ),
     );

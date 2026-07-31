@@ -111,14 +111,27 @@ class _FavouritesViewState extends State<FavouritesView>
                     onRemove: () =>
                         ctrl.removeFromFavourites(ctrl.favourites[index].id),
                     onAddToCart: () {
+                      if (Get.find<CartController>().isInCart(ctrl.favourites[index].id)) {
+  Get.snackbar(
+    '🛒 Already in Cart',
+    '${ctrl.favourites[index].name} is already in your cart',
+    snackPosition: SnackPosition.TOP,
+    backgroundColor: Colors.orange,
+    colorText: Colors.white,
+  );
+  return;
+}
+
+                      
                       Get.find<CartController>().addToCart(
                         product: ctrl.favourites[index],
                         quantity: 1,
                       );
                       Get.snackbar(
-                        '🛒 Added to Cart',
-                        '${ctrl.favourites[index].name} added successfully',
-                        snackPosition: SnackPosition.BOTTOM,
+                        '✅ Added!',
+                        
+                        '${ctrl.favourites[index].name} added to cart',
+                        snackPosition: SnackPosition.TOP,
                         backgroundColor: const Color(0xFF4CAF50),
                         colorText: Colors.white,
                         duration: const Duration(seconds: 2),

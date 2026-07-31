@@ -274,18 +274,20 @@ class _SplashScreenState extends State<SplashView>
                       child: Column(
                         children: [
                           Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+  crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                                 Image.asset(
-      'assets/images/logo_image.png',
-      height: 75,
-      width: 75,
+      'assets/images/App_logo.png',
+      height: 45,
+      width: 45,
     ),
                               RichText(
                                 textAlign: TextAlign.center,
                                 text: const TextSpan(
                                   children: [
                                     TextSpan(
-                                      text: 'Grocery',
+                                      text: 'rocery',
                                       style: TextStyle(
                                         fontSize: 44,
                                         fontWeight: FontWeight.w900,

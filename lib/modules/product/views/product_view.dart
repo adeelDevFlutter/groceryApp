@@ -386,21 +386,107 @@
 // }
 
 
+
+
+
+
+
+// import 'package:flutter/material.dart';
+// import 'package:get/get.dart';
+// import 'package:grocery_app/data/models/product_model.dart';
+// import 'package:grocery_app/modules/product/widgets/product_imageSlider.dart';
+// import 'package:grocery_app/shared/widgets/quantity_selector.dart';
+
+// import '../../../controllers/product_controller.dart';
+
+// import '../widgets/product_info_section.dart';
+
+// import '../widgets/add_to_cart_section.dart';
+// import '../widgets/related_products_section.dart';
+
+// class ProductView extends StatelessWidget {
+
+//   final ProductModel product;
+
+//   const ProductView({
+//     super.key,
+//     required this.product,
+//   });
+
+//   @override
+//   Widget build(BuildContext context) {
+
+//     final ProductController controller =
+//         Get.find<ProductController>();
+
+//    WidgetsBinding.instance.addPostFrameCallback((_) {
+
+//   controller.initializeProduct(
+//     product.id,
+//   );
+// });
+
+//     return Scaffold(
+
+//       backgroundColor: const Color(0xFFF8F8F8),
+
+//       body: GetBuilder<ProductController>(
+
+//         builder: (_) {
+
+//           return Stack(
+
+//             children: [
+
+//               SingleChildScrollView(
+
+//                 child: Column(
+
+//                   children: [
+
+//                     ProductImageSlider(
+//                       product: product,
+//                     ),
+
+//                     ProductInfoSection(
+//                       product: product,
+//                     ),
+
+//                     // QuantitySelector(),
+
+//                     RelatedProductsSection(
+//                       currentProduct: product,
+//                     ),
+
+//                     const SizedBox(height: 120),
+
+//                   ],
+//                 ),
+//               ),
+
+//               AddToCartSection(
+//                 product: product,
+//               ),
+
+//             ],
+//           );
+//         },
+//       ),
+//     );
+//   }
+// }
+
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/data/models/product_model.dart';
+import 'package:grocery_app/modules/product/widgets/add_to_cart_section.dart';
 import 'package:grocery_app/modules/product/widgets/product_imageSlider.dart';
-import 'package:grocery_app/shared/widgets/quantity_selector.dart';
+import 'package:grocery_app/modules/product/widgets/product_info_section.dart';
+import 'package:grocery_app/modules/product/widgets/related_products_section.dart';
 
-import '../../../controllers/product_controller.dart';
-
-import '../widgets/product_info_section.dart';
-
-import '../widgets/add_to_cart_section.dart';
-import '../widgets/related_products_section.dart';
-
-class ProductView extends StatelessWidget {
-
+class ProductView extends StatefulWidget {
   final ProductModel product;
 
   const ProductView({
@@ -409,60 +495,56 @@ class ProductView extends StatelessWidget {
   });
 
   @override
+  State<ProductView> createState() => _ProductViewState();
+}
+
+class _ProductViewState extends State<ProductView> {
+  late final ProductController controller;
+
+  @override
+  void initState() {
+    super.initState();
+
+    controller = Get.find<ProductController>();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      controller.initializeProduct(widget.product.id);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-
-    final ProductController controller =
-        Get.find<ProductController>();
-
-   WidgetsBinding.instance.addPostFrameCallback((_) {
-
-  controller.initializeProduct(
-    product.id,
-  );
-});
-
     return Scaffold(
-
       backgroundColor: const Color(0xFFF8F8F8),
-
       body: GetBuilder<ProductController>(
-
         builder: (_) {
-
           return Stack(
-
             children: [
-
               SingleChildScrollView(
-
                 child: Column(
-
                   children: [
-
                     ProductImageSlider(
-                      product: product,
+                      product: widget.product,
                     ),
 
                     ProductInfoSection(
-                      product: product,
+                      product: widget.product,
                     ),
 
                     // QuantitySelector(),
 
                     RelatedProductsSection(
-                      currentProduct: product,
+                      currentProduct: widget.product,
                     ),
 
                     const SizedBox(height: 120),
-
                   ],
                 ),
               ),
 
               AddToCartSection(
-                product: product,
+                product: widget.product,
               ),
-
             ],
           );
         },

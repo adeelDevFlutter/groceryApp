@@ -93,6 +93,9 @@ import 'package:grocery_app/data/models/product_model.dart';
 
 class CartController extends GetxController {
   List<CartModel> cartItems = [];
+  bool isInCart(String productId) {
+  return cartItems.any((item) => item.product.id == productId);
+}
 
   void addToCart({
     required ProductModel product,

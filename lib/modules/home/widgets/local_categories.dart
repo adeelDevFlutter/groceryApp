@@ -26,6 +26,13 @@ class LocalCategories {
       textColor: Color(0xFF1565C0),
     ),
     CategoryModel(
+  id: '6a6bb58d003d3ffd0df7',
+  name: 'Edible Grocery',
+  emoji: '🛍️',
+  bgColor: Color(0xFFFFF8E1),
+  textColor: Color(0xFFEF6C00),
+),
+    CategoryModel(
       id: '6a14ce4700166882c3ae',
       name: 'Bakery',
       emoji: '🍞',
@@ -67,6 +74,22 @@ class LocalCategories {
   bgColor: Color(0xFFF3E5F5),
   textColor: Color(0xFF6A1B9A),
 ),
+CategoryModel(
+  id: '6a6bb9a60035a9de6e46',
+  name: 'Home Care',
+  emoji: '🧴',
+  bgColor: Color(0xFFE3F2FD),
+  textColor: Color(0xFF1565C0),
+),
+
+CategoryModel(
+  id: '6a6bb9bb00044071913f',
+  name: 'Frozen',
+  emoji: '🧊',
+  bgColor: Color(0xFFE1F5FE),
+  textColor: Color(0xFF0277BD),
+),
+
   ];
 
   // Helper: get category by id

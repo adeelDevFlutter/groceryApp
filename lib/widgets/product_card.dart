@@ -169,6 +169,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/favourate_controller.dart';
 import 'package:grocery_app/core/helpers/appwrite_helper.dart';
+import 'package:grocery_app/core/helpers/navigation_helper.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
@@ -192,13 +193,7 @@ class ProductCard extends StatelessWidget {
 
     return GestureDetector(
 
-     onTap: () async {
-  final ok = await Get.find<ConnectivityService>().checkAndAlert(
-    message: 'Connect to internet to view product details',
-  );
-  if (!ok) return;
-  Get.to(() => ProductView(product: product));
-},
+     onTap: () => NavigationHelper.openProduct(product),
 
       child: Container(
 
@@ -342,13 +337,7 @@ class VerticalProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-     onTap: () async {
-  final ok = await Get.find<ConnectivityService>().checkAndAlert(
-    message: 'Connect to internet to view product details',
-  );
-  if (!ok) return;
-  Get.to(() => ProductView(product: product));
-},
+     onTap: () => NavigationHelper.openProduct(product),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,

@@ -782,15 +782,24 @@ Future<List<ProductModel>> _fetchProducts(ProductRepository repo) =>
       final seen  = allProducts.map((p) => p.id).toSet();
       final fresh = page.where((p) => !seen.contains(p.id)).toList();
 
-      if (fresh.isNotEmpty) {
-        allProducts.addAll(fresh);
-        displayProducts.addAll(fresh);
-        _offset += fresh.length;
-        hasMore  = page.length >= ProductRepository.pageSize;
-        print('✅ +${fresh.length} — total ${allProducts.length}');
-      } else {
-        hasMore = false;
-      }
+      // if (fresh.isNotEmpty) {
+      //   allProducts.addAll(fresh);
+      //   displayProducts.addAll(fresh);
+      //   _offset += fresh.length;
+      //   hasMore  = page.length >= ProductRepository.pageSize;
+      //   print('✅ +${fresh.length} — total ${allProducts.length}');
+      // } else {
+      //   hasMore = false;
+      // }
+      for (final product in fresh) {
+  if (!allProducts.any((e) => e.id == product.id)) {
+    allProducts.add(product);
+
+    if (selectedCategory == null) {
+      displayProducts.add(product);
+    }
+  }
+}
     }
   } catch (e) {
     print('❌ loadMore: $e');
@@ -842,13 +851,23 @@ Future<void> _refreshFirstPage() async {
   }
 
   // ── HELPERS ───────────────────────────────────────────
+  // void _setProducts(List<ProductModel> products) {
+  //   allProducts     = products;
+  //   displayProducts = products;
+  //   _offset         = products.length;
+  //   hasMore         = products.length >= ProductRepository.pageSize;
+  //   update();
+  // }
+
   void _setProducts(List<ProductModel> products) {
-    allProducts     = products;
-    displayProducts = products;
-    _offset         = products.length;
-    hasMore         = products.length >= ProductRepository.pageSize;
-    update();
-  }
+  allProducts = List<ProductModel>.from(products);
+  displayProducts = List<ProductModel>.from(products);
+
+  _offset = allProducts.length;
+  hasMore = allProducts.length >= ProductRepository.pageSize;
+
+  update();
+}
 
   List<ProductModel> get featuredProducts =>
       allProducts.where((p) => p.isFeatured).toList();
