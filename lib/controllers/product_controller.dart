@@ -577,6 +577,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:grocery_app/controllers/language_controller.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/data/models/category_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
@@ -608,6 +609,7 @@ String currentQuery               = '';
   int    currentImage     = 0;
   String currentProductId = '';
   List<ProductModel> sortedResults   = [];
+  List<ProductModel> allFeaturedProducts = [];
 bool isSortLoading                 = false;
 String activeSort                  = 'default';
 bool _isSyncing = false;
@@ -620,6 +622,7 @@ bool _isSyncing = false;
     super.onInit();
     ever(_connectivity.isOnline, _onConnectivityChanged);
     loadInitial();
+    loadAllFeaturedProducts(); 
   }
 
   // ── CONNECTIVITY ──────────────────────────────────────
@@ -637,6 +640,9 @@ void _onConnectivityChanged(bool online) {
     loadInitial();
   } else if (!_isSyncing) {
     // Only refresh if not mid-pagination
+     if (allFeaturedProducts.isEmpty || _online) {
+    loadAllFeaturedProducts(); // ← ADD THIS
+  }
     _refreshFirstPage();
   }
 }
@@ -713,6 +719,40 @@ Future<void> loadInitial() async {
     update();
   }
 }
+
+Future<void> loadAllFeaturedProducts() async {
+  try {
+    // First check cache
+    final cached = _repo.loadFromLocal();
+    final cachedFeatured = cached.where((p) => p.isFeatured).toList();
+    
+    if (cachedFeatured.isNotEmpty) {
+      allFeaturedProducts = cachedFeatured;
+      update();
+    }
+
+    // Then fetch from server if online
+    if (_online) {
+      final fresh = await _repo.getAllFeaturedProducts();
+      if (fresh.isNotEmpty) {
+        allFeaturedProducts = fresh;
+        update();
+      }
+    }
+  } catch (e) {
+    print('❌ loadAllFeaturedProducts: $e');
+    // Fallback: extract from allProducts
+    allFeaturedProducts = allProducts.where((p) => p.isFeatured).toList();
+    update();
+  }
+  
+}
+
+
+
+
+
+
 Future<List<ProductModel>> _fetchProducts(ProductRepository repo) =>
     repo.getFirstPage();
 
@@ -765,12 +805,59 @@ Future<List<ProductModel>> _fetchProducts(ProductRepository repo) =>
   //   }
   // }
 
-  Future<void> loadMore() async {
+//   Future<void> loadMore() async {
+//   if (isLoadingMore || !hasMore || selectedCategory != null) return;
+//   if (!_online) { hasMore = false; update(); return; }
+
+//   isLoadingMore = true;
+//   _isSyncing    = true; // ← block background sync
+//   update();
+
+//   try {
+//     final page = await _repo.getPage(_offset);
+
+//     if (page.isEmpty) {
+//       hasMore = false;
+//     } else {
+//       final seen  = allProducts.map((p) => p.id).toSet();
+//       final fresh = page.where((p) => !seen.contains(p.id)).toList();
+
+//       // if (fresh.isNotEmpty) {
+//       //   allProducts.addAll(fresh);
+//       //   displayProducts.addAll(fresh);
+//       //   _offset += fresh.length;
+//       //   hasMore  = page.length >= ProductRepository.pageSize;
+//       //   print('✅ +${fresh.length} — total ${allProducts.length}');
+//       // } else {
+//       //   hasMore = false;
+//       // }
+//       for (final product in fresh) {
+//   if (!allProducts.any((e) => e.id == product.id)) {
+//     allProducts.add(product);
+
+//     if (selectedCategory == null) {
+//       displayProducts.add(product);
+//     }
+//   }
+// }
+//     }
+//   } catch (e) {
+//     print('❌ loadMore: $e');
+//     hasMore = false;
+//   } finally {
+//     isLoadingMore = false;
+//     _isSyncing    = false; // ← allow sync again
+//     update();
+//   }
+// }
+
+
+
+Future<void> loadMore() async {
   if (isLoadingMore || !hasMore || selectedCategory != null) return;
   if (!_online) { hasMore = false; update(); return; }
 
   isLoadingMore = true;
-  _isSyncing    = true; // ← block background sync
   update();
 
   try {
@@ -779,34 +866,29 @@ Future<List<ProductModel>> _fetchProducts(ProductRepository repo) =>
     if (page.isEmpty) {
       hasMore = false;
     } else {
-      final seen  = allProducts.map((p) => p.id).toSet();
+      final seen = allProducts.map((p) => p.id).toSet();
       final fresh = page.where((p) => !seen.contains(p.id)).toList();
 
-      // if (fresh.isNotEmpty) {
-      //   allProducts.addAll(fresh);
-      //   displayProducts.addAll(fresh);
-      //   _offset += fresh.length;
-      //   hasMore  = page.length >= ProductRepository.pageSize;
-      //   print('✅ +${fresh.length} — total ${allProducts.length}');
-      // } else {
-      //   hasMore = false;
-      // }
       for (final product in fresh) {
-  if (!allProducts.any((e) => e.id == product.id)) {
-    allProducts.add(product);
-
-    if (selectedCategory == null) {
-      displayProducts.add(product);
-    }
-  }
-}
+        allProducts.add(product);
+        if (selectedCategory == null) {
+          displayProducts.add(product);
+        }
+        // ← ADD THIS: Check if new product is featured
+        if (product.isFeatured && !allFeaturedProducts.any((p) => p.id == product.id)) {
+          allFeaturedProducts.add(product);
+        }
+      }
+      
+      _offset += fresh.length;
+      hasMore = page.length >= ProductRepository.pageSize;
+      update();
     }
   } catch (e) {
     print('❌ loadMore: $e');
     hasMore = false;
   } finally {
     isLoadingMore = false;
-    _isSyncing    = false; // ← allow sync again
     update();
   }
 }
@@ -869,8 +951,17 @@ Future<void> _refreshFirstPage() async {
   update();
 }
 
-  List<ProductModel> get featuredProducts =>
-      allProducts.where((p) => p.isFeatured).toList();
+  // List<ProductModel> get featuredProducts =>
+  //     allProducts.where((p) => p.isFeatured).toList();
+
+  List<ProductModel> get featuredProducts {
+  // Return all featured products (not just first page)
+  if (allFeaturedProducts.isNotEmpty) {
+    return allFeaturedProducts;
+  }
+  // Fallback to allProducts
+  return allProducts.where((p) => p.isFeatured).toList();
+}
 
   bool get hasProducts => allProducts.isNotEmpty;
 
@@ -882,43 +973,212 @@ Future<void> _refreshFirstPage() async {
     update();
   }
 
-  Future<void> searchProducts(String query) async {
+// product_controller.dart
+// Future<void> searchProducts(String query) async {
+//   currentQuery = query;
+
+//   if (query.trim().isEmpty) {
+//     isSearching = false;
+//     searchResults = [];
+//     update();
+//     return;
+//   }
+
+//   isSearching = true;
+//   isSearchLoading = true;
+//   update();
+
+//   final isUrdu = Get.find<LanguageController>().isUrdu.value;
+//   final lower = query.trim().toLowerCase();
+
+//   try {
+//     if (_connectivity.isOnline.value) {
+//       searchResults = await _repo.searchProducts(query.trim(), isUrdu: isUrdu);
+
+//       // ✅ If Appwrite search comes back empty, also check what's
+//       // already loaded in memory (all scrolled-through pages) before
+//       // giving up — catches cases where the server call partially fails
+//       if (searchResults.isEmpty) {
+//         searchResults = allProducts.where((p) {
+//           return isUrdu
+//               ? (p.nameUr.toLowerCase().contains(lower) ||
+//                  p.descriptionUr.toLowerCase().contains(lower))
+//               : (p.name.toLowerCase().contains(lower) ||
+//                  p.description.toLowerCase().contains(lower));
+//         }).toList();
+//       }
+//     } else {
+//       searchResults = _repo.loadFromLocal().where((p) {
+//         return isUrdu
+//             ? (p.nameUr.toLowerCase().contains(lower) ||
+//                p.descriptionUr.toLowerCase().contains(lower))
+//             : (p.name.toLowerCase().contains(lower) ||
+//                p.description.toLowerCase().contains(lower));
+//       }).toList();
+      
+//     }
+//   } catch (e) {
+//     print('❌ searchProducts: $e');
+//     searchResults = allProducts
+//         .where((p) => isUrdu
+//             ? p.nameUr.toLowerCase().contains(lower)
+//             : p.name.toLowerCase().contains(lower))
+//         .toList();
+//   }
+
+//   isSearchLoading = false;
+//   update();
+// }
+
+
+// In ProductController
+// Future<void> searchProducts(String query) async {
+//   currentQuery = query;
+
+//   if (query.trim().isEmpty) {
+//     isSearching = false;
+//     searchResults = [];
+//     update();
+//     return;
+//   }
+
+//   isSearching = true;
+//   isSearchLoading = true;
+//   update();
+
+//   // Detect if query contains Urdu characters
+//   final isUrdu = _isUrduText(query);
+//   final lower = query.trim().toLowerCase();
+
+//   try {
+//     if (_connectivity.isOnline.value) {
+//       debugPrint('🌐 Online search for: "$query" (Urdu: $isUrdu)');
+//       searchResults = await _repo.searchProducts(query.trim(), isUrdu: isUrdu);
+//       debugPrint('🌐 Search results: ${searchResults.length}');
+
+//       // If Appwrite returns empty, fallback to in-memory
+//       if (searchResults.isEmpty) {
+//         debugPrint('📦 No Appwrite results, checking in-memory...');
+//         searchResults = allProducts.where((p) {
+//           if (isUrdu) {
+//             return p.nameUr.toLowerCase().contains(lower) ||
+//                    p.descriptionUr.toLowerCase().contains(lower);
+//           } else {
+//             return p.name.toLowerCase().contains(lower) ||
+//                    p.description.toLowerCase().contains(lower);
+//           }
+//         }).toList();
+//         debugPrint('📦 In-memory results: ${searchResults.length}');
+//       }
+//     } else {
+//       debugPrint('📱 Offline search...');
+//       searchResults = _repo.loadFromLocal().where((p) {
+//         if (isUrdu) {
+//           return p.nameUr.toLowerCase().contains(lower) ||
+//                  p.descriptionUr.toLowerCase().contains(lower);
+//         } else {
+//           return p.name.toLowerCase().contains(lower) ||
+//                  p.description.toLowerCase().contains(lower);
+//         }
+//       }).toList();
+//       debugPrint('📱 Offline results: ${searchResults.length}');
+//     }
+//   } catch (e) {
+//     debugPrint('❌ searchProducts error: $e');
+//     searchResults = allProducts.where((p) {
+//       if (isUrdu) {
+//         return p.nameUr.toLowerCase().contains(lower);
+//       } else {
+//         return p.name.toLowerCase().contains(lower);
+//       }
+//     }).toList();
+//   }
+
+//   isSearchLoading = false;
+//   update();
+// }
+
+
+//this from last where some products definately display in search but not all 
+
+// Future<void> searchProducts(String query) async {
+//   currentQuery = query;
+
+//   if (query.trim().isEmpty) {
+//     isSearching = false;
+//     searchResults = [];
+//     isSearchLoading = false;
+//     update();
+//     return;
+//   }
+
+//   isSearching = true;
+//   isSearchLoading = true;
+//   update();
+
+//   try {
+//     // Repository already merges local (Urdu-safe) + remote results
+//     searchResults = await _repo.searchProducts(query.trim());
+//   } catch (e) {
+//     debugPrint('❌ searchProducts: $e');
+//     final lower = query.trim().toLowerCase();
+//     searchResults = allProducts.where((p) =>
+//         p.name.toLowerCase().contains(lower) ||
+//         p.nameUr.contains(query.trim())).toList();
+//   }
+
+//   isSearchLoading = false;
+//   update();
+// }
+
+
+Future<void> searchProducts(String query) async {
   currentQuery = query;
 
   if (query.trim().isEmpty) {
-    // Back to normal — clear search
-    isSearching   = false;
+    isSearching = false;
     searchResults = [];
+    isSearchLoading = false;
     update();
     return;
   }
 
-  isSearching     = true;
+  isSearching = true;
   isSearchLoading = true;
   update();
 
   try {
-    if (_connectivity.isOnline.value) {
-      // Online — search Appwrite (finds ALL products across all pages)
-      searchResults = await _repo.searchProducts(query.trim());
-    } else {
-      // Offline — search Hive cache only
-      searchResults = _repo.loadFromLocal()
-          .where((p) =>
-              p.name.toLowerCase().contains(query.toLowerCase()) ||
-              p.description.toLowerCase().contains(query.toLowerCase()))
-          .toList();
+    // Search from repository (which now searches ALL products)
+    searchResults = await _repo.searchProducts(query.trim());
+    debugPrint('🔍 Search results: ${searchResults.length}');
+    
+    // If still empty, fallback to local in-memory
+    if (searchResults.isEmpty) {
+      final lower = query.trim().toLowerCase();
+      searchResults = allProducts.where((p) =>
+          p.name.toLowerCase().contains(lower) ||
+          p.nameUr.contains(query.trim()) ||
+          p.description.toLowerCase().contains(lower) ||
+          p.descriptionUr.contains(query.trim())).toList();
+      debugPrint('📦 Fallback in-memory results: ${searchResults.length}');
     }
   } catch (e) {
-    // Fallback to local
-    searchResults = _repo.loadFromLocal()
-        .where((p) =>
-            p.name.toLowerCase().contains(query.toLowerCase()))
-        .toList();
+    debugPrint('❌ searchProducts error: $e');
+    final lower = query.trim().toLowerCase();
+    searchResults = allProducts.where((p) =>
+        p.name.toLowerCase().contains(lower) ||
+        p.nameUr.contains(query.trim())).toList();
   }
 
   isSearchLoading = false;
   update();
+}
+
+// Helper to detect if text contains Urdu characters
+bool _isUrduText(String text) {
+  // Urdu Unicode range: 0600-06FF
+  final urduRegex = RegExp(r'[\u0600-\u06FF]');
+  return urduRegex.hasMatch(text);
 }
 
 void clearSearch() {

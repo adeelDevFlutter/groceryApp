@@ -104,26 +104,33 @@
 
 
 // lib/modules/cart/views/cart_view.dart
+// lib/modules/cart/views/cart_view.dart
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/cart_controller.dart';
 import 'package:grocery_app/controllers/order_controller.dart';
+import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/routes/app_routes.dart';
 import 'package:grocery_app/core/services/guest_mode_service.dart';
+import 'package:grocery_app/core/theme/app_bar_extension.dart';
+import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/modules/cart/widgets/cart_item_tile.dart';
 import 'package:grocery_app/modules/cart/widgets/cart_summary_section.dart';
 import 'package:grocery_app/modules/cart/widgets/empty_cart_widgets.dart';
+import 'package:grocery_app/shared/widgets/app_text.dart';
 
 class CartView extends StatelessWidget {
   const CartView({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
     // ── GUEST GUARD — show locked state instead of real cart ──
     final isGuest = Get.find<GuestService>().isGuest;
     if (isGuest) {
-      return _buildGuestLockedState();
+      return _buildGuestLockedState(context, theme);
     }
 
     final cartController = Get.find<CartController>();
@@ -131,22 +138,16 @@ class CartView extends StatelessWidget {
 
     return SafeArea(
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F8F8),
+        backgroundColor: theme.scaffoldBackgroundColor,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           forceMaterialTransparency: true,
           elevation: 0,
-          systemOverlayStyle: const SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
-            statusBarIconBrightness: Brightness.dark,
-          ),
-          title: const Text(
-            'My Cart',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF1A1A2E),
-            ),
+           systemOverlayStyle: context.statusBarStyle,
+          title: AppText(
+            'my_cart'.tr,
+            isTitle: true,
+            color: theme.colorScheme.onSurface,
           ),
           centerTitle: true,
         ),
@@ -165,7 +166,7 @@ class CartView extends StatelessWidget {
                         CartItemTile(item: cartController.cartItems[i]),
                   ),
                 ),
-                CartSummarySection(),
+                 CartSummarySection(),
               ],
             );
           },
@@ -175,25 +176,19 @@ class CartView extends StatelessWidget {
   }
 
   // ── GUEST LOCKED STATE ──
-  Widget _buildGuestLockedState() {
+  Widget _buildGuestLockedState(BuildContext context, ThemeData theme) {
     return SafeArea(
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F8F8),
+        backgroundColor: theme.scaffoldBackgroundColor,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           forceMaterialTransparency: true,
           elevation: 0,
-          systemOverlayStyle: const SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
-            statusBarIconBrightness: Brightness.dark,
-          ),
-          title: const Text(
-            'My Cart',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF1A1A2E),
-            ),
+           systemOverlayStyle: context.statusBarStyle,
+          title: AppText(
+            'my_cart'.tr,
+            isTitle: true,
+            color: theme.colorScheme.onSurface,
           ),
           centerTitle: true,
         ),
@@ -207,30 +202,28 @@ class CartView extends StatelessWidget {
                   width: 100,
                   height: 100,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8F5E9),
+                    color: AppColors.primary.withOpacity(0.1),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.shopping_cart_outlined,
-                      color: Color(0xFF4CAF50), size: 48),
+                  child: const Icon(
+                    Icons.shopping_cart_outlined,
+                    color: AppColors.primary,
+                    size: 48,
+                  ),
                 ),
                 const SizedBox(height: 20),
-                const Text(
-                  'Login to View Your Cart',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1A1A2E),
-                  ),
+                AppText(
+                  'login_to_view_cart'.tr,
+                  isHeading: true,
+                  color: theme.colorScheme.onSurface,
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  'Add items and checkout faster\nonce you\'re logged in',
+                AppText(
+                  'login_to_view_cart_sub'.tr,
+                  isBody: true,
+                  color: Colors.grey.shade500,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.grey[500],
-                    height: 1.5,
-                  ),
+                  height: 1.5,
                 ),
                 const SizedBox(height: 28),
                 SizedBox(
@@ -242,15 +235,18 @@ class CartView extends StatelessWidget {
                       Get.offAllNamed(AppRoutes.login);
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4CAF50),
+                      backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                       elevation: 0,
                     ),
-                    child: const Text('Login / Sign Up',
-                        style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w700)),
+                    child: AppText(
+                      'login_signup'.tr,
+                      isButton: true,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ],

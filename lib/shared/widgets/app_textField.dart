@@ -1,6 +1,6 @@
+
 // import 'package:flutter/material.dart';
 // import 'package:flutter/services.dart';
-// import 'package:grocery_app/core/theme/app_colors.dart';
 
 // class AppTextField extends StatefulWidget {
 //   final TextEditingController controller;
@@ -16,6 +16,7 @@
 //   final FocusNode? focusNode;
 //   final FocusNode? nextFocusNode;
 //   final int maxLines;
+//   final Widget? suffix;
 
 //   const AppTextField({
 //     super.key,
@@ -32,66 +33,78 @@
 //     this.focusNode,
 //     this.nextFocusNode,
 //     this.maxLines = 1,
+//     this.suffix,
 //   });
 
 //   @override
-//   State<AppTextField> createState() => AppTextFieldState(); // ← public now
+//   State<AppTextField> createState() => AppTextFieldState();
 // }
 
-// // ── Made public (no leading underscore) so screens can call
-// //    .validate() on it via a GlobalKey<AppTextFieldState> ──
 // class AppTextFieldState extends State<AppTextField> {
 //   bool _obscure = true;
 //   bool _isFocused = false;
+//   bool _hasBeenSubmitted = false;
 //   String? _errorText;
-//   bool _hasBeenSubmitted = false; // ← only true after first submit attempt
 
 //   late final FocusNode _focus;
 
 //   @override
 //   void initState() {
 //     super.initState();
-//     _focus = widget.focusNode ?? FocusNode();
-//     _focus.addListener(() {
-//       setState(() => _isFocused = _focus.hasFocus);
 
-//       // Only show an error on blur if the form has already been
-//       // submitted once. Tabbing through empty fields before that
-//       // shouldn't show any red errors.
-//       if (!_focus.hasFocus && widget.validator != null && _hasBeenSubmitted) {
+//     _focus = widget.focusNode ?? FocusNode();
+
+//     _focus.addListener(() {
+//       setState(() {
+//         _isFocused = _focus.hasFocus;
+//       });
+
+//       if (!_focus.hasFocus &&
+//           widget.validator != null &&
+//           _hasBeenSubmitted) {
 //         setState(() {
 //           _errorText = widget.validator!(widget.controller.text);
 //         });
 //       }
 //     });
+
 //     widget.controller.addListener(_onTextChanged);
 //   }
 
 //   void _onTextChanged() {
-//     // After a submit attempt, give live feedback as the user fixes things.
-//     // Before a submit attempt, just stay silent.
 //     if (_hasBeenSubmitted && widget.validator != null) {
 //       setState(() {
 //         _errorText = widget.validator!(widget.controller.text);
 //       });
 //     } else if (_errorText != null) {
-//       setState(() => _errorText = null);
+//       setState(() {
+//         _errorText = null;
+//       });
 //     }
+
+//     setState(() {});
 //   }
 
 //   @override
 //   void dispose() {
 //     widget.controller.removeListener(_onTextChanged);
-//     if (widget.focusNode == null) _focus.dispose();
+
+//     if (widget.focusNode == null) {
+//       _focus.dispose();
+//     }
+
 //     super.dispose();
 //   }
 
-//   /// Called by the parent screen's submit button.
-//   /// This is the ONLY place that flips _hasBeenSubmitted to true.
 //   String? validate() {
 //     _hasBeenSubmitted = true;
+
 //     final error = widget.validator?.call(widget.controller.text);
-//     setState(() => _errorText = error);
+
+//     setState(() {
+//       _errorText = error;
+//     });
+
 //     return error;
 //   }
 
@@ -104,7 +117,6 @@
 //     return Column(
 //       crossAxisAlignment: CrossAxisAlignment.start,
 //       children: [
-//         // ── LABEL ──────────────────────────────────────
 //         Text(
 //           widget.label,
 //           style: TextStyle(
@@ -112,28 +124,30 @@
 //             fontWeight: FontWeight.w700,
 //             color: hasError
 //                 ? const Color(0xFFE53935)
-//                 : _isFocused
+//                 :
+//                _isFocused
 //                     ? const Color(0xFF4CAF50)
-//                     : const Color(0xFF1A1A2E),
+//                     :
+//                  const Color(0xFF1A1A2E),
 //           ),
 //         ),
+
 //         const SizedBox(height: 8),
 
-//         // ── FIELD ──────────────────────────────────────
 //         AnimatedContainer(
-//           duration: const Duration(milliseconds: 200),
-//           decoration: BoxDecoration(
-//             borderRadius: BorderRadius.circular(14),
-//             boxShadow: _isFocused && !hasError
-//                 ? [
-//                     BoxShadow(
-//                       color: const Color(0xFF4CAF50).withOpacity(0.12),
-//                       blurRadius: 8,
-//                       spreadRadius: 1,
-//                     ),
-//                   ]
-//                 : [],
-//           ),
+//   duration: const Duration(milliseconds: 200),
+//   decoration: BoxDecoration(
+//     borderRadius: BorderRadius.circular(14),
+//     boxShadow: _isFocused && !hasError
+//         ? [
+//             BoxShadow(
+//               color: const Color(0xFF4CAF50).withOpacity(0.12),
+//               blurRadius: 8,
+//               spreadRadius: 1,
+//             ),
+//           ]
+//         : [],
+//   ),
 //           child: TextFormField(
 //             controller: widget.controller,
 //             focusNode: _focus,
@@ -145,7 +159,6 @@
 //             maxLines: widget.isPassword ? 1 : widget.maxLines,
 //             style: const TextStyle(
 //               fontSize: 14,
-//               fontWeight: FontWeight.w500,
 //               color: Color(0xFF1A1A2E),
 //             ),
 //             onFieldSubmitted: (_) {
@@ -155,93 +168,112 @@
 //                 _focus.unfocus();
 //               }
 //             },
-//             validator: (v) {
-//               // We handle display ourselves — Form.validate() alone won't
-//               // surface anything; screens must call AppTextFieldState.validate().
-//               return null;
-//             },
+//             validator: (_) => null,
 //             decoration: InputDecoration(
 //               hintText: widget.hint,
-//               hintStyle: TextStyle(
-//                 color: Colors.grey.shade400,
-//                 fontSize: 13,
-//                 fontWeight: FontWeight.w400,
+//               hintStyle: const TextStyle(
+//                 color: Colors.grey,
+//                 fontSize: 14,
 //               ),
+          
 //               prefixIcon: Icon(
 //                 widget.prefixIcon,
-//                 color: hasError
-//                     ? const Color(0xFFE53935)
-//                     : _isFocused
-//                         ? const Color(0xFF4CAF50)
-//                         : Colors.grey.shade400,
+//                 color: Colors.grey,
 //                 size: 20,
 //               ),
+          
 //               suffixIcon: widget.isPassword
 //                   ? IconButton(
 //                       icon: Icon(
 //                         _obscure
 //                             ? Icons.visibility_outlined
 //                             : Icons.visibility_off_outlined,
-//                         color: Colors.grey.shade400,
+//                         color: Colors.grey,
 //                         size: 20,
 //                       ),
-//                       onPressed: () => setState(() => _obscure = !_obscure),
+//                       onPressed: () {
+//                         setState(() {
+//                           _obscure = !_obscure;
+//                         });
+//                       },
 //                     )
-//                   : (widget.controller.text.isNotEmpty && _isFocused)
-//                       ? IconButton(
-//                           icon: Icon(Icons.close_rounded,
-//                               color: Colors.grey.shade400, size: 18),
-//                           onPressed: () => widget.controller.clear(),
-//                         )
-//                       : null,
+//                   : widget.suffix,
+          
 //               filled: true,
-//               fillColor: hasError
-//                   ? const Color(0xFFFFF5F5)
-//                   : AppColors.cardLight,
-//               contentPadding:
-//                   const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+//               fillColor: Colors.white,
+          
+//               contentPadding: const EdgeInsets.symmetric(
+//                 horizontal: 14,
+//                 vertical: 16,
+//               ),
+          
 //               border: OutlineInputBorder(
 //                 borderRadius: BorderRadius.circular(14),
-//                 borderSide: BorderSide.none,
+//                 borderSide: BorderSide(
+//                   color: hasError
+//                       ? const Color(0xFFE53935)
+//                       : const Color(0xFFE0E0E0),
+//                 ),
 //               ),
+          
 //               enabledBorder: OutlineInputBorder(
 //                 borderRadius: BorderRadius.circular(14),
 //                 borderSide: BorderSide(
 //                   color: hasError
-//                       ? const Color(0xFFE53935).withOpacity(0.4)
-//                       : Colors.grey.shade200,
-//                   width: 1.5,
+//                       ? const Color(0xFFE53935)
+//                       : const Color(0xFFE0E0E0),
 //                 ),
 //               ),
+          
 //               focusedBorder: OutlineInputBorder(
 //                 borderRadius: BorderRadius.circular(14),
 //                 borderSide: BorderSide(
 //                   color: hasError
 //                       ? const Color(0xFFE53935)
 //                       : const Color(0xFF4CAF50),
-//                   width: 2,
+//                   width: 1.5,
 //                 ),
 //               ),
+          
 //               errorBorder: OutlineInputBorder(
 //                 borderRadius: BorderRadius.circular(14),
-//                 borderSide:
-//                     const BorderSide(color: Color(0xFFE53935), width: 1.5),
+//                 borderSide: const BorderSide(
+//                   color: Color(0xFFE53935),
+//                   width: 1.5,
+//                 ),
 //               ),
-//               errorStyle: const TextStyle(height: 0, fontSize: 0),
+          
+//               focusedErrorBorder: OutlineInputBorder(
+//                 borderRadius: BorderRadius.circular(14),
+//                 borderSide: const BorderSide(
+//                   color: Color(0xFFE53935),
+//                   width: 1.5,
+//                 ),
+//               ),
+          
+//               errorStyle: const TextStyle(
+//                 height: 0,
+//                 fontSize: 0,
+//               ),
 //             ),
 //           ),
 //         ),
 
-//         // ── ERROR MESSAGE ──────────────────────────────
 //         AnimatedSize(
 //           duration: const Duration(milliseconds: 200),
 //           child: hasError
 //               ? Padding(
-//                   padding: const EdgeInsets.only(top: 6, left: 4),
+//                   padding: const EdgeInsets.only(
+//                     top: 6,
+//                     left: 4,
+//                   ),
 //                   child: Row(
 //                     children: [
-//                       const Icon(Icons.error_outline_rounded,
-//                           size: 13, color: Color(0xFFE53935)),
+//                       const Icon(
+//                         Icons.error_outline_rounded,
+//                         size: 13,
+//                         color: Color(0xFFE53935),
+//                       ),
 //                       const SizedBox(width: 4),
 //                       Expanded(
 //                         child: Text(
@@ -265,8 +297,13 @@
 
 
 
+
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:grocery_app/core/constants/app_colors.dart';
+import 'package:grocery_app/core/theme/app_colors.dart';
+import 'package:grocery_app/shared/widgets/app_text.dart';
 
 class AppTextField extends StatefulWidget {
   final TextEditingController controller;
@@ -378,42 +415,54 @@ class AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final hasError = _errorText != null;
+
+    // Determine label color based on state
+    Color labelColor;
+    if (hasError) {
+      labelColor = AppColors.error;
+    } else if (_isFocused) {
+      labelColor = AppColors.primary;
+    } else {
+      labelColor = theme.colorScheme.onSurface;
+    }
+
+    // Determine border color based on state
+    Color borderColor;
+    if (hasError) {
+      borderColor = AppColors.error;
+    } else if (_isFocused) {
+      borderColor = AppColors.primary;
+    } else {
+      borderColor = Colors.grey.shade300;
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        AppText(
           widget.label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: hasError
-                ? const Color(0xFFE53935)
-                :
-               _isFocused
-                    ? const Color(0xFF4CAF50)
-                    :
-                 const Color(0xFF1A1A2E),
-          ),
+          isCaption: true,
+          fontWeight: FontWeight.w700,
+          color: labelColor,
         ),
-
         const SizedBox(height: 8),
 
         AnimatedContainer(
-  duration: const Duration(milliseconds: 200),
-  decoration: BoxDecoration(
-    borderRadius: BorderRadius.circular(14),
-    boxShadow: _isFocused && !hasError
-        ? [
-            BoxShadow(
-              color: const Color(0xFF4CAF50).withOpacity(0.12),
-              blurRadius: 8,
-              spreadRadius: 1,
-            ),
-          ]
-        : [],
-  ),
+          duration: const Duration(milliseconds: 200),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: _isFocused && !hasError
+                ? [
+                    BoxShadow(
+                      color: AppColors.primary.withOpacity(0.12),
+                      blurRadius: 8,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : [],
+          ),
           child: TextFormField(
             controller: widget.controller,
             focusNode: _focus,
@@ -423,9 +472,9 @@ class AppTextFieldState extends State<AppTextField> {
             textCapitalization: widget.textCapitalization,
             textInputAction: widget.textInputAction,
             maxLines: widget.isPassword ? 1 : widget.maxLines,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
-              color: Color(0xFF1A1A2E),
+              color: theme.colorScheme.onSurface,
             ),
             onFieldSubmitted: (_) {
               if (widget.nextFocusNode != null) {
@@ -441,13 +490,11 @@ class AppTextFieldState extends State<AppTextField> {
                 color: Colors.grey,
                 fontSize: 14,
               ),
-          
               prefixIcon: Icon(
                 widget.prefixIcon,
-                color: Colors.grey,
+                color: hasError ? AppColors.error : Colors.grey,
                 size: 20,
               ),
-          
               suffixIcon: widget.isPassword
                   ? IconButton(
                       icon: Icon(
@@ -464,59 +511,41 @@ class AppTextFieldState extends State<AppTextField> {
                       },
                     )
                   : widget.suffix,
-          
               filled: true,
-              fillColor: Colors.white,
-          
+              fillColor: theme.cardColor,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 14,
                 vertical: 16,
               ),
-          
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(
-                  color: hasError
-                      ? const Color(0xFFE53935)
-                      : const Color(0xFFE0E0E0),
-                ),
+                borderSide: BorderSide(color: borderColor),
               ),
-          
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(
-                  color: hasError
-                      ? const Color(0xFFE53935)
-                      : const Color(0xFFE0E0E0),
-                ),
+                borderSide: BorderSide(color: borderColor),
               ),
-          
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide(
-                  color: hasError
-                      ? const Color(0xFFE53935)
-                      : const Color(0xFF4CAF50),
+                  color: hasError ? AppColors.error : AppColors.primary,
                   width: 1.5,
                 ),
               ),
-          
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(
-                  color: Color(0xFFE53935),
+                  color: AppColors.error,
                   width: 1.5,
                 ),
               ),
-          
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(
-                  color: Color(0xFFE53935),
+                  color: AppColors.error,
                   width: 1.5,
                 ),
               ),
-          
               errorStyle: const TextStyle(
                 height: 0,
                 fontSize: 0,
@@ -538,17 +567,15 @@ class AppTextFieldState extends State<AppTextField> {
                       const Icon(
                         Icons.error_outline_rounded,
                         size: 13,
-                        color: Color(0xFFE53935),
+                        color: AppColors.error,
                       ),
                       const SizedBox(width: 4),
                       Expanded(
-                        child: Text(
+                        child: AppText(
                           _errorText!,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFFE53935),
-                            fontWeight: FontWeight.w500,
-                          ),
+                          isCaption: true,
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],

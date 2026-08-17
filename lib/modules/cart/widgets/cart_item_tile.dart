@@ -1,251 +1,158 @@
+
+
 // import 'package:flutter/material.dart';
 // import 'package:get/get.dart';
+// import 'package:grocery_app/controllers/language_controller.dart';
 // import 'package:grocery_app/core/helpers/appwrite_helper.dart';
 // import 'package:grocery_app/data/models/cart_model.dart';
-
+// import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
 // import '../../../controllers/cart_controller.dart';
 
-
 // class CartItemTile extends StatelessWidget {
-
 //   final CartModel item;
 
-//   CartItemTile({
-//     super.key,
-//     required this.item,
-//   });
+//   CartItemTile({super.key, required this.item});
 
-//   final CartController controller =
-//       Get.find<CartController>();
+//   final CartController controller = Get.find<CartController>();
 
 //   @override
 //   Widget build(BuildContext context) {
-
 //     return Container(
-
-//       margin: const EdgeInsets.only(
-//         bottom: 18,
-//       ),
-
+//       margin: const EdgeInsets.only(bottom: 18),
 //       padding: const EdgeInsets.all(16),
-
 //       decoration: BoxDecoration(
-
 //         color: Colors.white,
-
-//         borderRadius:
-//             BorderRadius.circular(24),
-
+//         borderRadius: BorderRadius.circular(24),
 //         boxShadow: [
-
 //           BoxShadow(
-//             color:
-//                 Colors.black.withOpacity(
-//               0.03,
-//             ),
-
+//             color: Colors.black.withOpacity(0.03),
 //             blurRadius: 10,
 //           ),
 //         ],
 //       ),
-
 //       child: Row(
-
+//         crossAxisAlignment: CrossAxisAlignment.center,
 //         children: [
 
-//           /// IMAGE
-//           ClipRRect(
-//   borderRadius: BorderRadius.circular(20),
-//   child: Image.network(
-//   AppwriteHelper.getImageUrl(item.product.imageId),
-//   fit: BoxFit.cover,
-//   errorBuilder: (_, __, ___) {
-//     return Container(
-//       color: Colors.grey.shade200,
-//       child: const Icon(Icons.broken_image),
-//     );
-//   },
-// ),
+//           // ── IMAGE  ──────────────────────────────────────
+//           // ✅ Fixed: wrap in SizedBox so the image never
+//           //    grows beyond 80×80 inside the Row
+//           // CartItemTile — replace the SizedBox child:
+// SizedBox(
+//   width: 80,
+//   height: 80,
+//   child: AppNetworkImage(
+//     imageUrl: AppwriteHelper.getImageUrl(item.product.imageId),
+//     width: 80,
+//     height: 80,
+//     borderRadius: BorderRadius.circular(16),
+//   ),
 // ),
 
 //           const SizedBox(width: 16),
 
-//           /// INFO
+//           // ── INFO  ───────────────────────────────────────
+//           // ✅ Expanded absorbs all remaining width
 //           Expanded(
-
 //             child: Column(
-
-//               crossAxisAlignment:
-//                   CrossAxisAlignment.start,
-
+//               crossAxisAlignment: CrossAxisAlignment.start,
 //               children: [
-
 //                 Text(
-
-//                   item.product.name,
-
-//                   maxLines: 1,
-
-//                   overflow:
-//                       TextOverflow.ellipsis,
-
+//                   item.product.displayName(Get.find<LanguageController>().isUrdu.value),
+//                   maxLines: 2,
+//                   overflow: TextOverflow.ellipsis,
 //                   style: const TextStyle(
-//                     fontSize: 18,
-//                     fontWeight:
-//                         FontWeight.bold,
+//                     fontSize: 16,
+//                     fontWeight: FontWeight.bold,
 //                   ),
 //                 ),
-
-//                 const SizedBox(height: 8),
-
+//                 const SizedBox(height: 6),
 //                 Text(
-
-//                   "\$${item.product.price}",
-
+//                   "Rs ${item.product.price}",
 //                   style: const TextStyle(
 //                     color: Colors.green,
-//                     fontSize: 18,
-//                     fontWeight:
-//                         FontWeight.bold,
+//                     fontSize: 16,
+//                     fontWeight: FontWeight.bold,
 //                   ),
 //                 ),
-
-//                 const SizedBox(height: 12),
-
+//                 const SizedBox(height: 10),
 //                 Row(
-
+//                   mainAxisSize: MainAxisSize.min, // ✅ don't stretch the inner row
 //                   children: [
-
 //                     quantityButton(
-
 //                       icon: Icons.remove,
-
-//                       onTap: () {
-
-//                         controller
-//                             .decreaseQuantity(
-//                           item.product.id,
-//                         );
-//                       },
+//                       onTap: () =>
+//                           controller.decreaseQuantity(item.product.id),
 //                     ),
-
 //                     Padding(
-
-//                       padding:
-//                           const EdgeInsets.symmetric(
-//                         horizontal: 14,
-//                       ),
-
+//                       padding: const EdgeInsets.symmetric(horizontal: 14),
 //                       child: Text(
-
 //                         item.quantity.toString(),
-
 //                         style: const TextStyle(
-//                           fontSize: 18,
-//                           fontWeight:
-//                               FontWeight.bold,
+//                           fontSize: 16,
+//                           fontWeight: FontWeight.bold,
 //                         ),
 //                       ),
 //                     ),
-
 //                     quantityButton(
-
 //                       icon: Icons.add,
-
-//                       onTap: () {
-
-//                         controller
-//                             .increaseQuantity(
-//                           item.product.id,
-//                         );
-//                       },
+//                       onTap: () =>
+//                           controller.increaseQuantity(item.product.id),
 //                     ),
-
 //                   ],
 //                 ),
-
 //               ],
 //             ),
 //           ),
 
-//           /// DELETE
+//           const SizedBox(width: 12),
+
+//           // ── DELETE  ─────────────────────────────────────
 //           GestureDetector(
-
-//             onTap: () {
-
-//               controller.removeItem(
-//                 item.product.id,
-//               );
-//             },
-
+//             onTap: () => controller.removeItem(item.product.id),
 //             child: Container(
-
-//               padding:
-//                   const EdgeInsets.all(10),
-
+//               padding: const EdgeInsets.all(10),
 //               decoration: BoxDecoration(
-
-//                 color:
-//                     Colors.red.withOpacity(
-//                   0.1,
-//                 ),
-
-//                 borderRadius:
-//                     BorderRadius.circular(
-//                   14,
-//                 ),
+//                 color: Colors.red.withOpacity(0.1),
+//                 borderRadius: BorderRadius.circular(14),
 //               ),
-
-//               child: const Icon(
-//                 Icons.delete_outline,
-//                 color: Colors.red,
-//               ),
+//               child: const Icon(Icons.delete_outline, color: Colors.red),
 //             ),
 //           ),
-
 //         ],
 //       ),
 //     );
 //   }
 
 //   Widget quantityButton({
-
 //     required IconData icon,
 //     required VoidCallback onTap,
-
 //   }) {
-
 //     return GestureDetector(
-
 //       onTap: onTap,
-
 //       child: Container(
-
 //         padding: const EdgeInsets.all(8),
-
 //         decoration: BoxDecoration(
-
 //           color: Colors.green,
-
-//           borderRadius:
-//               BorderRadius.circular(12),
+//           borderRadius: BorderRadius.circular(12),
 //         ),
-
-//         child: Icon(
-//           icon,
-//           color: Colors.white,
-//           size: 18,
-//         ),
+//         child: Icon(icon, color: Colors.white, size: 18),
 //       ),
 //     );
 //   }
 // }
 
+
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:grocery_app/controllers/language_controller.dart';
+import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/helpers/appwrite_helper.dart';
+import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/data/models/cart_model.dart';
 import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
+import 'package:grocery_app/shared/widgets/app_text.dart';
 import '../../../controllers/cart_controller.dart';
 
 class CartItemTile extends StatelessWidget {
@@ -257,11 +164,14 @@ class CartItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isUrdu = Get.find<LanguageController>().isUrdu.value;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
@@ -273,90 +183,74 @@ class CartItemTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-
-          // ── IMAGE  ──────────────────────────────────────
-          // ✅ Fixed: wrap in SizedBox so the image never
-          //    grows beyond 80×80 inside the Row
-          // CartItemTile — replace the SizedBox child:
-SizedBox(
-  width: 80,
-  height: 80,
-  child: AppNetworkImage(
-    imageUrl: AppwriteHelper.getImageUrl(item.product.imageId),
-    width: 80,
-    height: 80,
-    borderRadius: BorderRadius.circular(16),
-  ),
-),
-
+          // ── IMAGE ──────────────────────────────────────
+          SizedBox(
+            width: 80,
+            height: 80,
+            child: AppNetworkImage(
+              imageUrl: AppwriteHelper.getImageUrl(item.product.imageId),
+              width: 80,
+              height: 80,
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
           const SizedBox(width: 16),
 
-          // ── INFO  ───────────────────────────────────────
-          // ✅ Expanded absorbs all remaining width
+          // ── INFO ───────────────────────────────────────
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  item.product.name,
+                AppText(
+                  item.product.displayName(isUrdu),
+                  isTitle: true,
+                  color: theme.colorScheme.onSurface,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
                 ),
                 const SizedBox(height: 6),
-                Text(
+                AppText(
                   "Rs ${item.product.price}",
-                  style: const TextStyle(
-                    color: Colors.green,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  isTitle: true,
+                  color: AppColors.primary,
                 ),
                 const SizedBox(height: 10),
                 Row(
-                  mainAxisSize: MainAxisSize.min, // ✅ don't stretch the inner row
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     quantityButton(
                       icon: Icons.remove,
-                      onTap: () =>
-                          controller.decreaseQuantity(item.product.id),
+                      onTap: () => controller.decreaseQuantity(item.product.id),
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: Text(
+                      child: AppText(
                         item.quantity.toString(),
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        isTitle: true,
+                        color: theme.colorScheme.onSurface,
                       ),
                     ),
                     quantityButton(
                       icon: Icons.add,
-                      onTap: () =>
-                          controller.increaseQuantity(item.product.id),
+                      onTap: () => controller.increaseQuantity(item.product.id),
                     ),
                   ],
                 ),
               ],
             ),
           ),
-
           const SizedBox(width: 12),
 
-          // ── DELETE  ─────────────────────────────────────
+          // ── DELETE ─────────────────────────────────────
           GestureDetector(
             onTap: () => controller.removeItem(item.product.id),
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.1),
+                color: AppColors.error.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(Icons.delete_outline, color: Colors.red),
+              child: const Icon(Icons.delete_outline, color: AppColors.error),
             ),
           ),
         ],
@@ -373,7 +267,7 @@ SizedBox(
       child: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: Colors.green,
+          color: AppColors.primary,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(icon, color: Colors.white, size: 18),

@@ -279,28 +279,34 @@ class LocalDbService extends GetxService {
   int get productCount => _products.length;
 
   // ✅ Saves ONLY the first 10 from remote (newest first)
-  Future<bool> syncProducts(List<ProductModel> remote) async {
-    if (remote.isEmpty) return false;
+  // Future<bool> syncProducts(List<ProductModel> remote) async {
+  //   if (remote.isEmpty) return false;
 
-    final incoming  = remote.take(_maxCached).toList();
-    final localIds  = _products.values.map((p) => p.id).toSet();
-    final remoteIds = incoming.map((p) => p.id).toSet();
+  //   final incoming  = remote.take(_maxCached).toList();
+  //   final localIds  = _products.values.map((p) => p.id).toSet();
+  //   final remoteIds = incoming.map((p) => p.id).toSet();
 
-    final changed = remoteIds.any((id) => !localIds.contains(id)) ||
-                    localIds.any((id) => !remoteIds.contains(id));
+  //   final changed = remoteIds.any((id) => !localIds.contains(id)) ||
+  //                   localIds.any((id) => !remoteIds.contains(id));
 
-    if (!changed) { _touchCache(); return false; }
+  //   if (!changed) { _touchCache(); return false; }
 
-    // ✅ Full replace — always keep latest 10 only
-    await _products.clear();
-    for (final p in incoming) {
-      await _products.put(p.id, p);
-    }
+  //   // ✅ Full replace — always keep latest 10 only
+  //   await _products.clear();
+  //   for (final p in incoming) {
+  //     await _products.put(p.id, p);
+  //   }
 
-    _touchCache();
-    print('✅ Cache: ${_products.length} products saved');
-    return true;
+  //   _touchCache();
+  //   print('✅ Cache: ${_products.length} products saved');
+  //   return true;
+  // }
+  Future<void> syncProducts(List<ProductModel> products) async {
+  final box = Hive.box<ProductModel>('products'); // or however you store it
+  for (final p in products) {
+    await box.put(p.id, p); // keyed by id → merges, doesn't wipe
   }
+}
 
   Future<void> clearProducts() async {
     await _products.clear();

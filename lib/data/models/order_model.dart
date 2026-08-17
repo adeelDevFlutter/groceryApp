@@ -61,9 +61,11 @@ import 'dart:convert';
 
 enum OrderStatus { pending, confirmed, preparing, delivered, cancelled }
 
+
 class OrderItemModel {
   final String productId;
   final String productName;
+  final String productNameUr;
   final String imageId;
   final double price;
   final int quantity;
@@ -71,28 +73,39 @@ class OrderItemModel {
   OrderItemModel({
     required this.productId,
     required this.productName,
+    required this.productNameUr,
     required this.imageId,
     required this.price,
     required this.quantity,
   });
-
   double get subtotal => price * quantity;
 
-  Map<String, dynamic> toMap() => {
-    'productId':   productId,
-    'productName': productName,
-    'imageId':     imageId,
-    'price':       price,
-    'quantity':    quantity,
-  };
+  String displayName(bool isUrdu) {
+    if (isUrdu && productNameUr.trim().isNotEmpty) {
+      return productNameUr;
+    }
+    return productName;
+  }
 
-  factory OrderItemModel.fromMap(Map<String, dynamic> m) => OrderItemModel(
-    productId:   m['productId'] ?? '',
-    productName: m['productName'] ?? '',
-    imageId:     m['imageId'] ?? '',
-    price:       (m['price'] as num?)?.toDouble() ?? 0.0,
-    quantity:    (m['quantity'] as num?)?.toInt() ?? 1,
-  );
+  Map<String, dynamic> toMap() => {
+        'productId': productId,
+        'productName': productName,
+        'productNameUr': productNameUr,
+        'imageId': imageId,
+        'price': price,
+        'quantity': quantity,
+      };
+
+  factory OrderItemModel.fromMap(Map<String, dynamic> m) {
+    return OrderItemModel(
+      productId: m['productId'] ?? '',
+      productName: m['productName'] ?? '',
+      productNameUr: m['productNameUr'] ?? '',
+      imageId: m['imageId'] ?? '',
+      price: (m['price'] as num?)?.toDouble() ?? 0,
+      quantity: (m['quantity'] as num?)?.toInt() ?? 1,
+    );
+  }
 }
 
 class OrderModel {

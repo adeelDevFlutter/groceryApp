@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:grocery_app/controllers/language_controller.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/product/views/product_view.dart';
@@ -47,16 +48,47 @@ class NavigationHelper {
     );
 
     if (added == true) {
-      Get.snackbar(
-        '✅ Added!',
-        '${product.name} added to cart',
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: const Color(0xFF4CAF50),
-        colorText: Colors.white,
-        duration: const Duration(seconds: 2),
-        margin: const EdgeInsets.all(16),
-        borderRadius: 16,
-      );
+     Get.snackbar(
+  '',
+  '',
+  snackPosition: SnackPosition.TOP,
+  backgroundColor: const Color(0xFF4CAF50),
+  colorText: Colors.white,
+  duration: const Duration(seconds: 2),
+  margin: const EdgeInsets.all(16),
+  borderRadius: 16,
+
+  titleText: Text(
+    'added'.tr,
+    style: const TextStyle(
+      color: Colors.white,
+      fontSize: 16,
+      fontWeight: FontWeight.bold,
+    ),
+  ),
+
+  messageText: RichText(
+    text: TextSpan(
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 14,
+      ),
+      children: [
+        TextSpan(
+          text: product.displayName(
+            Get.find<LanguageController>().isUrdu.value,
+          ),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        TextSpan(
+          text: ' ${'added_to_cart_msg'.tr}',
+        ),
+      ],
+    ),
+  ),
+);
     }
   }
 
