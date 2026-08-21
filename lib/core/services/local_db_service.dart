@@ -239,11 +239,97 @@ import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 
+// class LocalDbService extends GetxService {
+//   static const _productBox   = 'products';
+//   static const _favouriteBox = 'favourites';
+//   static const _metaBox      = 'meta';
+//   static const _maxCached    = 10; // ✅ strict limit
+//   static const _cacheMaxAge  = Duration(hours: 6);
+
+//   late Box<ProductModel> _products;
+//   late Box<ProductModel> _favourites;
+//   late Box<dynamic>      _meta;
+
+//   Future<LocalDbService> init() async {
+//     _products   = await Hive.openBox<ProductModel>(_productBox);
+//     _favourites = await Hive.openBox<ProductModel>(_favouriteBox);
+//     _meta       = await Hive.openBox(_metaBox);
+//     print('✅ Hive: ${_products.length} products cached');
+//     return this;
+//   }
+
+//   // ── CACHE VALIDITY ────────────────────────────────────
+//   bool get isCacheValid {
+//     final raw   = _meta.get('cache_time') as String?;
+//     final saved = raw != null ? DateTime.tryParse(raw) : null;
+//     return saved != null &&
+//         DateTime.now().difference(saved) < _cacheMaxAge;
+//   }
+
+//   void _touchCache() =>
+//       _meta.put('cache_time', DateTime.now().toIso8601String());
+
+//   // ── PRODUCTS ──────────────────────────────────────────
+//   // Returns latest 10 in LIFO order
+//   List<ProductModel> loadProducts() {
+//     final list = _products.values.toList().reversed.toList();
+//     return list.take(_maxCached).toList();
+//   }
+
+//   int get productCount => _products.length;
+
+//   // ✅ Saves ONLY the first 10 from remote (newest first)
+//   // Future<bool> syncProducts(List<ProductModel> remote) async {
+//   //   if (remote.isEmpty) return false;
+
+//   //   final incoming  = remote.take(_maxCached).toList();
+//   //   final localIds  = _products.values.map((p) => p.id).toSet();
+//   //   final remoteIds = incoming.map((p) => p.id).toSet();
+
+//   //   final changed = remoteIds.any((id) => !localIds.contains(id)) ||
+//   //                   localIds.any((id) => !remoteIds.contains(id));
+
+//   //   if (!changed) { _touchCache(); return false; }
+
+//   //   // ✅ Full replace — always keep latest 10 only
+//   //   await _products.clear();
+//   //   for (final p in incoming) {
+//   //     await _products.put(p.id, p);
+//   //   }
+
+//   //   _touchCache();
+//   //   print('✅ Cache: ${_products.length} products saved');
+//   //   return true;
+//   // }
+//   Future<void> syncProducts(List<ProductModel> products) async {
+//   final box = Hive.box<ProductModel>('products'); // or however you store it
+//   for (final p in products) {
+//     await box.put(p.id, p); // keyed by id → merges, doesn't wipe
+//   }
+// }
+
+//   Future<void> clearProducts() async {
+//     await _products.clear();
+//     await _meta.delete('cache_time');
+//   }
+
+//   // ── FAVOURITES ────────────────────────────────────────
+//   List<ProductModel> loadFavourites() => _favourites.values.toList();
+
+//   Future<void> saveFavourites(List<ProductModel> products) async {
+//     await _favourites.clear();
+//     for (final p in products) {
+//       await _favourites.put(p.id, p);
+//     }
+//   }
+// }
+
+
 class LocalDbService extends GetxService {
   static const _productBox   = 'products';
   static const _favouriteBox = 'favourites';
   static const _metaBox      = 'meta';
-  static const _maxCached    = 10; // ✅ strict limit
+  static const _maxCached    = 10; // strict limit, enforced on write
   static const _cacheMaxAge  = Duration(hours: 6);
 
   late Box<ProductModel> _products;
@@ -258,62 +344,39 @@ class LocalDbService extends GetxService {
     return this;
   }
 
-  // ── CACHE VALIDITY ────────────────────────────────────
   bool get isCacheValid {
     final raw   = _meta.get('cache_time') as String?;
     final saved = raw != null ? DateTime.tryParse(raw) : null;
-    return saved != null &&
-        DateTime.now().difference(saved) < _cacheMaxAge;
+    return saved != null && DateTime.now().difference(saved) < _cacheMaxAge;
   }
 
   void _touchCache() =>
       _meta.put('cache_time', DateTime.now().toIso8601String());
 
-  // ── PRODUCTS ──────────────────────────────────────────
-  // Returns latest 10 in LIFO order
-  List<ProductModel> loadProducts() {
-    final list = _products.values.toList().reversed.toList();
-    return list.take(_maxCached).toList();
-  }
+  List<ProductModel> loadProducts() =>
+      _products.values.toList().reversed.take(_maxCached).toList();
 
   int get productCount => _products.length;
 
-  // ✅ Saves ONLY the first 10 from remote (newest first)
-  // Future<bool> syncProducts(List<ProductModel> remote) async {
-  //   if (remote.isEmpty) return false;
+  /// Call this ONLY for page 1 (offset == 0). This is the offline
+  /// fallback cache, not a mirror of every page the user scrolls through.
+  /// Always a full replace, always capped, so it can never grow.
+  Future<void> cacheFirstPage(List<ProductModel> firstPageProducts) async {
+    final capped = firstPageProducts.take(_maxCached).toList();
 
-  //   final incoming  = remote.take(_maxCached).toList();
-  //   final localIds  = _products.values.map((p) => p.id).toSet();
-  //   final remoteIds = incoming.map((p) => p.id).toSet();
-
-  //   final changed = remoteIds.any((id) => !localIds.contains(id)) ||
-  //                   localIds.any((id) => !remoteIds.contains(id));
-
-  //   if (!changed) { _touchCache(); return false; }
-
-  //   // ✅ Full replace — always keep latest 10 only
-  //   await _products.clear();
-  //   for (final p in incoming) {
-  //     await _products.put(p.id, p);
-  //   }
-
-  //   _touchCache();
-  //   print('✅ Cache: ${_products.length} products saved');
-  //   return true;
-  // }
-  Future<void> syncProducts(List<ProductModel> products) async {
-  final box = Hive.box<ProductModel>('products'); // or however you store it
-  for (final p in products) {
-    await box.put(p.id, p); // keyed by id → merges, doesn't wipe
+    await _products.clear();
+    for (final p in capped) {
+      await _products.put(p.id, p);
+    }
+    _touchCache();
+    print('✅ Cache: ${_products.length} products saved (first page only)');
   }
-}
 
   Future<void> clearProducts() async {
     await _products.clear();
     await _meta.delete('cache_time');
   }
 
-  // ── FAVOURITES ────────────────────────────────────────
   List<ProductModel> loadFavourites() => _favourites.values.toList();
 
   Future<void> saveFavourites(List<ProductModel> products) async {
@@ -322,4 +385,18 @@ class LocalDbService extends GetxService {
       await _favourites.put(p.id, p);
     }
   }
+
+  Future<void> syncProducts(List<ProductModel> products) async {
+  if (products.isEmpty) return;
+
+  final capped = products.take(_maxCached).toList();
+
+  await _products.clear();
+  for (final p in capped) {
+    await _products.put(p.id, p);
+  }
+
+  _touchCache();
+  print('✅ Cache: ${_products.length} products saved');
+}
 }

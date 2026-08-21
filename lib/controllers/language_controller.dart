@@ -178,6 +178,7 @@ class LanguageController extends GetxController {
   void toggleLanguage() {
     if (isUrdu.value) {
       setEnglish();
+      
     } else {
       setUrdu();
     }

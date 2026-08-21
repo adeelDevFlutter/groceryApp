@@ -519,6 +519,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:grocery_app/core/constants/widgetHelpers.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
@@ -840,6 +841,8 @@ class _EditProfileViewState extends State<EditProfileView>
     );
 
     if (success) Get.back();
+    WidgetHelpers.successSnackbar('success'.tr, 'profile_updated'.tr);
+
   }
 
   @override

@@ -86,6 +86,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/core/constants/app_dialogues.dart';
+import 'package:grocery_app/core/constants/widgetHelpers.dart';
 import 'package:grocery_app/core/services/guest_mode_service.dart';
 
 import 'package:grocery_app/data/models/cart_model.dart';
@@ -109,16 +110,8 @@ class CartController extends GetxController {
 
     // ── Out of stock check ────────────────────────────
     if (product.stock <= 0 || !product.isAvailable) {
-      Get.snackbar(
-        '❌ Out of Stock',
-        '${product.name} is currently unavailable',
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: const Color(0xFFE53935),
-        colorText: Colors.white,
-        margin: const EdgeInsets.all(16),
-        borderRadius: 12,
-        duration: const Duration(seconds: 3),
-      );
+    
+      WidgetHelpers.errorSnackbar('out_of_stock'.tr, '${product.name} is currently unavailable');
       return;
     }
 

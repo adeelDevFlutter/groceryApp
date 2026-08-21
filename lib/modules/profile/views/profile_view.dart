@@ -1229,6 +1229,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/language_controller.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
+import 'package:grocery_app/controllers/theme_controller.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/constants/app_dialogues.dart';
 import 'package:grocery_app/core/constants/widgetHelpers.dart';
@@ -1246,7 +1247,7 @@ class ProfileView extends StatefulWidget {
 }
 
 class _ProfileViewState extends State<ProfileView>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver  {
   late final AnimationController _fadeCtrl;
   late final Animation<double> _fadeAnim;
   final languageController = Get.find<LanguageController>();
@@ -1254,6 +1255,7 @@ class _ProfileViewState extends State<ProfileView>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _fadeCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 400));
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
@@ -1262,9 +1264,22 @@ class _ProfileViewState extends State<ProfileView>
 
   @override
   void dispose() {
+      WidgetsBinding.instance.removeObserver(this);
     _fadeCtrl.dispose();
     super.dispose();
   }
+
+  @override
+void didChangeAppLifecycleState(
+  AppLifecycleState state,
+) {
+  if (state == AppLifecycleState.resumed) {
+    final controller =
+        Get.find<ProfileController>();
+
+    controller.refreshNotificationPermission();
+  }
+}
 
   @override
   Widget build(BuildContext context) {
@@ -1387,16 +1402,19 @@ class _ProfileViewState extends State<ProfileView>
                             trailing: _toggle(ctrl.notificationsEnabled,
                                 ctrl.toggleNotifications),
                           ),
-                          _tile(
-                            context,
-                            icon: Icons.dark_mode_outlined,
-                            label: 'dark_mode'.tr,
-                            iconBg: const Color(0xFFEEEEEE),
-                            iconColor: const Color(0xFF1A1A2E),
-                            onTap: () {},
-                            trailing: _toggle(
-                                ctrl.darkModeEnabled, ctrl.toggleDarkMode),
-                          ),
+                        _tile(
+  context,
+  icon: Icons.brightness_6_outlined,
+  label: 'Theme',
+  iconBg: const Color(0xFFEEEEEE),
+  iconColor: const Color(0xFF1A1A2E),
+  onTap: () {
+    _showThemeSelector(context);
+  },
+  trailing: const Icon(
+    Icons.chevron_right,
+  ),
+),
                           _tile(
                             context,
                             icon: Icons.language_outlined,
@@ -1445,6 +1463,8 @@ class _ProfileViewState extends State<ProfileView>
       ),
     );
   }
+
+  
 
   // ── HEADER ────────────────────────────────────────────
   Widget _buildHeader(BuildContext context, ProfileController ctrl) {
@@ -1636,15 +1656,23 @@ class _ProfileViewState extends State<ProfileView>
         value: value,
       );
 
-  Widget _toggle(bool value, Function(bool) onChanged) => Transform.scale(
-        scale: 0.85,
-        child: Switch(
-          value: value,
-          onChanged: onChanged,
-          activeColor: AppColors.primary,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-      );
+  Widget _toggle(
+  bool value,
+  Future<void> Function(bool) onChanged,
+) {
+  return Transform.scale(
+    scale: 0.85,
+    child: Switch(
+      value: value,
+      onChanged: (newValue) {
+        onChanged(newValue);
+      },
+      activeColor: AppColors.primary,
+      materialTapTargetSize:
+          MaterialTapTargetSize.shrinkWrap,
+    ),
+  );
+}
 
   // ── LOGOUT ────────────────────────────────────────────
   Widget _logoutButton(BuildContext context, ProfileController ctrl) {
@@ -1680,6 +1708,86 @@ class _ProfileViewState extends State<ProfileView>
       ),
     );
   }
+
+  void _showThemeSelector(BuildContext context) {
+  final ThemeController themeController =
+      Get.find<ThemeController>();
+
+  Get.bottomSheet(
+    Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(24),
+        ),
+      ),
+      child: Obx(
+        () => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Choose Theme',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            RadioListTile<AppThemeMode>(
+              value: AppThemeMode.system,
+              groupValue: themeController.themeMode.value,
+              title: const Text('System default'),
+              secondary: const Icon(
+                Icons.brightness_auto_outlined,
+              ),
+              onChanged: (value) {
+                if (value != null) {
+                  themeController.setTheme(value);
+                  Get.back();
+                }
+              },
+            ),
+
+            RadioListTile<AppThemeMode>(
+              value: AppThemeMode.light,
+              groupValue: themeController.themeMode.value,
+              title: const Text('Light'),
+              secondary: const Icon(
+                Icons.light_mode_outlined,
+              ),
+              onChanged: (value) {
+                if (value != null) {
+                  themeController.setTheme(value);
+                  Get.back();
+                }
+              },
+            ),
+
+            RadioListTile<AppThemeMode>(
+              value: AppThemeMode.dark,
+              groupValue: themeController.themeMode.value,
+              title: const Text('Dark'),
+              secondary: const Icon(
+                Icons.dark_mode_outlined,
+              ),
+              onChanged: (value) {
+                if (value != null) {
+                  themeController.setTheme(value);
+                  Get.back();
+                }
+              },
+            ),
+
+            const SizedBox(height: 10),
+          ],
+        ),
+      ),
+    ),
+  );
+}
 }
 
 class _TileData {

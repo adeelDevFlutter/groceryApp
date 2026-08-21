@@ -322,11 +322,11 @@ Future<bool> placeOrder({
     //   borderRadius: 16,
     //   margin: const EdgeInsets.all(16),
     // );
-    Widgethelpers.successSnackbar('Order Placed', 'Your order has been placed successfully');
+    WidgetHelpers.successSnackbar('Order Placed', 'Your order has been placed successfully');
     return true;
   }
 
-  Widgethelpers.errorSnackbar('Error', 'Failed to place order. Try again.');
+  WidgetHelpers.errorSnackbar('Error', 'Failed to place order. Try again.');
   return false;
 }
 

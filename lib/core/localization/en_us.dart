@@ -15,6 +15,21 @@ const Map<String, String> enUs = {
   'in_stock':           'In Stock',
   'out_of_stock':       '❌ Out of Stock',
   'no_products':        'No products found',
+  
+  "everyday_services": "Everyday Services",
+  "gas_refill": "Gas Cylinder Refill",
+  "gas_refill_subtitle": "Refill at your doorstep",
+  "photocopy_printing": "Photocopy & Printing",
+  "photocopy_printing_subtitle": "Upload & get it printed",
+   'everyday_services_title': 'Everyday Services',
+  'everyday_services_subtitle': 'Cylinder refill • Photocopy & Printing',
+  // ── SERVICES ─────────────────────────────────────────────
+'service_cylinder_title': 'Cylinder Refill',
+'service_cylinder_subtitle': 'Order a refill',
+'service_photocopy_title': 'Photocopy',
+'service_photocopy_subtitle': 'Print your documents',
+'service_order_now': 'Order now',
+
 
   // ── PRODUCT ───────────────────────────────────────────
   'add_to_cart':        'Add to Cart',
@@ -147,6 +162,26 @@ const Map<String, String> enUs = {
 'saved_addresses': 'Saved Addresses',
 'notifications': 'Notifications',
 'dark_mode': 'Dark Mode',
+'profile_updated': 'Profile Updated Successfully',
+
+
+'notifications_enabled':
+    'Notifications have been enabled.',
+
+'notifications_disabled':
+    'Notifications have been disabled.',
+
+'notification_permission_required':
+    'Please allow notification permission to receive alerts.',
+
+'notification_preference_failed':
+    'Unable to update notification preference.',
+
+'notification_settings_message':
+    'Notifications are disabled. Please enable them from your device settings.',
+
+'open_settings':
+    'Open Settings',
 
 // ── FAVOURITES ────────────────────────────────────────
 'favourites': 'Favourites',
@@ -632,6 +667,27 @@ const Map<String, String> enUs = {
 'sort_name': 'Name A–Z',
 'sort_price_asc': 'Price: Low–High',
 'sort_price_desc': 'Price: High–Low',
+
+
+
+// ── ONBOARDING ───────────────────────────────────────────
+'skip': 'Skip',
+'start_ordering': 'Start Ordering  🛵',
+
+// Page 1 - Doorstep
+'onboarding_tag_1': 'BAHAWALPUR\'S OWN',
+'onboarding_title_1': 'Everything You\nNeed, Delivered',
+'onboarding_subtitle_1': 'Skip the trip to the market. Order fresh groceries from the comfort of your home and get them delivered right to your doorstep — no matter the weather outside.',
+
+// Page 2 - Fresh
+'onboarding_tag_2': 'HAND-PICKED QUALITY',
+'onboarding_title_2': 'Fresher Than the\nMarket. Really.',
+'onboarding_subtitle_2': 'We source directly from Bahawalpur\'s local markets every day. Hand-picked vegetables, fruits & dairy — same market price, often better quality than you\'d find yourself.',
+
+// Page 3 - Anytime
+'onboarding_tag_3': 'ALWAYS READY',
+'onboarding_title_3': 'One Tap Away,\nAnytime You Need',
+'onboarding_subtitle_3': 'Nobody home? Unexpected guests? Busy day? Just open the app and order in seconds. We deliver at market rate — and even less on many items. Your kitchen, always stocked.',
 
 
 

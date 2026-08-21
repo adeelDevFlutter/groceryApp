@@ -1248,6 +1248,7 @@
 
 
 import 'dart:async';
+import 'dart:io';
 import 'package:carousel_slider/carousel_options.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
@@ -1264,6 +1265,7 @@ import 'package:grocery_app/data/models/category_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/home/views/chat_agnet_view.dart';
 import 'package:grocery_app/modules/home/widgets/local_categories.dart';
+import 'package:grocery_app/modules/home/widgets/service_card.dart';
 import 'package:grocery_app/shared/widgets/app_drawer.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
 import 'package:grocery_app/shared/widgets/app_text_style.dart';
@@ -1289,6 +1291,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   List<ProductModel> _searchResults = [];
   bool _isSearching = false;
   bool _searchLoading = false;
+  bool _servicesExpanded = false;
 
   @override
   void initState() {
@@ -1497,35 +1500,48 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 20),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildSectionHeader(
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _sectionContent(
+                                  child: _buildSectionHeader(
                                     'categories'.tr,
                                     'see_all'.tr,
                                     () => Get.toNamed('/all-categories'),
                                   ),
-                                  const SizedBox(height: 16),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(height: 16),
+                              ],
                             ),
-                            _buildCategoryList(),
-                            const SizedBox(height: 28),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 20),
-                              child: _buildSectionHeader(
-                                'popular_products'.tr,
-                                'see_all'.tr,
-                                () => Get.toNamed('/featured-products'),
-                              ),
-                            ),
+                            // _buildCategoryList(),
+                            // const SizedBox(height: 28),
+                            // Padding(
+                            //   padding: const EdgeInsets.symmetric(horizontal: 20),
+                            //   child: _buildSectionHeader(
+                            //     'popular_products'.tr,
+                            //     'see_all'.tr,
+                            //     () => Get.toNamed('/featured-products'),
+                            //   ),
+                            // ),
+ _buildCategoryList(),
+
+const SizedBox(height: 20),
+
+_buildEverydayServices(),
+
+const SizedBox(height: 28),
+
+_sectionContent(
+  child: _buildSectionHeader(
+    'popular_products'.tr,
+    'see_all'.tr,
+    () => Get.toNamed('/featured-products'),
+  ),
+),
                             const SizedBox(height: 16),
                             _buildPopularProducts(),
                             const SizedBox(height: 28),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 20),
+                            _sectionContent(
                               child: _buildSectionHeader(
                                 'all_products'.tr,
                                 'see_all'.tr,
@@ -1864,41 +1880,54 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   }
 
   Widget _buildPopularProducts() {
-    return SizedBox(
-      height: 260,
-      child: GetBuilder<ProductController>(
-        builder: (ctrl) {
-          final featured = ctrl.allFeaturedProducts.isNotEmpty 
-    ? ctrl.allFeaturedProducts 
-    : ctrl.allProducts.where((p) => p.isFeatured).toList();
+  return SizedBox(
+    height: 260,
+    child: GetBuilder<ProductController>(
+      builder: (ctrl) {
+        final featured = ctrl.allFeaturedProducts.isNotEmpty
+            ? ctrl.allFeaturedProducts
+            : ctrl.allProducts.where((p) => p.isFeatured).toList();
 
-          if (featured.isEmpty) {
-            return const Center(
-              child: CircularProgressIndicator(
-                color: AppColors.primary,
-              ),
-            );
-          }
-
-          return CarouselSlider.builder(
-            itemCount: featured.length,
-            itemBuilder: (context, index, realIndex) {
-              return ProductCard(product: featured[index]);
-            },
-            options: CarouselOptions(
-              height: 260,
-              autoPlay: true,
-              autoPlayInterval: const Duration(seconds: 3),
-              autoPlayAnimationDuration: const Duration(milliseconds: 800),
-              enlargeCenterPage: false,
-              viewportFraction: 0.55,
-              enableInfiniteScroll: true,
+        if (featured.isEmpty) {
+          return const Center(
+            child: CircularProgressIndicator(
+              color: AppColors.primary,
             ),
           );
-        },
-      ),
-    );
-  }
+        }
+
+        return CarouselSlider.builder(
+          itemCount: featured.length,
+          itemBuilder: (context, index, realIndex) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: ProductCard(
+                product: featured[index],
+              ),
+            );
+          },
+          options: CarouselOptions(
+            height: 260,
+            autoPlay: true,
+           
+            autoPlayInterval: const Duration(seconds: 3),
+            autoPlayAnimationDuration:
+                const Duration(milliseconds: 800),
+            enlargeCenterPage: false,
+
+            // Slightly wider card than current implementation
+            viewportFraction: 0.60,
+
+            // Important
+            padEnds: true,
+
+            enableInfiniteScroll: true,
+          ),
+        );
+      },
+    ),
+  );
+}
 
   Widget _buildHeader() {
     return Padding(
@@ -1950,6 +1979,15 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
     );
   }
 
+  Widget _sectionContent({
+  required Widget child,
+}) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    child: child,
+  );
+}
+
   Widget _buildSectionHeader(
       String title, String actionLabel, VoidCallback onAction) {
     return Row(
@@ -1971,6 +2009,196 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
       ],
     );
   }
+Widget _buildEverydayServices() {
+  return Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    child: Column(
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () {
+            setState(() {
+              _servicesExpanded = !_servicesExpanded;
+            });
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: .12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.grid_view_rounded,
+                    color: AppColors.primary,
+                  ),
+                ),
+
+                const SizedBox(width: 12),
+
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppText(
+                        'everyday_services_title'.tr,
+                        isTitle: true,
+                      ),
+                      const SizedBox(height: 2),
+                      AppText(
+                        'everyday_services_subtitle'.tr,
+                        isCaption: true,
+                        color: Colors.grey,
+                      ),
+                    ],
+                  ),
+                ),
+
+                AnimatedRotation(
+                  turns: _servicesExpanded ? .5 : 0,
+                  duration: const Duration(milliseconds: 250),
+                  child: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        AnimatedSize(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          child: _servicesExpanded
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: _buildServiceCards(),
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
+    ),
+  );
+}
+
+Widget _buildServiceCards() {
+  return Row(
+    children: [
+      Expanded(
+        child: _serviceCard(
+          icon: Icons.local_fire_department_rounded,
+          title: 'service_cylinder_title'.tr,
+          subtitle: 'service_cylinder_subtitle'.tr,
+          onTap: () {
+            Get.toNamed('/cylinder-refill');
+          },
+        ),
+      ),
+
+      const SizedBox(width: 12),
+
+      Expanded(
+        child: _serviceCard(
+          icon: Icons.print_rounded,
+          title: 'service_photocopy_title'.tr,
+          subtitle: 'service_photocopy_subtitle'.tr,
+          onTap: () {
+            Get.toNamed('/photocopy');
+          },
+        ),
+      ),
+    ],
+  );
+}
+
+Widget _serviceCard({
+  required IconData icon,
+  required String title,
+  required String subtitle,
+  required VoidCallback onTap,
+}) {
+  final theme = Theme.of(context);
+  
+  return GestureDetector(
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: .08),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: .12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              icon,
+              color: AppColors.primary,
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          AppText(
+            title,
+            isBody: true,
+            fontWeight: FontWeight.w700,
+          ),
+
+          const SizedBox(height: 3),
+
+          AppText(
+            subtitle,
+            isCaption: true,
+            color: Colors.grey,
+          ),
+
+          const SizedBox(height: 8),
+
+          Row(
+            children: [
+              AppText(
+                'service_order_now'.tr,
+                isCaption: true,
+                color: AppColors.primary,
+                fontWeight: FontWeight.w700,
+              ),
+              const SizedBox(width: 3),
+              const Icon(
+                Icons.arrow_forward_rounded,
+                size: 15,
+                color: AppColors.primary,
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
 }
 
 // ── CATEGORY CHIP ───────────────────────────────────────────────

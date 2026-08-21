@@ -1243,6 +1243,8 @@ class ProductRepository {
     'Content-Type': 'application/json',
   };
 
+  
+
   // ── LOCAL ─────────────────────────────────────────────
   List<ProductModel> loadFromLocal() => _local.loadProducts();
   int get localCount => _local.productCount;
@@ -1259,18 +1261,19 @@ class ProductRepository {
   }
 
   // ── NEXT PAGE ─────────────────────────────────────────
-  Future<List<ProductModel>> getPage(int offset) async {
-    try {
-      final page = await _fetchRemote(offset: offset);
-      if (page.isNotEmpty) {
-        await _local.syncProducts(page);
-      }
-      return page;
-    } catch (e) {
-      print('❌ getPage($offset): $e');
-      return [];
-    }
+  // ── NEXT PAGE ─────────────────────────────────────────
+Future<List<ProductModel>> getPage(int offset) async {
+  try {
+    final page = await _fetchRemote(offset: offset);
+    // ❌ removed: if (page.isNotEmpty) await _local.syncProducts(page);
+    return page;
+  } catch (e) {
+    print('❌ getPage($offset): $e');
+    return [];
   }
+}
+
+
 
   // ── CATEGORY ──────────────────────────────────────────
   Future<List<ProductModel>> getByCategory(String categoryId) async {

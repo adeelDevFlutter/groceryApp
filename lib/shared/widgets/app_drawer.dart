@@ -672,10 +672,10 @@ class AppDrawer extends StatelessWidget {
 
   Widget _buildSocialSection(BuildContext context) {
     return const SocialMediaLinks(
-      facebookUrl: 'https://facebook.com/yourpage',
-      youtubeUrl: 'https://youtube.com/@yourchannel',
-      instagramUrl: 'https://instagram.com/yourpage',
-      tiktokUrl: 'https://tiktok.com/@yourpage',
+      facebookUrl: 'https://facebook.com/share/1DJjW2kxLF/',
+      youtubeUrl: 'https://www.youtube.com/channel/UCzrQv2iovaqiEJa3KmmVQmA',
+      instagramUrl: 'https://instagram.com/ghar.grocery',
+      tiktokUrl: 'https://tiktok.com/@grocery.ghar',
     );
   }
 

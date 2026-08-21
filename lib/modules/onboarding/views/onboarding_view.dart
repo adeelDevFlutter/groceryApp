@@ -1,11 +1,12 @@
-
 // // lib/modules/onboarding/onboarding_view.dart
 // import 'dart:math';
 // import 'package:flutter/material.dart';
 // import 'package:flutter/services.dart';
 // import 'package:get/get.dart';
 // import 'package:get_storage/get_storage.dart';
+// import 'package:grocery_app/core/constants/app_colors.dart';
 // import 'package:grocery_app/core/routes/app_routes.dart';
+// import 'package:grocery_app/shared/widgets/app_text.dart';
 
 // class OnboardingView extends StatefulWidget {
 //   const OnboardingView({super.key});
@@ -114,17 +115,37 @@
 
 //   @override
 //   Widget build(BuildContext context) {
+//     final theme = Theme.of(context);
 //     final size = MediaQuery.of(context).size;
 //     final page = _pages[_currentPage];
+//     final isDark = theme.brightness == Brightness.dark;
+
+//     // Status bar style based on theme
+//     SystemChrome.setSystemUIOverlayStyle(
+//       isDark
+//           ? const SystemUiOverlayStyle(
+//               statusBarColor: Colors.transparent,
+//               statusBarIconBrightness: Brightness.light,
+//             )
+//           : const SystemUiOverlayStyle(
+//               statusBarColor: Colors.transparent,
+//               statusBarIconBrightness: Brightness.dark,
+//             ),
+//     );
 
 //     return AnnotatedRegion<SystemUiOverlayStyle>(
-//       value: const SystemUiOverlayStyle(
-//         statusBarColor: Colors.transparent,
-//         statusBarIconBrightness: Brightness.dark,
-//       ),
+//       value: isDark
+//           ? const SystemUiOverlayStyle(
+//               statusBarColor: Colors.transparent,
+//               statusBarIconBrightness: Brightness.light,
+//             )
+//           : const SystemUiOverlayStyle(
+//               statusBarColor: Colors.transparent,
+//               statusBarIconBrightness: Brightness.dark,
+//             ),
 //       child: AnimatedContainer(
 //         duration: const Duration(milliseconds: 500),
-//         color: page.bg,
+//         color: isDark ? theme.scaffoldBackgroundColor : page.bg,
 //         child: Scaffold(
 //           backgroundColor: Colors.transparent,
 //           body: Column(
@@ -146,8 +167,10 @@
 //                           shape: BoxShape.circle,
 //                           gradient: RadialGradient(
 //                             colors: [
-//                               page.accentLight.withOpacity(0.18),
-//                               page.accentLight.withOpacity(0.04),
+//                               page.accentLight.withOpacity(
+//                                   isDark ? 0.25 : 0.18),
+//                               page.accentLight.withOpacity(
+//                                   isDark ? 0.10 : 0.04),
 //                               Colors.transparent,
 //                             ],
 //                           ),
@@ -165,7 +188,8 @@
 //                         height: 120,
 //                         decoration: BoxDecoration(
 //                           shape: BoxShape.circle,
-//                           color: page.accentLight.withOpacity(0.10),
+//                           color: page.accentLight.withOpacity(
+//                               isDark ? 0.15 : 0.10),
 //                         ),
 //                       ),
 //                     ),
@@ -180,17 +204,16 @@
 //                           padding: const EdgeInsets.symmetric(
 //                               horizontal: 16, vertical: 8),
 //                           backgroundColor:
-//                               page.accentLight.withOpacity(0.10),
+//                               page.accentLight.withOpacity(
+//                                   isDark ? 0.20 : 0.10),
 //                           shape: RoundedRectangleBorder(
 //                               borderRadius: BorderRadius.circular(20)),
 //                         ),
-//                         child: Text(
+//                         child: AppText(
 //                           'Skip',
-//                           style: TextStyle(
-//                             color: page.accent,
-//                             fontSize: 13,
-//                             fontWeight: FontWeight.w700,
-//                           ),
+//                           isCaption: true,
+//                           color: page.accent,
+//                           fontWeight: FontWeight.w700,
 //                         ),
 //                       ),
 //                     ),
@@ -199,14 +222,13 @@
 //                     Positioned(
 //                       top: MediaQuery.of(context).padding.top + 16,
 //                       left: 28,
-//                       child: Text(
+//                       child: AppText(
 //                         '0${_currentPage + 1} / 03',
-//                         style: TextStyle(
-//                           color: page.accent.withOpacity(0.45),
-//                           fontSize: 13,
-//                           fontWeight: FontWeight.w700,
-//                           letterSpacing: 1.2,
-//                         ),
+//                         isCaption: true,
+//                         color: page.accent.withOpacity(
+//                             isDark ? 0.60 : 0.45),
+//                         fontWeight: FontWeight.w700,
+//                         style: const TextStyle(letterSpacing: 1.2),
 //                       ),
 //                     ),
 
@@ -238,6 +260,7 @@
 //                                   accent: page.accent,
 //                                   accentLight: page.accentLight,
 //                                   iconBg: page.iconBg,
+//                                   isDark: isDark,
 //                                 ),
 //                               ),
 //                             ),
@@ -255,12 +278,13 @@
 //                 child: AnimatedContainer(
 //                   duration: const Duration(milliseconds: 500),
 //                   decoration: BoxDecoration(
-//                     color: Colors.white,
+//                     color: isDark ? theme.cardColor : Colors.white,
 //                     borderRadius: const BorderRadius.vertical(
 //                         top: Radius.circular(36)),
 //                     boxShadow: [
 //                       BoxShadow(
-//                         color: page.accent.withOpacity(0.08),
+//                         color: page.accent.withOpacity(
+//                             isDark ? 0.15 : 0.08),
 //                         blurRadius: 30,
 //                         offset: const Offset(0, -8),
 //                       ),
@@ -274,7 +298,7 @@
 //                       _fadeCtrl.forward(from: 0);
 //                     },
 //                     itemBuilder: (_, i) =>
-//                         _buildBottomContent(_pages[i], size),
+//                         _buildBottomContent(_pages[i], size, isDark),
 //                   ),
 //                 ),
 //               ),
@@ -285,8 +309,9 @@
 //     );
 //   }
 
-//   Widget _buildBottomContent(_OnboardPage page, Size size) {
+//   Widget _buildBottomContent(_OnboardPage page, Size size, bool isDark) {
 //     final isLast = _currentPage == _pages.length - 1;
+//     final theme = Theme.of(context);
 
 //     return FadeTransition(
 //       opacity: _fadeAnim,
@@ -301,44 +326,38 @@
 //               padding:
 //                   const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
 //               decoration: BoxDecoration(
-//                 color: page.accentLight.withOpacity(0.12),
+//                 color: page.accentLight.withOpacity(
+//                     isDark ? 0.20 : 0.12),
 //                 borderRadius: BorderRadius.circular(20),
 //               ),
-//               child: Text(
+//               child: AppText(
 //                 page.tag,
-//                 style: TextStyle(
-//                   fontSize: 10,
-//                   fontWeight: FontWeight.w800,
-//                   color: page.accent,
-//                   letterSpacing: 1.8,
-//                 ),
+//                 isCaption: true,
+//                 fontWeight: FontWeight.w800,
+//                 color: page.accent,
+//                 style: const TextStyle(letterSpacing: 1.8),
 //               ),
 //             ),
 //             const SizedBox(height: 14),
 
 //             // Title
-//             Text(
+//             AppText(
 //               page.title,
-//               style: const TextStyle(
-//                 fontSize: 28,
-//                 fontWeight: FontWeight.w900,
-//                 color: Color(0xFF1A1A2E),
-//                 height: 1.18,
-//                 letterSpacing: -0.5,
-//               ),
+//               isHeading: true,
+//               color: theme.colorScheme.onSurface,
+//               height: 1.18,
+//               style: const TextStyle(letterSpacing: -0.5),
 //             ),
 //             const SizedBox(height: 12),
 
 //             // Subtitle
 //             Expanded(
-//               child: Text(
+//               child: AppText(
 //                 page.subtitle,
-//                 style: TextStyle(
-//                   fontSize: 13.5,
-//                   color: Colors.grey[550],
-//                   height: 1.70,
-//                   fontWeight: FontWeight.w400,
-//                 ),
+//                 isBody: true,
+//                 color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+//                 height: 1.70,
+//                 fontWeight: FontWeight.w400,
 //               ),
 //             ),
 
@@ -358,7 +377,8 @@
 //                       decoration: BoxDecoration(
 //                         color: active
 //                             ? page.accentLight
-//                             : page.accentLight.withOpacity(0.22),
+//                             : page.accentLight.withOpacity(
+//                                 isDark ? 0.35 : 0.22),
 //                         borderRadius: BorderRadius.circular(4),
 //                       ),
 //                     );
@@ -381,7 +401,8 @@
 //                       borderRadius: BorderRadius.circular(26),
 //                       boxShadow: [
 //                         BoxShadow(
-//                           color: page.accentLight.withOpacity(0.38),
+//                           color: page.accentLight.withOpacity(
+//                               isDark ? 0.50 : 0.38),
 //                           blurRadius: 16,
 //                           offset: const Offset(0, 6),
 //                         ),
@@ -389,14 +410,11 @@
 //                     ),
 //                     child: Center(
 //                       child: isLast
-//                           ? const Text(
+//                           ? AppText(
 //                               'Start Ordering  🛵',
-//                               style: TextStyle(
-//                                 color: Colors.white,
-//                                 fontSize: 14,
-//                                 fontWeight: FontWeight.w800,
-//                                 letterSpacing: 0.3,
-//                               ),
+//                               isButton: true,
+//                               color: Colors.white,
+//                               style: TextStyle(letterSpacing: 0.3),
 //                             )
 //                           : const Icon(
 //                               Icons.arrow_forward_rounded,
@@ -423,12 +441,14 @@
 //   final Color accent;
 //   final Color accentLight;
 //   final Color iconBg;
+//   final bool isDark;
 
 //   _IllustrationPainter({
 //     required this.key,
 //     required this.accent,
 //     required this.accentLight,
 //     required this.iconBg,
+//     this.isDark = false,
 //   });
 
 //   @override
@@ -459,7 +479,7 @@
 //     canvas.drawOval(
 //       Rect.fromCenter(
 //           center: Offset(cx, h * 0.90), width: w * 0.80, height: h * 0.10),
-//       Paint()..color = accentLight.withOpacity(0.10),
+//       Paint()..color = accentLight.withOpacity(isDark ? 0.15 : 0.10),
 //     );
 
 //     // ── House ──────────────────────────────────────────
@@ -469,7 +489,7 @@
 //         Rect.fromLTWH(cx - w * 0.22, cy - h * 0.10, w * 0.44, h * 0.48),
 //         const Radius.circular(6),
 //       ),
-//       Paint()..color = const Color(0xFFFFF9C4),
+//       Paint()..color = isDark ? const Color(0xFF2D2D2D) : const Color(0xFFFFF9C4),
 //     );
 
 //     // Roof
@@ -485,7 +505,7 @@
 //       Offset(cx - w * 0.26, cy - h * 0.10),
 //       Offset(cx + w * 0.26, cy - h * 0.10),
 //       Paint()
-//         ..color = accent.withOpacity(0.6)
+//         ..color = accent.withOpacity(isDark ? 0.8 : 0.6)
 //         ..strokeWidth = 2,
 //     );
 
@@ -495,7 +515,7 @@
 //         Rect.fromLTWH(cx - w * 0.07, cy + h * 0.10, w * 0.14, h * 0.28),
 //         const Radius.circular(5),
 //       ),
-//       Paint()..color = const Color(0xFF6D4C41),
+//       Paint()..color = isDark ? const Color(0xFF424242) : const Color(0xFF6D4C41),
 //     );
 //     // Door panel
 //     canvas.drawRRect(
@@ -503,7 +523,7 @@
 //         Rect.fromLTWH(cx - w * 0.05, cy + h * 0.13, w * 0.10, h * 0.11),
 //         const Radius.circular(3),
 //       ),
-//       Paint()..color = const Color(0xFF5D4037).withOpacity(0.5),
+//       Paint()..color = isDark ? const Color(0xFF555555) : const Color(0xFF5D4037).withOpacity(0.5),
 //     );
 //     // Knob
 //     canvas.drawCircle(Offset(cx + w * 0.04, cy + h * 0.24),
@@ -517,21 +537,21 @@
 //               cy - h * 0.02, w * 0.12, h * 0.12),
 //           const Radius.circular(4),
 //         ),
-//         Paint()..color = accentLight.withOpacity(0.25),
+//         Paint()..color = accentLight.withOpacity(isDark ? 0.35 : 0.25),
 //       );
 //       // Cross pane
 //       canvas.drawLine(
 //         Offset(cx + side * w * 0.18, cy - h * 0.02),
 //         Offset(cx + side * w * 0.18, cy + h * 0.10),
 //         Paint()
-//           ..color = accentLight.withOpacity(0.5)
+//           ..color = accentLight.withOpacity(isDark ? 0.6 : 0.5)
 //           ..strokeWidth = 1.2,
 //       );
 //       canvas.drawLine(
 //         Offset(cx + side * w * 0.18 - w * 0.06, cy + h * 0.04),
 //         Offset(cx + side * w * 0.18 + w * 0.06, cy + h * 0.04),
 //         Paint()
-//           ..color = accentLight.withOpacity(0.5)
+//           ..color = accentLight.withOpacity(isDark ? 0.6 : 0.5)
 //           ..strokeWidth = 1.2,
 //       );
 //     }
@@ -638,9 +658,9 @@
 //     canvas.drawPath(pinPath, Paint()..color = const Color(0xFFE53935));
 
 //     _sparkle(canvas, Offset(cx - w * 0.42, cy - h * 0.18),
-//         w * 0.016, accentLight.withOpacity(0.5));
+//         w * 0.016, accentLight.withOpacity(isDark ? 0.7 : 0.5));
 //     _sparkle(canvas, Offset(cx + w * 0.44, cy - h * 0.24),
-//         w * 0.013, accentLight.withOpacity(0.4));
+//         w * 0.013, accentLight.withOpacity(isDark ? 0.6 : 0.4));
 //   }
 
 //   // ══════════════════════════════════════════════════════
@@ -656,7 +676,7 @@
 //     canvas.drawOval(
 //       Rect.fromCenter(
 //           center: Offset(cx, h * 0.90), width: w * 0.72, height: h * 0.08),
-//       Paint()..color = accentLight.withOpacity(0.10),
+//       Paint()..color = accentLight.withOpacity(isDark ? 0.15 : 0.10),
 //     );
 
 //     // Crate body
@@ -665,7 +685,7 @@
 //         Rect.fromLTWH(cx - w * 0.28, cy + h * 0.08, w * 0.56, h * 0.26),
 //         const Radius.circular(8),
 //       ),
-//       Paint()..color = const Color(0xFFFFB300),
+//       Paint()..color = isDark ? const Color(0xFFB8860B) : const Color(0xFFFFB300),
 //     );
 //     // Crate rim
 //     canvas.drawRRect(
@@ -673,11 +693,11 @@
 //         Rect.fromLTWH(cx - w * 0.30, cy + h * 0.06, w * 0.60, h * 0.06),
 //         const Radius.circular(5),
 //       ),
-//       Paint()..color = const Color(0xFFFF8F00),
+//       Paint()..color = isDark ? const Color(0xFFD4A017) : const Color(0xFFFF8F00),
 //     );
 //     // Crate slats
 //     final slatP = Paint()
-//       ..color = const Color(0xFFFF6F00)
+//       ..color = isDark ? const Color(0xFF8B6914) : const Color(0xFFFF6F00)
 //       ..strokeWidth = 1.8;
 //     for (int i = 1; i < 4; i++) {
 //       canvas.drawLine(
@@ -722,7 +742,7 @@
 //         Offset(cx, cy - h * 0.04),
 //         Offset(cx + cos(a) * w * 0.10, cy - h * 0.04 + sin(a) * w * 0.10),
 //         Paint()
-//           ..color = const Color(0xFFE65100).withOpacity(0.4)
+//           ..color = const Color(0xFFE65100).withOpacity(isDark ? 0.6 : 0.4)
 //           ..strokeWidth = 1,
 //       );
 //     }
@@ -786,11 +806,11 @@
 //     );
 
 //     _sparkle(canvas, Offset(cx - w * 0.38, cy - h * 0.20),
-//         w * 0.016, accentLight.withOpacity(0.5));
+//         w * 0.016, accentLight.withOpacity(isDark ? 0.7 : 0.5));
 //     _sparkle(canvas, Offset(cx - w * 0.36, cy + h * 0.12),
-//         w * 0.012, accentLight.withOpacity(0.35));
+//         w * 0.012, accentLight.withOpacity(isDark ? 0.5 : 0.35));
 //     _sparkle(canvas, Offset(cx + w * 0.38, cy + h * 0.06),
-//         w * 0.013, accentLight.withOpacity(0.30));
+//         w * 0.013, accentLight.withOpacity(isDark ? 0.5 : 0.30));
 //   }
 
 //   // ══════════════════════════════════════════════════════
@@ -807,7 +827,7 @@
 //       Offset(cx, cy),
 //       w * 0.38,
 //       Paint()
-//         ..color = accentLight.withOpacity(0.12)
+//         ..color = accentLight.withOpacity(isDark ? 0.20 : 0.12)
 //         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 30),
 //     );
 
@@ -825,7 +845,7 @@
 //         Rect.fromLTWH(cx - w * 0.15, cy - h * 0.32, w * 0.30, h * 0.56),
 //         const Radius.circular(14),
 //       ),
-//       Paint()..color = iconBg,
+//       Paint()..color = isDark ? const Color(0xFF2D2D2D) : iconBg,
 //     );
 //     // Status bar
 //     canvas.drawRRect(
@@ -845,7 +865,7 @@
 //         Rect.fromLTWH(cx - w * 0.12, cy - h * 0.22, w * 0.24, h * 0.18),
 //         const Radius.circular(10),
 //       ),
-//       Paint()..color = Colors.white,
+//       Paint()..color = isDark ? const Color(0xFF3D3D3D) : Colors.white,
 //     );
 //     // Product image placeholder (green)
 //     canvas.drawRRect(
@@ -853,7 +873,7 @@
 //         Rect.fromLTWH(cx - w * 0.10, cy - h * 0.20, w * 0.08, h * 0.10),
 //         const Radius.circular(6),
 //       ),
-//       Paint()..color = accentLight.withOpacity(0.25),
+//       Paint()..color = accentLight.withOpacity(isDark ? 0.35 : 0.25),
 //     );
 //     // Veg icon
 //     canvas.drawCircle(Offset(cx - w * 0.06, cy - h * 0.15),
@@ -866,7 +886,9 @@
 //               w * 0.10, h * 0.022),
 //           const Radius.circular(3),
 //         ),
-//         Paint()..color = const Color(0xFF1A1A2E).withOpacity(i == 0 ? 0.20 : 0.10),
+//         Paint()..color = (i == 0 
+//             ? Colors.white.withOpacity(0.20) 
+//             : Colors.white.withOpacity(0.10)),
 //       );
 //     }
 
@@ -900,12 +922,12 @@
 
 //     // ── Clock (top-left of phone) ──────────────────────
 //     canvas.drawCircle(Offset(cx - w * 0.32, cy - h * 0.18),
-//         w * 0.10, Paint()..color = Colors.white);
+//         w * 0.10, Paint()..color = isDark ? const Color(0xFF2D2D2D) : Colors.white);
 //     canvas.drawCircle(
 //       Offset(cx - w * 0.32, cy - h * 0.18),
 //       w * 0.10,
 //       Paint()
-//         ..color = accentLight.withOpacity(0.6)
+//         ..color = accentLight.withOpacity(isDark ? 0.8 : 0.6)
 //         ..strokeWidth = 1.5
 //         ..style = PaintingStyle.stroke,
 //     );
@@ -956,20 +978,20 @@
 //         Offset(cx, cy + h * 0.28),
 //         w * 0.04 * i,
 //         Paint()
-//           ..color = accentLight.withOpacity(0.15 / i)
+//           ..color = accentLight.withOpacity(isDark ? 0.25 / i : 0.15 / i)
 //           ..style = PaintingStyle.stroke
 //           ..strokeWidth = 1.5,
 //       );
 //     }
 //     canvas.drawCircle(Offset(cx, cy + h * 0.28), w * 0.030,
-//         Paint()..color = accentLight.withOpacity(0.70));
+//         Paint()..color = accentLight.withOpacity(isDark ? 0.85 : 0.70));
 
 //     _sparkle(canvas, Offset(cx - w * 0.42, cy + h * 0.06),
-//         w * 0.016, accentLight.withOpacity(0.45));
+//         w * 0.016, accentLight.withOpacity(isDark ? 0.65 : 0.45));
 //     _sparkle(canvas, Offset(cx + w * 0.40, cy - h * 0.26),
-//         w * 0.014, accentLight.withOpacity(0.35));
+//         w * 0.014, accentLight.withOpacity(isDark ? 0.55 : 0.35));
 //     _sparkle(canvas, Offset(cx - w * 0.20, cy + h * 0.34),
-//         w * 0.012, accentLight.withOpacity(0.30));
+//         w * 0.012, accentLight.withOpacity(isDark ? 0.50 : 0.30));
 //   }
 
 //   void _stem(Canvas canvas, Offset pos, Color color, double w) {
@@ -1003,7 +1025,7 @@
 
 //   @override
 //   bool shouldRepaint(covariant _IllustrationPainter old) =>
-//       old.key != key || old.accent != accent;
+//       old.key != key || old.accent != accent || old.isDark != isDark;
 // }
 
 // // ── Data model ────────────────────────────────────────────
@@ -1030,8 +1052,6 @@
 // }
 
 
-
-// lib/modules/onboarding/onboarding_view.dart
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1060,39 +1080,37 @@ class _OnboardingViewState extends State<OnboardingView>
   late final AnimationController _pulseCtrl;
   late final Animation<double> _pulseAnim;
 
-  final List<_OnboardPage> _pages = const [
+  // Get onboarding pages from translations
+  List<_OnboardPage> get _pages => [
     _OnboardPage(
       illustrationKey: 'doorstep',
-      tag: 'BAHAWALPUR\'S OWN',
-      title: 'Everything You\nNeed, Delivered',
-      subtitle:
-          'Skip the trip to the market. Order fresh groceries from the comfort of your home and get them delivered right to your doorstep — no matter the weather outside.',
-      accent: Color(0xFF2E7D32),
-      accentLight: Color(0xFF4CAF50),
-      bg: Color(0xFFF0FBF1),
-      iconBg: Color(0xFFE8F5E9),
+      tag: 'onboarding_tag_1'.tr,
+      title: 'onboarding_title_1'.tr,
+      subtitle: 'onboarding_subtitle_1'.tr,
+      accent: const Color(0xFF2E7D32),
+      accentLight: const Color(0xFF4CAF50),
+      bg: const Color(0xFFF0FBF1),
+      iconBg: const Color(0xFFE8F5E9),
     ),
     _OnboardPage(
       illustrationKey: 'fresh',
-      tag: 'HAND-PICKED QUALITY',
-      title: 'Fresher Than the\nMarket. Really.',
-      subtitle:
-          'We source directly from Bahawalpur\'s local markets every day. Hand-picked vegetables, fruits & dairy — same market price, often better quality than you\'d find yourself.',
-      accent: Color(0xFF1B5E20),
-      accentLight: Color(0xFF43A047),
-      bg: Color(0xFFF1FBF2),
-      iconBg: Color(0xFFDCEDC8),
+      tag: 'onboarding_tag_2'.tr,
+      title: 'onboarding_title_2'.tr,
+      subtitle: 'onboarding_subtitle_2'.tr,
+      accent: const Color(0xFF1B5E20),
+      accentLight: const Color(0xFF43A047),
+      bg: const Color(0xFFF1FBF2),
+      iconBg: const Color(0xFFDCEDC8),
     ),
     _OnboardPage(
       illustrationKey: 'anytime',
-      tag: 'ALWAYS READY',
-      title: 'One Tap Away,\nAnytime You Need',
-      subtitle:
-          'Nobody home? Unexpected guests? Busy day? Just open the app and order in seconds. We deliver at market rate — and even less on many items. Your kitchen, always stocked.',
-      accent: Color(0xFF004D40),
-      accentLight: Color(0xFF00897B),
-      bg: Color(0xFFEFFAF8),
-      iconBg: Color(0xFFE0F2F1),
+      tag: 'onboarding_tag_3'.tr,
+      title: 'onboarding_title_3'.tr,
+      subtitle: 'onboarding_subtitle_3'.tr,
+      accent: const Color(0xFF004D40),
+      accentLight: const Color(0xFF00897B),
+      bg: const Color(0xFFEFFAF8),
+      iconBg: const Color(0xFFE0F2F1),
     ),
   ];
 
@@ -1150,7 +1168,8 @@ class _OnboardingViewState extends State<OnboardingView>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final size = MediaQuery.of(context).size;
-    final page = _pages[_currentPage];
+    final pages = _pages;
+    final page = pages[_currentPage];
     final isDark = theme.brightness == Brightness.dark;
 
     // Status bar style based on theme
@@ -1200,10 +1219,10 @@ class _OnboardingViewState extends State<OnboardingView>
                           shape: BoxShape.circle,
                           gradient: RadialGradient(
                             colors: [
-                              page.accentLight.withOpacity(
-                                  isDark ? 0.25 : 0.18),
-                              page.accentLight.withOpacity(
-                                  isDark ? 0.10 : 0.04),
+                              page.accentLight.withValues(
+                                  alpha: isDark ? 0.25 : 0.18),
+                              page.accentLight.withValues(
+                                  alpha: isDark ? 0.10 : 0.04),
                               Colors.transparent,
                             ],
                           ),
@@ -1221,8 +1240,8 @@ class _OnboardingViewState extends State<OnboardingView>
                         height: 120,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: page.accentLight.withOpacity(
-                              isDark ? 0.15 : 0.10),
+                          color: page.accentLight.withValues(
+                              alpha: isDark ? 0.15 : 0.10),
                         ),
                       ),
                     ),
@@ -1237,13 +1256,13 @@ class _OnboardingViewState extends State<OnboardingView>
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 8),
                           backgroundColor:
-                              page.accentLight.withOpacity(
-                                  isDark ? 0.20 : 0.10),
+                              page.accentLight.withValues(
+                                  alpha: isDark ? 0.20 : 0.10),
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(20)),
                         ),
                         child: AppText(
-                          'Skip',
+                          'skip'.tr,
                           isCaption: true,
                           color: page.accent,
                           fontWeight: FontWeight.w700,
@@ -1258,8 +1277,8 @@ class _OnboardingViewState extends State<OnboardingView>
                       child: AppText(
                         '0${_currentPage + 1} / 03',
                         isCaption: true,
-                        color: page.accent.withOpacity(
-                            isDark ? 0.60 : 0.45),
+                        color: page.accent.withValues(
+                            alpha: isDark ? 0.60 : 0.45),
                         fontWeight: FontWeight.w700,
                         style: const TextStyle(letterSpacing: 1.2),
                       ),
@@ -1316,8 +1335,8 @@ class _OnboardingViewState extends State<OnboardingView>
                         top: Radius.circular(36)),
                     boxShadow: [
                       BoxShadow(
-                        color: page.accent.withOpacity(
-                            isDark ? 0.15 : 0.08),
+                        color: page.accent.withValues(
+                            alpha: isDark ? 0.15 : 0.08),
                         blurRadius: 30,
                         offset: const Offset(0, -8),
                       ),
@@ -1325,13 +1344,13 @@ class _OnboardingViewState extends State<OnboardingView>
                   ),
                   child: PageView.builder(
                     controller: _pageController,
-                    itemCount: _pages.length,
+                    itemCount: pages.length,
                     onPageChanged: (i) {
                       setState(() => _currentPage = i);
                       _fadeCtrl.forward(from: 0);
                     },
                     itemBuilder: (_, i) =>
-                        _buildBottomContent(_pages[i], size, isDark),
+                        _buildBottomContent(pages[i], size, isDark),
                   ),
                 ),
               ),
@@ -1359,8 +1378,8 @@ class _OnboardingViewState extends State<OnboardingView>
               padding:
                   const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
-                color: page.accentLight.withOpacity(
-                    isDark ? 0.20 : 0.12),
+                color: page.accentLight.withValues(
+                    alpha: isDark ? 0.20 : 0.12),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: AppText(
@@ -1410,8 +1429,8 @@ class _OnboardingViewState extends State<OnboardingView>
                       decoration: BoxDecoration(
                         color: active
                             ? page.accentLight
-                            : page.accentLight.withOpacity(
-                                isDark ? 0.35 : 0.22),
+                            : page.accentLight.withValues(
+                                alpha: isDark ? 0.35 : 0.22),
                         borderRadius: BorderRadius.circular(4),
                       ),
                     );
@@ -1434,8 +1453,8 @@ class _OnboardingViewState extends State<OnboardingView>
                       borderRadius: BorderRadius.circular(26),
                       boxShadow: [
                         BoxShadow(
-                          color: page.accentLight.withOpacity(
-                              isDark ? 0.50 : 0.38),
+                          color: page.accentLight.withValues(
+                              alpha: isDark ? 0.50 : 0.38),
                           blurRadius: 16,
                           offset: const Offset(0, 6),
                         ),
@@ -1444,10 +1463,10 @@ class _OnboardingViewState extends State<OnboardingView>
                     child: Center(
                       child: isLast
                           ? AppText(
-                              'Start Ordering  🛵',
+                              'start_ordering'.tr,
                               isButton: true,
                               color: Colors.white,
-                              style: TextStyle(letterSpacing: 0.3),
+                              style: const TextStyle(letterSpacing: 0.3),
                             )
                           : const Icon(
                               Icons.arrow_forward_rounded,
@@ -1467,7 +1486,7 @@ class _OnboardingViewState extends State<OnboardingView>
 }
 
 // ─────────────────────────────────────────────────────────
-// ILLUSTRATION PAINTER
+// ILLUSTRATION PAINTER (unchanged - no text needed)
 // ─────────────────────────────────────────────────────────
 class _IllustrationPainter extends CustomPainter {
   final String key;
@@ -1512,7 +1531,7 @@ class _IllustrationPainter extends CustomPainter {
     canvas.drawOval(
       Rect.fromCenter(
           center: Offset(cx, h * 0.90), width: w * 0.80, height: h * 0.10),
-      Paint()..color = accentLight.withOpacity(isDark ? 0.15 : 0.10),
+      Paint()..color = accentLight.withValues(alpha: isDark ? 0.15 : 0.10),
     );
 
     // ── House ──────────────────────────────────────────
@@ -1538,7 +1557,7 @@ class _IllustrationPainter extends CustomPainter {
       Offset(cx - w * 0.26, cy - h * 0.10),
       Offset(cx + w * 0.26, cy - h * 0.10),
       Paint()
-        ..color = accent.withOpacity(isDark ? 0.8 : 0.6)
+        ..color = accent.withValues(alpha: isDark ? 0.8 : 0.6)
         ..strokeWidth = 2,
     );
 
@@ -1556,7 +1575,7 @@ class _IllustrationPainter extends CustomPainter {
         Rect.fromLTWH(cx - w * 0.05, cy + h * 0.13, w * 0.10, h * 0.11),
         const Radius.circular(3),
       ),
-      Paint()..color = isDark ? const Color(0xFF555555) : const Color(0xFF5D4037).withOpacity(0.5),
+      Paint()..color = isDark ? const Color(0xFF555555) : const Color(0xFF5D4037).withValues(alpha: 0.5),
     );
     // Knob
     canvas.drawCircle(Offset(cx + w * 0.04, cy + h * 0.24),
@@ -1570,21 +1589,21 @@ class _IllustrationPainter extends CustomPainter {
               cy - h * 0.02, w * 0.12, h * 0.12),
           const Radius.circular(4),
         ),
-        Paint()..color = accentLight.withOpacity(isDark ? 0.35 : 0.25),
+        Paint()..color = accentLight.withValues(alpha: isDark ? 0.35 : 0.25),
       );
       // Cross pane
       canvas.drawLine(
         Offset(cx + side * w * 0.18, cy - h * 0.02),
         Offset(cx + side * w * 0.18, cy + h * 0.10),
         Paint()
-          ..color = accentLight.withOpacity(isDark ? 0.6 : 0.5)
+          ..color = accentLight.withValues(alpha: isDark ? 0.6 : 0.5)
           ..strokeWidth = 1.2,
       );
       canvas.drawLine(
         Offset(cx + side * w * 0.18 - w * 0.06, cy + h * 0.04),
         Offset(cx + side * w * 0.18 + w * 0.06, cy + h * 0.04),
         Paint()
-          ..color = accentLight.withOpacity(isDark ? 0.6 : 0.5)
+          ..color = accentLight.withValues(alpha: isDark ? 0.6 : 0.5)
           ..strokeWidth = 1.2,
       );
     }
@@ -1691,9 +1710,9 @@ class _IllustrationPainter extends CustomPainter {
     canvas.drawPath(pinPath, Paint()..color = const Color(0xFFE53935));
 
     _sparkle(canvas, Offset(cx - w * 0.42, cy - h * 0.18),
-        w * 0.016, accentLight.withOpacity(isDark ? 0.7 : 0.5));
+        w * 0.016, accentLight.withValues(alpha: isDark ? 0.7 : 0.5));
     _sparkle(canvas, Offset(cx + w * 0.44, cy - h * 0.24),
-        w * 0.013, accentLight.withOpacity(isDark ? 0.6 : 0.4));
+        w * 0.013, accentLight.withValues(alpha: isDark ? 0.6 : 0.4));
   }
 
   // ══════════════════════════════════════════════════════
@@ -1709,7 +1728,7 @@ class _IllustrationPainter extends CustomPainter {
     canvas.drawOval(
       Rect.fromCenter(
           center: Offset(cx, h * 0.90), width: w * 0.72, height: h * 0.08),
-      Paint()..color = accentLight.withOpacity(isDark ? 0.15 : 0.10),
+      Paint()..color = accentLight.withValues(alpha: isDark ? 0.15 : 0.10),
     );
 
     // Crate body
@@ -1775,7 +1794,7 @@ class _IllustrationPainter extends CustomPainter {
         Offset(cx, cy - h * 0.04),
         Offset(cx + cos(a) * w * 0.10, cy - h * 0.04 + sin(a) * w * 0.10),
         Paint()
-          ..color = const Color(0xFFE65100).withOpacity(isDark ? 0.6 : 0.4)
+          ..color = const Color(0xFFE65100).withValues(alpha: isDark ? 0.6 : 0.4)
           ..strokeWidth = 1,
       );
     }
@@ -1839,11 +1858,11 @@ class _IllustrationPainter extends CustomPainter {
     );
 
     _sparkle(canvas, Offset(cx - w * 0.38, cy - h * 0.20),
-        w * 0.016, accentLight.withOpacity(isDark ? 0.7 : 0.5));
+        w * 0.016, accentLight.withValues(alpha: isDark ? 0.7 : 0.5));
     _sparkle(canvas, Offset(cx - w * 0.36, cy + h * 0.12),
-        w * 0.012, accentLight.withOpacity(isDark ? 0.5 : 0.35));
+        w * 0.012, accentLight.withValues(alpha: isDark ? 0.5 : 0.35));
     _sparkle(canvas, Offset(cx + w * 0.38, cy + h * 0.06),
-        w * 0.013, accentLight.withOpacity(isDark ? 0.5 : 0.30));
+        w * 0.013, accentLight.withValues(alpha: isDark ? 0.5 : 0.30));
   }
 
   // ══════════════════════════════════════════════════════
@@ -1860,7 +1879,7 @@ class _IllustrationPainter extends CustomPainter {
       Offset(cx, cy),
       w * 0.38,
       Paint()
-        ..color = accentLight.withOpacity(isDark ? 0.20 : 0.12)
+        ..color = accentLight.withValues(alpha: isDark ? 0.20 : 0.12)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 30),
     );
 
@@ -1890,7 +1909,7 @@ class _IllustrationPainter extends CustomPainter {
     );
     // App logo on header
     canvas.drawCircle(Offset(cx, cy - h * 0.29), w * 0.025,
-        Paint()..color = Colors.white.withOpacity(0.9));
+        Paint()..color = Colors.white.withValues(alpha: 0.9));
 
     // ── Order card on screen ───────────────────────────
     canvas.drawRRect(
@@ -1906,7 +1925,7 @@ class _IllustrationPainter extends CustomPainter {
         Rect.fromLTWH(cx - w * 0.10, cy - h * 0.20, w * 0.08, h * 0.10),
         const Radius.circular(6),
       ),
-      Paint()..color = accentLight.withOpacity(isDark ? 0.35 : 0.25),
+      Paint()..color = accentLight.withValues(alpha: isDark ? 0.35 : 0.25),
     );
     // Veg icon
     canvas.drawCircle(Offset(cx - w * 0.06, cy - h * 0.15),
@@ -1920,8 +1939,8 @@ class _IllustrationPainter extends CustomPainter {
           const Radius.circular(3),
         ),
         Paint()..color = (i == 0 
-            ? Colors.white.withOpacity(0.20) 
-            : Colors.white.withOpacity(0.10)),
+            ? Colors.white.withValues(alpha: 0.20) 
+            : Colors.white.withValues(alpha: 0.10)),
       );
     }
 
@@ -1960,7 +1979,7 @@ class _IllustrationPainter extends CustomPainter {
       Offset(cx - w * 0.32, cy - h * 0.18),
       w * 0.10,
       Paint()
-        ..color = accentLight.withOpacity(isDark ? 0.8 : 0.6)
+        ..color = accentLight.withValues(alpha: isDark ? 0.8 : 0.6)
         ..strokeWidth = 1.5
         ..style = PaintingStyle.stroke,
     );
@@ -2011,20 +2030,20 @@ class _IllustrationPainter extends CustomPainter {
         Offset(cx, cy + h * 0.28),
         w * 0.04 * i,
         Paint()
-          ..color = accentLight.withOpacity(isDark ? 0.25 / i : 0.15 / i)
+          ..color = accentLight.withValues(alpha: isDark ? 0.25 / i : 0.15 / i)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5,
       );
     }
     canvas.drawCircle(Offset(cx, cy + h * 0.28), w * 0.030,
-        Paint()..color = accentLight.withOpacity(isDark ? 0.85 : 0.70));
+        Paint()..color = accentLight.withValues(alpha: isDark ? 0.85 : 0.70));
 
     _sparkle(canvas, Offset(cx - w * 0.42, cy + h * 0.06),
-        w * 0.016, accentLight.withOpacity(isDark ? 0.65 : 0.45));
+        w * 0.016, accentLight.withValues(alpha: isDark ? 0.65 : 0.45));
     _sparkle(canvas, Offset(cx + w * 0.40, cy - h * 0.26),
-        w * 0.014, accentLight.withOpacity(isDark ? 0.55 : 0.35));
+        w * 0.014, accentLight.withValues(alpha: isDark ? 0.55 : 0.35));
     _sparkle(canvas, Offset(cx - w * 0.20, cy + h * 0.34),
-        w * 0.012, accentLight.withOpacity(isDark ? 0.50 : 0.30));
+        w * 0.012, accentLight.withValues(alpha: isDark ? 0.50 : 0.30));
   }
 
   void _stem(Canvas canvas, Offset pos, Color color, double w) {

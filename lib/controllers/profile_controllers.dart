@@ -173,7 +173,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:grocery_app/core/constants/widgetHelpers.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
+import 'package:grocery_app/core/services/notification_service.dart';
 import 'package:image_picker/image_picker.dart';
 
 class ProfileController extends GetxController {
@@ -191,7 +193,7 @@ class ProfileController extends GetxController {
   bool isRefreshing = false;
 
   // ── PREFS ─────────────────────────────────────────────
-  bool   notificationsEnabled = true;
+  bool   notificationsEnabled = false;
   bool   darkModeEnabled      = false;
   String selectedLanguage     = 'English';
 
@@ -214,7 +216,8 @@ Future<File?> pickImage(ImageSource source) async {
     if (picked == null) return null;
     return File(picked.path);
   } catch (e) {
-    Get.snackbar('Error', 'Could not pick image: $e');
+    WidgetHelpers.errorSnackbar('error'.tr, 'Could not pick image: $e');
+  
     return null;
   }
 }
@@ -256,15 +259,15 @@ Future<bool> updateProfileFull({
     this.email = email.trim();
     if (newAvatarUrl != null) avatarUrl = newAvatarUrl;
 
-    Get.snackbar(
-      '✅ Profile Updated',
-      'Your changes have been saved.',
-      backgroundColor: const Color(0xFF4CAF50),
-      colorText: Colors.white,
-    );
+   
+    WidgetHelpers.successSnackbar('success'.tr, 'profile_updated'.tr);
     return true;
   } catch (e) {
-    Get.snackbar('Error', e.toString());
+  
+   WidgetHelpers.errorSnackbar(
+  'error'.tr,
+  e.toString(),
+);
     return false;
   } finally {
     isUpdating = false;
@@ -315,12 +318,41 @@ Future<bool> updateProfileFull({
 }
 
   // ── LOAD ──────────────────────────────────────────────
-// ── LOAD ──────────────────────────────────────────────
+// // ── LOAD ──────────────────────────────────────────────
+// Future<void> loadUserData() async {
+//   if (_user == null) return;
+
+//   // ✅ REMOVED: if (hasProfile) return; 
+//   // This was the bug — it kept old account's data when switching accounts
+
+//   isLoading = true;
+//   update();
+
+//   try {
+//     final doc = await _firestore
+//         .collection('users')
+//         .doc(_user!.uid)
+//         .get();
+
+//     if (!doc.exists) return;
+
+//     final data = doc.data()!;
+//     name      = data['name']      ?? '';
+//     email     = data['email']     ?? '';
+//     phone     = data['phone']     ?? '';
+//     avatarUrl = data['avatarUrl'] ?? ''; // ✅ also load avatar
+//     notificationsEnabled =
+//     data['notificationsEnabled'] == true;
+//     // favoriteArea = data['favoriteArea'] ?? ''; // if you added this field
+//   } catch (e) {
+//     print('❌ ProfileController: $e');
+//   } finally {
+//     isLoading = false;
+//     update();
+//   }
+// }
 Future<void> loadUserData() async {
   if (_user == null) return;
-
-  // ✅ REMOVED: if (hasProfile) return; 
-  // This was the bug — it kept old account's data when switching accounts
 
   isLoading = true;
   update();
@@ -331,19 +363,125 @@ Future<void> loadUserData() async {
         .doc(_user!.uid)
         .get();
 
-    if (!doc.exists) return;
+    if (!doc.exists) {
+      notificationsEnabled = false;
+      return;
+    }
 
     final data = doc.data()!;
-    name      = data['name']      ?? '';
-    email     = data['email']     ?? '';
-    phone     = data['phone']     ?? '';
-    avatarUrl = data['avatarUrl'] ?? ''; // ✅ also load avatar
-    // favoriteArea = data['favoriteArea'] ?? ''; // if you added this field
+
+    name =
+        data['name'] ?? '';
+
+    email =
+        data['email'] ?? '';
+
+    phone =
+        data['phone'] ?? '';
+
+    avatarUrl =
+        data['avatarUrl'] ?? '';
+
+    notificationsEnabled =
+        data['notificationsEnabled'] == true;
+
+    // Keep FCM topic subscription synchronized
+    // with the user's saved preference.
+    await _syncNotificationSubscription();
   } catch (e) {
-    print('❌ ProfileController: $e');
+    debugPrint(
+      '❌ ProfileController.loadUserData: $e',
+    );
   } finally {
     isLoading = false;
     update();
+  }
+}
+
+Future<void> _syncNotificationSubscription() async {
+  if (_user == null) return;
+
+  try {
+    final permissionGranted =
+        await NotificationService.hasPermission();
+
+    if (!permissionGranted) {
+      // OS permission is denied.
+      //
+      // Even if Firestore says true, we cannot
+      // actually deliver notifications.
+      notificationsEnabled = false;
+
+      await NotificationService
+          .unsubscribeRestock();
+
+      return;
+    }
+
+    if (notificationsEnabled) {
+      await NotificationService
+          .subscribeRestock();
+
+      debugPrint(
+        '✅ Notification subscription synchronized',
+      );
+    } else {
+      await NotificationService
+          .unsubscribeRestock();
+
+      debugPrint(
+        '🔕 User notifications are disabled',
+      );
+    }
+  } catch (e) {
+    debugPrint(
+      '❌ Notification sync error: $e',
+    );
+  }
+}
+
+Future<void> refreshNotificationPermission() async {
+  if (_user == null) return;
+
+  try {
+    final permissionGranted =
+        await NotificationService.hasPermission();
+
+    if (!permissionGranted) {
+      if (notificationsEnabled) {
+        notificationsEnabled = false;
+
+        await _firestore
+            .collection('users')
+            .doc(_user!.uid)
+            .set(
+          {
+            'notificationsEnabled': false,
+          },
+          SetOptions(merge: true),
+        );
+
+        await NotificationService
+            .unsubscribeRestock();
+
+        update();
+      }
+
+      return;
+    }
+
+    // Permission exists.
+    //
+    // Restore topic subscription if user preference
+    // is enabled.
+    if (notificationsEnabled) {
+      await NotificationService
+          .subscribeRestock();
+    }
+  } catch (e) {
+    debugPrint(
+      '❌ refreshNotificationPermission: $e',
+    );
   }
 }
   // ── REFRESH ───────────────────────────────────────────
@@ -373,9 +511,12 @@ Future<void> loadUserData() async {
       // Reset so loadUserData re-fetches fresh data
       this.name = this.phone = '';
       await loadUserData();
-      Get.snackbar('✅ Updated', 'Profile saved successfully');
+     
+       WidgetHelpers.successSnackbar('success'.tr, 'profile_updated'.tr);
+
     } catch (e) {
-      Get.snackbar('Error', e.toString());
+      WidgetHelpers.errorSnackbar('error'.tr, e.toString());
+      
     } finally {
       isLoading = false;
       update();
@@ -383,18 +524,120 @@ Future<void> loadUserData() async {
   }
 
   // ── PREFS ─────────────────────────────────────────────
-  void toggleNotifications(bool v) { notificationsEnabled = v; update(); }
+  // ─────────────────────────────────────────────
+// NOTIFICATION PREFERENCE
+// ─────────────────────────────────────────────
+
+Future<void> toggleNotifications(bool enabled) async {
+  if (_user == null) {
+    notificationsEnabled = false;
+    update();
+    return;
+  }
+
+  // ───────────────────────────────────────────
+  // USER WANTS TO ENABLE
+  // ───────────────────────────────────────────
+
+  if (enabled) {
+    try {
+      await NotificationService.enableNotifications();
+    } catch (_) {
+      notificationsEnabled = false;
+      update();
+
+      enableNotificationsWithSettingsFallback();
+
+      return;
+    }
+
+    // Permission is granted.
+    // Now persist the user's preference.
+    try {
+      await _firestore
+          .collection('users')
+          .doc(_user!.uid)
+          .set(
+        {
+          'notificationsEnabled': true,
+        },
+        SetOptions(merge: true),
+      );
+
+      notificationsEnabled = true;
+      update();
+
+      WidgetHelpers.successSnackbar(
+        'notifications'.tr,
+        'notifications_enabled'.tr,
+      );
+    } catch (e) {
+      // If Firestore fails, undo the topic subscription.
+      await NotificationService
+          .disableNotifications();
+
+      notificationsEnabled = false;
+      update();
+
+      WidgetHelpers.errorSnackbar(
+        'error'.tr,
+        'notification_preference_failed'.tr,
+      );
+    }
+
+    return;
+  }
+
+  
+
+  // ───────────────────────────────────────────
+  // USER WANTS TO DISABLE
+  // ───────────────────────────────────────────
+
+  try {
+    await NotificationService
+        .disableNotifications();
+
+    await _firestore
+        .collection('users')
+        .doc(_user!.uid)
+        .set(
+      {
+        'notificationsEnabled': false,
+      },
+      SetOptions(merge: true),
+    );
+
+    notificationsEnabled = false;
+    update();
+
+    WidgetHelpers.infoSnackbar(
+      'notifications'.tr,
+      'notifications_disabled'.tr,
+    );
+  } catch (e) {
+    WidgetHelpers.errorSnackbar(
+      'error'.tr,
+      'notification_preference_failed'.tr,
+    );
+  }
+}
+
+Future<void> enableNotificationsWithSettingsFallback() async {
+  await NotificationService.enableNotifications();
+}
   void toggleDarkMode(bool v)      { darkModeEnabled = v;      update(); }
   void setLanguage(String lang)    { selectedLanguage = lang;  update(); }
 
   // ── LOGOUT ────────────────────────────────────────────
   Future<void> logout() async {
     try {
+       await NotificationService.unsubscribeRestock();
       await _auth.signOut();
       _clearLocalData();
       Get.offAllNamed('/login');
     } catch (e) {
-      Get.snackbar('Error', e.toString());
+      WidgetHelpers.errorSnackbar('error'.tr, e.toString());
     }
   }
 }

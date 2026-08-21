@@ -851,234 +851,237 @@ Get.offAllNamed(route);
             ),
     );
 
-    return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF0FBF1),
-      body: Stack(
-        children: [
-          // ── Background blobs ─────────────────────────
-          Positioned(
-            top: -80,
-            right: -80,
-            child: Container(
-              width: 260,
-              height: 260,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isDark 
-                    ? AppColors.primary.withOpacity(0.12) 
-                    : AppColors.primary.withOpacity(0.07),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -60,
-            left: -60,
-            child: Container(
-              width: 200,
-              height: 200,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isDark 
-                    ? AppColors.primary.withOpacity(0.12) 
-                    : AppColors.primary.withOpacity(0.07),
-              ),
-            ),
-          ),
-
-          // ── Road dashes ──────────────────────────────
-          Positioned(
-            top: bikeCenterY + 130,
-            left: 0,
-            right: 0,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(8, (i) => Container(
-                    width: 24,
-                    height: 3,
-                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: isDark 
-                          ? Colors.white.withOpacity(0.15) 
-                          : AppColors.primary.withOpacity(0.20),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  )),
-            ),
-          ),
-
-          // ── DELIVERY RIDER ───────────────────────────
-          if (_showBike)
-            AnimatedBuilder(
-              animation: Listenable.merge([_rotateCtrl, _dropCtrl, _rideCtrl]),
-              builder: (context, _) {
-                double bx, by;
-
-                if (_rideCtrl.isAnimating || _rideCtrl.isCompleted) {
-                  bx = bikeCenterX + _rideX.value * (size.width - bikeCenterX + 200);
-                  by = bikeCenterY;
-                } else if (_dropCtrl.isAnimating || _dropCtrl.isCompleted) {
-                  bx = bikeStartX + _dropX.value * (bikeCenterX - bikeStartX);
-                  by = bikeStartY + _dropY.value * (bikeCenterY - bikeStartY);
-                } else {
-                  bx = bikeStartX;
-                  by = bikeStartY;
-                }
-
-                return Positioned(
-                  left: bx,
-                  top: by,
-                  child: Transform.rotate(
-                    angle: _rotateCtrl.isCompleted ? 0 : _rotateAnim.value,
-                    child: const DeliveryRiderWidget(
-                      width: 100,
-                      height: 80,
-                    ),
-                  ),
-                );
-              },
-            ),
-
-          // ── SMOKE PUFFS ──────────────────────────────
-          if (_showSmoke)
-            AnimatedBuilder(
-              animation: _smokeCtrl,
-              builder: (context, _) {
-                return Positioned(
-                  left: bikeCenterX - 10,
-                  top: bikeCenterY + 80,
-                  child: Opacity(
-                    opacity: _smokeOpacity.value,
-                    child: Transform.scale(
-                      scale: _smokeScale.value,
-                      alignment: Alignment.centerRight,
-                      child: Row(
-                        children: [
-                          _smokePuff(7, isDark),
-                          const SizedBox(width: 3),
-                          _smokePuff(10, isDark),
-                          const SizedBox(width: 4),
-                          _smokePuff(14, isDark),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-
-          // ── APP NAME ─────────────────────────────────
-          if (_showText)
-            AnimatedBuilder(
-              animation: _textCtrl,
-              builder: (context, _) {
-                return Positioned(
-                  top: bikeCenterY + 10,
-                  left: 0,
-                  right: 0,
-                  child: Transform.translate(
-                    offset: Offset(size.width * _textX.value, 0),
-                    child: Opacity(
-                      opacity: _textOpacity.value,
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Image.asset(
-                                'assets/images/App_logo.png',
-                                height: 45,
-                                width: 45,
-                              ),
-                              RichText(
-                                textAlign: TextAlign.center,
-                                text: TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: 'rocery',
-                                      style: TextStyle(
-                                        fontSize: 44,
-                                        fontWeight: FontWeight.w900,
-                                        color: AppColors.primary,
-                                        letterSpacing: -1,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text: 'Ghar',
-                                      style: TextStyle(
-                                        fontSize: 44,
-                                        fontWeight: FontWeight.w900,
-                                        color: AppColors.secondary,
-                                        letterSpacing: -1,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          AnimatedBuilder(
-                            animation: _taglineCtrl,
-                            builder: (context, _) => Opacity(
-                              opacity: _taglineOpacity.value,
-                              child: AppText(
-                                'Fresh groceries, delivered fast 🛒',
-                                isCaption: true,
-                                color: isDark 
-                                    ? Colors.grey.shade400 
-                                    : Colors.grey.shade500,
-                                fontWeight: FontWeight.w500,
-                                style: const TextStyle(letterSpacing: 0.3),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-
-          // ── Bottom loader ─────────────────────────────
-          Positioned(
-            bottom: 48,
-            left: 0,
-            right: 0,
-            child: AnimatedBuilder(
-              animation: _taglineCtrl,
-              builder: (context, _) => Opacity(
-                opacity: _taglineOpacity.value,
-                child: Column(
-                  children: [
-                    SizedBox(
-                      width: 28,
-                      height: 28,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          isDark 
-                              ? AppColors.primary.withOpacity(0.8) 
-                              : AppColors.primary.withOpacity(0.6),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    AppText(
-                      'Loading...',
-                      isCaption: true,
-                      color: isDark 
-                          ? Colors.grey.shade500 
-                          : Colors.grey.shade400,
-                      style: const TextStyle(letterSpacing: 0.5),
-                    ),
-                  ],
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Scaffold(
+        backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF0FBF1),
+        body: Stack(
+          children: [
+            // ── Background blobs ─────────────────────────
+            Positioned(
+              top: -80,
+              right: -80,
+              child: Container(
+                width: 260,
+                height: 260,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isDark 
+                      ? AppColors.primary.withOpacity(0.12) 
+                      : AppColors.primary.withOpacity(0.07),
                 ),
               ),
             ),
-          ),
-        ],
+            Positioned(
+              bottom: -60,
+              left: -60,
+              child: Container(
+                width: 200,
+                height: 200,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isDark 
+                      ? AppColors.primary.withOpacity(0.12) 
+                      : AppColors.primary.withOpacity(0.07),
+                ),
+              ),
+            ),
+      
+            // ── Road dashes ──────────────────────────────
+            Positioned(
+              top: bikeCenterY + 130,
+              left: 0,
+              right: 0,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(8, (i) => Container(
+                      width: 24,
+                      height: 3,
+                      margin: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: BoxDecoration(
+                        color: isDark 
+                            ? Colors.white.withOpacity(0.15) 
+                            : AppColors.primary.withOpacity(0.20),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    )),
+              ),
+            ),
+      
+            // ── DELIVERY RIDER ───────────────────────────
+            if (_showBike)
+              AnimatedBuilder(
+                animation: Listenable.merge([_rotateCtrl, _dropCtrl, _rideCtrl]),
+                builder: (context, _) {
+                  double bx, by;
+      
+                  if (_rideCtrl.isAnimating || _rideCtrl.isCompleted) {
+                    bx = bikeCenterX + _rideX.value * (size.width - bikeCenterX + 200);
+                    by = bikeCenterY;
+                  } else if (_dropCtrl.isAnimating || _dropCtrl.isCompleted) {
+                    bx = bikeStartX + _dropX.value * (bikeCenterX - bikeStartX);
+                    by = bikeStartY + _dropY.value * (bikeCenterY - bikeStartY);
+                  } else {
+                    bx = bikeStartX;
+                    by = bikeStartY;
+                  }
+      
+                  return Positioned(
+                    left: bx,
+                    top: by,
+                    child: Transform.rotate(
+                      angle: _rotateCtrl.isCompleted ? 0 : _rotateAnim.value,
+                      child: const DeliveryRiderWidget(
+                        width: 100,
+                        height: 80,
+                      ),
+                    ),
+                  );
+                },
+              ),
+      
+            // ── SMOKE PUFFS ──────────────────────────────
+            if (_showSmoke)
+              AnimatedBuilder(
+                animation: _smokeCtrl,
+                builder: (context, _) {
+                  return Positioned(
+                    left: bikeCenterX - 10,
+                    top: bikeCenterY + 80,
+                    child: Opacity(
+                      opacity: _smokeOpacity.value,
+                      child: Transform.scale(
+                        scale: _smokeScale.value,
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          children: [
+                            _smokePuff(7, isDark),
+                            const SizedBox(width: 3),
+                            _smokePuff(10, isDark),
+                            const SizedBox(width: 4),
+                            _smokePuff(14, isDark),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+      
+            // ── APP NAME ─────────────────────────────────
+            if (_showText)
+              AnimatedBuilder(
+                animation: _textCtrl,
+                builder: (context, _) {
+                  return Positioned(
+                    top: bikeCenterY + 10,
+                    left: 0,
+                    right: 0,
+                    child: Transform.translate(
+                      offset: Offset(size.width * _textX.value, 0),
+                      child: Opacity(
+                        opacity: _textOpacity.value,
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Image.asset(
+                                  'assets/images/App_logo.png',
+                                  height: 45,
+                                  width: 45,
+                                ),
+                                RichText(
+                                  textAlign: TextAlign.center,
+                                  text: TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: 'rocery',
+                                        style: TextStyle(
+                                          fontSize: 44,
+                                          fontWeight: FontWeight.w900,
+                                          color: AppColors.primary,
+                                          letterSpacing: -1,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: 'Ghar',
+                                        style: TextStyle(
+                                          fontSize: 44,
+                                          fontWeight: FontWeight.w900,
+                                          color: AppColors.secondary,
+                                          letterSpacing: -1,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            AnimatedBuilder(
+                              animation: _taglineCtrl,
+                              builder: (context, _) => Opacity(
+                                opacity: _taglineOpacity.value,
+                                child: AppText(
+                                  'Fresh groceries, delivered fast 🛒',
+                                  isCaption: true,
+                                  color: isDark 
+                                      ? Colors.grey.shade400 
+                                      : Colors.grey.shade500,
+                                  fontWeight: FontWeight.w500,
+                                  style: const TextStyle(letterSpacing: 0.3),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+      
+            // ── Bottom loader ─────────────────────────────
+            Positioned(
+              bottom: 48,
+              left: 0,
+              right: 0,
+              child: AnimatedBuilder(
+                animation: _taglineCtrl,
+                builder: (context, _) => Opacity(
+                  opacity: _taglineOpacity.value,
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            isDark 
+                                ? AppColors.primary.withOpacity(0.8) 
+                                : AppColors.primary.withOpacity(0.6),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      AppText(
+                        'Loading...',
+                        isCaption: true,
+                        color: isDark 
+                            ? Colors.grey.shade500 
+                            : Colors.grey.shade400,
+                        style: const TextStyle(letterSpacing: 0.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

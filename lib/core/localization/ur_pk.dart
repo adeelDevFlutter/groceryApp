@@ -15,6 +15,14 @@ const Map<String, String> urPk = {
   'in_stock':           'دستیاب',
   'out_of_stock':       'اسٹاک ختم',
   'no_products':        'کوئی مصنوعات نہیں ملیں',
+   'everyday_services_title': 'روزانہ کی سہولیات',
+  'everyday_services_subtitle': 'سِلنڈر ریفل • فوٹو کاپی اور پرنٹنگ',
+  // ── SERVICES ─────────────────────────────────────────────
+'service_cylinder_title': 'سِلنڈر ریفل',
+'service_cylinder_subtitle': 'ریفل آرڈر کریں',
+'service_photocopy_title': 'فوٹو کاپی',
+'service_photocopy_subtitle': 'اپنی دستاویزات پرنٹ کریں',
+'service_order_now': 'ابھی آرڈر کریں',
 
   // ── PRODUCT ───────────────────────────────────────────
   'add_to_cart':        'کارٹ میں ڈالیں',
@@ -154,6 +162,26 @@ const Map<String, String> urPk = {
 'saved_addresses': 'محفوظ پتے',
 'notifications': 'اطلاعات',
 'dark_mode': 'ڈارک موڈ',
+'profile_updated': 'پروفائل کامیابی سے اپ ڈیٹ کیا گیا',
+
+
+'notifications_enabled':
+    'اطلاعات فعال کر دی گئی ہیں۔',
+
+'notifications_disabled':
+    'اطلاعات بند کر دی گئی ہیں۔',
+
+'notification_permission_required':
+    'اطلاعات حاصل کرنے کے لیے اجازت دیں۔',
+
+'notification_preference_failed':
+    'اطلاعات کی ترجیح اپ ڈیٹ نہیں ہو سکی۔',
+
+'notification_settings_message':
+    'اطلاعات بند ہیں۔ براہ کرم ڈیوائس کی سیٹنگز سے انہیں فعال کریں۔',
+
+'open_settings':
+    'سیٹنگز کھولیں',
 
 // ── FAVOURITES ────────────────────────────────────────
 'favourites': 'پسندیدہ',
@@ -641,6 +669,27 @@ const Map<String, String> urPk = {
 'sort_name': 'نام A–Z',
 'sort_price_asc': 'قیمت: کم–زیادہ',
 'sort_price_desc': 'قیمت: زیادہ–کم',
+
+
+
+// ── ONBOARDING ───────────────────────────────────────────
+'skip': 'چھوڑیں',
+'start_ordering': 'آرڈر شروع کریں  🛵',
+
+// Page 1 - Doorstep
+'onboarding_tag_1': 'بہاولپور کا اپنا',
+'onboarding_title_1': 'آپ کو ہر چیز\nکی ضرورت ہے، پہنچا دی گئی',
+'onboarding_subtitle_1': 'مارکیٹ کے سفر کو چھوڑ دیں۔ اپنے گھر کے آرام سے تازہ گروسری آرڈر کریں اور اسے براہ راست آپ کے گھر کی دہلیز پر پہنچایا جائے — چاہے باہر موسم کیسا بھی ہو۔',
+
+// Page 2 - Fresh
+'onboarding_tag_2': 'ہاتھ سے چنی گئی کوالٹی',
+'onboarding_title_2': 'مارکیٹ سے بھی\nتازہ۔ واقعی۔',
+'onboarding_subtitle_2': 'ہم ہر روز بہاولپور کی مقامی مارکیٹوں سے براہ راست سورس کرتے ہیں۔ ہاتھ سے چنی گئی سبزیاں، پھل اور ڈیری — مارکیٹ کی قیمت، اکثر بہتر کوالٹی جو آپ خود حاصل کر سکتے ہیں۔',
+
+// Page 3 - Anytime
+'onboarding_tag_3': 'ہمیشہ تیار',
+'onboarding_title_3': 'ایک کلک دور،\nجب بھی آپ کو ضرورت ہو',
+'onboarding_subtitle_3': 'گھر میں کوئی نہیں؟ غیر متوقع مہمان؟ مصروف دن؟ بس ایپ کھولیں اور سیکنڈوں میں آرڈر کریں۔ ہم مارکیٹ ریٹ پر ڈیلیوری کرتے ہیں — اور بہت سی اشیاء پر اس سے بھی کم۔ آپ کا باورچی خانہ، ہمیشہ ذخیرہ اندوز۔',
 
 
 

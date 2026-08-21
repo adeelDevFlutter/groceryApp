@@ -103,10 +103,10 @@ class SocialMediaLinks extends StatelessWidget {
 
   const SocialMediaLinks({
     super.key,
-    this.facebookUrl  = 'https://facebook.com/yourpage',
-    this.youtubeUrl   = 'https://youtube.com/@yourchannel',
-    this.instagramUrl = 'https://instagram.com/yourpage',
-    this.tiktokUrl    = 'https://tiktok.com/@yourpage',
+    this.facebookUrl  = 'https://facebook.com/share/1DJjW2kxLF/',
+    this.youtubeUrl   = 'https://www.youtube.com/channel/UCzrQv2iovaqiEJa3KmmVQmA',
+    this.instagramUrl = 'https://instagram.com/ghar.grocery',
+    this.tiktokUrl    = 'https://tiktok.com/@grocery.ghar',
     this.facebookIcon  = 'assets/icons/ic_fb.png',
     this.youtubeIcon   = 'assets/icons/ic_youtube.png',
     this.instagramIcon = 'assets/icons/ic_insta.png',

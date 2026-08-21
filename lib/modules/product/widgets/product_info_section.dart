@@ -322,7 +322,7 @@ class ProductInfoSection extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: AppText(
-                  product.stock > 0 ? '✅ ${'in_stock'.tr}' : '❌ ${'out_of_stock'.tr}',
+                  product.stock > 0 ? '✅ ${'in_stock'.tr}' : 'out_of_stock'.tr,
                   isCaption: true,
                   color: product.stock > 0
                       ? AppColors.success
