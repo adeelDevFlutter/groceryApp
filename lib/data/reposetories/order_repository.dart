@@ -19,6 +19,7 @@ class OrderRepository {
     required List<CartModel> items,
     required double totalAmount,
     required String address,
+    String? serviceDataJson,
   }) async {
     final uri = Uri.parse(
       '${AppwriteService.endpoint}'

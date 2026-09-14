@@ -27,6 +27,7 @@ class CategoryModel {
   final String emoji;
   final Color bgColor;
   final Color textColor;
+  
 
   const CategoryModel({
     required this.id,

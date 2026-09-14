@@ -187,7 +187,7 @@ class CartItemTile extends StatelessWidget {
           SizedBox(
             width: 80,
             height: 80,
-            child: AppNetworkImage(
+            child:  AppNetworkImage(
               imageUrl: AppwriteHelper.getImageUrl(item.product.imageId),
               width: 80,
               height: 80,

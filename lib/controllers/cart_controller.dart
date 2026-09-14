@@ -99,44 +99,80 @@ class CartController extends GetxController {
 }
 
   void addToCart({
-    required ProductModel product,
-    required int quantity,
-  }) {
-    // ── Guest check ───────────────────────────────────
-    if (Get.find<GuestService>().isGuest) {
-      AppDialogs.showLoginRequired(action: 'add items to your cart');
-      return;
-    }
-
-    // ── Out of stock check ────────────────────────────
-    if (product.stock <= 0 || !product.isAvailable) {
-    
-      WidgetHelpers.errorSnackbar('out_of_stock'.tr, '${product.name} is currently unavailable');
-      return;
-    }
-
-    final i = cartItems.indexWhere((e) => e.product.id == product.id);
-    if (i != -1) {
-      final newQty = cartItems[i].quantity + quantity;
-      if (newQty > product.stock) {
-        Get.snackbar(
-          '⚠️ Stock Limit',
-          'Only ${product.stock} units available for ${product.name}',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: const Color(0xFFFF9800),
-          colorText: Colors.white,
-          margin: const EdgeInsets.all(16),
-          borderRadius: 12,
-          duration: const Duration(seconds: 3),
-        );
-        return;
-      }
-      cartItems[i].quantity += quantity;
-    } else {
-      cartItems.add(CartModel(product: product, quantity: quantity));
-    }
-    update();
+  required ProductModel product,
+  required int quantity,
+  dynamic serviceData, // CylinderServiceData | PhotocopyServiceData | null
+}) {
+  // ── Guest check ───────────────────────────────────
+  if (Get.find<GuestService>().isGuest) {
+    AppDialogs.showLoginRequired(
+      action: 'add items to your cart',
+    );
+    return;
   }
+
+  // ── SERVICE PRODUCTS ─────────────────────────────
+  // Cylinder and photocopy don't use normal stock logic.
+  if (!product.isRegularProduct) {
+    cartItems.add(
+      CartModel(
+        product: product,
+        quantity: quantity,
+        cylinderData: serviceData is CylinderServiceData
+            ? serviceData
+            : null,
+        photocopyData: serviceData is PhotocopyServiceData
+            ? serviceData
+            : null,
+      ),
+    );
+
+    update();
+    return;
+  }
+
+  // ── EXISTING NORMAL PRODUCT LOGIC ────────────────
+  if (product.stock <= 0 || !product.isAvailable) {
+    WidgetHelpers.errorSnackbar(
+      'out_of_stock'.tr,
+      '${product.name} is currently unavailable',
+    );
+    return;
+  }
+
+  final i = cartItems.indexWhere(
+    (e) => e.product.id == product.id,
+  );
+
+  if (i != -1) {
+    final newQty = cartItems[i].quantity + quantity;
+
+    if (newQty > product.stock) {
+      Get.snackbar(
+        '⚠️ Stock Limit',
+        'Only ${product.stock} units available for ${product.name}',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFFF9800),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+        borderRadius: 12,
+        duration: const Duration(seconds: 3),
+      );
+      return;
+    }
+
+    cartItems[i].quantity += quantity;
+  } else {
+    cartItems.add(
+      CartModel(
+        product: product,
+        quantity: quantity,
+      ),
+    );
+  }
+
+  update();
+}
 
   void removeItem(String id) {
     cartItems.removeWhere((e) => e.product.id == id);

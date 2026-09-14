@@ -1370,21 +1370,19 @@ void didChangeAppLifecycleState(
                             onTap: () => Get.toNamed(AppRoutes.orders),
                           ),
                           _tile(
-                            context,
-                            icon: Icons.location_on_outlined,
-                            label: 'saved_addresses'.tr,
-                            iconBg: const Color(0xFFE8F5E9),
-                            iconColor: const Color(0xFF4CAF50),
-                            onTap: () {
-                              Fluttertoast.showToast(
-                                  msg: 'coming_soon'.tr,
-                                  toastLength: Toast.LENGTH_SHORT,
-                                  gravity: ToastGravity.CENTER,
-                                  backgroundColor: Colors.black.withOpacity(0.7),
-                                  textColor: Colors.white,
-                                  fontSize: 14.0);
-                            },
-                          ),
+  context,
+  icon: Icons.support_agent_outlined,
+  label: 'contact_us'.tr,
+  iconBg: const Color(0xFFE0F7FA),
+  iconColor: const Color(0xFF00ACC1),
+  onTap: () {
+    if (Get.find<GuestService>().isGuest) {
+      AppDialogs.showLoginRequired(action: 'contact us');
+      return;
+    }
+    Get.toNamed(AppRoutes.contactUs);
+  },
+),
                         ]),
                         const SizedBox(height: 24),
 
@@ -1468,73 +1466,166 @@ void didChangeAppLifecycleState(
 
   // ── HEADER ────────────────────────────────────────────
   Widget _buildHeader(BuildContext context, ProfileController ctrl) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.primary, AppColors.success],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(32),
-          bottomRight: Radius.circular(32),
-        ),
+  final name    = ctrl.name.trim();
+  final email   = ctrl.email.trim();
+  final phone   = ctrl.phone.trim();
+  final address = ctrl.address.trim();
+
+  final hasEmail   = email.isNotEmpty;
+  final hasPhone   = phone.isNotEmpty;
+  final hasAddress = address.isNotEmpty;
+  final hasInfo    = hasEmail || hasPhone || hasAddress;
+
+  return Container(
+    width: double.infinity,
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        colors: [AppColors.primary, AppColors.success],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
       ),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-      child: Column(
-        children: [
-          // Avatar
-          Container(
-            width: 88,
-            height: 88,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 3),
-              color: Colors.white.withOpacity(0.2),
-            ),
-            child: ClipOval(
-              child: ctrl.avatarUrl.isNotEmpty
-                  ? (() {
-                      try {
-                        final bytes = base64Decode(ctrl.avatarUrl);
-                        return Image.memory(bytes, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                _avatarFallback(ctrl.name));
-                      } catch (_) {
-                        return Image.network(ctrl.avatarUrl, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                _avatarFallback(ctrl.name));
-                      }
-                    })()
-                  : _avatarFallback(ctrl.name),
+      borderRadius: const BorderRadius.only(
+        bottomLeft: Radius.circular(32),
+        bottomRight: Radius.circular(32),
+      ),
+    ),
+    padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // ── AVATAR ─────────────────────────────────────
+        Container(
+          width: 92,
+          height: 92,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 3),
+            color: Colors.white.withOpacity(0.2),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.12),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipOval(
+            child: ctrl.avatarUrl.isNotEmpty
+                ? (() {
+                    try {
+                      final bytes = base64Decode(ctrl.avatarUrl);
+                      return Image.memory(
+                        bytes,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) =>
+                            _avatarFallback(ctrl.name),
+                      );
+                    } catch (_) {
+                      return Image.network(
+                        ctrl.avatarUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) =>
+                            _avatarFallback(ctrl.name),
+                      );
+                    }
+                  })()
+                : _avatarFallback(ctrl.name),
+          ),
+        ),
+
+        const SizedBox(height: 14),
+
+        // ── NAME ──────────────────────────────────────
+        AppText(
+          name.isNotEmpty ? name : '—',
+          isHeading: true,
+          color: Colors.white,
+        ),
+
+        // ── INFO BLOCK ────────────────────────────────
+        if (hasInfo) ...[
+          const SizedBox(height: 16),
+          ConstrainedBox(
+            // SAME max width for every row → icons align vertically
+            constraints: const BoxConstraints(maxWidth: 280),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (hasEmail)
+                  _infoRow(
+                    icon: Icons.mail_outline_rounded,
+                    text: email,
+                  ),
+
+                if (hasEmail && hasPhone)
+                  const SizedBox(height: 8),
+
+                if (hasPhone)
+                  _infoRow(
+                    icon: Icons.phone_outlined,
+                    text: phone,
+                  ),
+
+                if ((hasEmail || hasPhone) && hasAddress)
+                  const SizedBox(height: 8),
+
+                if (hasAddress)
+                  _infoRow(
+                    icon: Icons.location_on_rounded,
+                    text: address,
+                    maxLines: 3,
+                  ),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          AppText(
-            ctrl.name.isNotEmpty ? ctrl.name : '—',
-            isHeading: true,
-            color: Colors.white,
-          ),
-          const SizedBox(height: 4),
-          if (ctrl.email.isNotEmpty)
-            AppText(
-              ctrl.email,
-              isCaption: true,
-              color: Colors.white.withOpacity(0.8),
-            ),
-          if (ctrl.phone.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            AppText(
-              ctrl.phone,
-              isCaption: true,
-              color: Colors.white.withOpacity(0.7),
-            ),
-          ],
         ],
+      ],
+    ),
+  );
+}
+
+// ── REUSABLE INFO ROW ────────────────────────────────
+Widget _infoRow({
+  required IconData icon,
+  required String text,
+  int maxLines = 1,
+}) {
+  return Row(
+    crossAxisAlignment: maxLines > 1
+        ? CrossAxisAlignment.start
+        : CrossAxisAlignment.center,
+    children: [
+      // Fixed-width icon slot → perfect vertical alignment
+      SizedBox(
+        width: 22,
+        child: Padding(
+          padding: EdgeInsets.only(top: maxLines > 1 ? 2 : 0),
+          child: Icon(
+            icon,
+            size: 16,
+            color: Colors.white.withOpacity(0.9),
+          ),
+        ),
       ),
-    );
-  }
+      const SizedBox(width: 10),
+      Expanded(
+        child: Text(
+          text,
+          textAlign: TextAlign.start,
+          maxLines: maxLines,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14,          // ← SAME for all rows
+            fontWeight: FontWeight.w500,
+            height: 1.35,
+            letterSpacing: 0.1,
+          ),
+        ),
+      ),
+    ],
+  );
+}
 
   Widget _avatarFallback(String name) {
     return Container(

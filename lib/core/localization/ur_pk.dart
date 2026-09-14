@@ -24,6 +24,63 @@ const Map<String, String> urPk = {
 'service_photocopy_subtitle': 'اپنی دستاویزات پرنٹ کریں',
 'service_order_now': 'ابھی آرڈر کریں',
 
+
+
+// ── CONTACT US ───────────────────────────────
+'contact_us': 'ہم سے رابطہ کریں',
+'contact_how_can_we_help': 'ہم آپ کی کیسے مدد کر سکتے ہیں؟',
+'contact_typically_reply': 'ہم عام طور پر 24 گھنٹوں میں جواب دیتے ہیں',
+'contact_from': 'آپ کی طرف سے',
+'contact_name': 'نام',
+'contact_email': 'ای میل',
+'contact_subject': 'موضوع',
+'contact_select_subject': 'موضوع منتخب کریں',
+'contact_message': 'پیغام',
+'contact_message_hint': 'اپنی پریشانی یا رائے بیان کریں...',
+'contact_send': 'پیغام بھیجیں',
+'contact_subject_order': 'آرڈر سے متعلق',
+'contact_subject_payment': 'ادائیگی سے متعلق',
+'contact_subject_delivery': 'ڈیلیوری کا مسئلہ',
+'contact_subject_product': 'پروڈکٹ کا معیار',
+'contact_subject_account': 'اکاؤنٹ / لاگ ان',
+'contact_subject_other': 'دیگر',
+'contact_message_required': 'براہ کرم اپنا پیغام درج کریں',
+'contact_message_too_short': 'پیغام کم از کم 10 حروف ہونا چاہیے',
+'contact_message_sent': 'آپ کا پیغام بھیجا گیا ہے۔ ہم جلد جواب دیں گے۔',
+'contact_message_send_failed': 'پیغام بھیجنے میں ناکام۔ دوبارہ کوشش کریں۔',
+'fill_all_fields': 'براہ کرم تمام ضروری فیلڈز پر بھریں',
+'message_too_short': 'پیغام بہت قطعی ہے۔ براہ کرم مزید تفصیل سے بیان کریں',
+'please_wait_before_sending': 'براہ کرم دوبارہ پیغام بھیجنے سے پہلے انتظار کریں۔',
+'login_required_to_contact': 'براہ کرم ہم سے رابطہ کرنے کے لیے لاگ ان کریں',
+
+// ── CYLINDER ORDER SHEET ───────────────────────────────
+'cylinder': 'سِلنڈر',
+'cylinder_title': 'سِلنڈر ری فل',
+'cylinder_subtitle': 'رائیڈر لیتا ہے، ری فل کرتا ہے اور واپس کرتا ہے',
+'cylinder_info_banner': 'اپنا سلنڈر تیار رکھیں۔ ہمارا رائیڈر اسے جمع کرتا ہے، قریبی اسٹیشن سے ری فل کرواتا ہے، اور آپ کو واپس کر دیتا ہے۔',
+'cylinder_select_size': 'سِلنڈر کا سائز منتخب کریں',
+'cylinder_add_button': 'سِلنڈر ری فل شامل کریں',
+'cylinder_added_cart': 'سِلنڈر ری فل کارٹ میں شامل کر دیا گیا',
+
+
+
+// ── PHOTOCOPY ORDER SHEET ──────────────────────────────
+'photocopy_title': 'فوٹو کاپی سروس',
+'photocopy_subtitle': 'اپ لوڈ کریں → ہم پرنٹ کریں → رائیڈر ڈیلیور کرے',
+'photocopy_step_upload': 'اپنی دستاویز اپ لوڈ کریں',
+'photocopy_tap_to_upload': 'پی ڈی ایف یا تصویر اپ لوڈ کرنے کے لیے تھپتھپائیں',
+'photocopy_supported_formats': 'معاونت: پی ڈی ایف، جے پی جی، پی این جی',
+'photocopy_copy_type': 'کاپی کی قسم',
+'photocopy_pages': 'کاپی کرنے کے صفحات',
+'photocopy_copies': 'کاپیوں کی تعداد',
+'photocopy_page_number': 'صفحہ نمبر:',
+'photocopy_copy': 'کاپی',
+'photocopy_upload_first': 'پہلے دستاویز اپ لوڈ کریں',
+'photocopy_upload_failed_title': 'اپ لوڈ ناکام',
+'photocopy_upload_failed_message': 'دستاویز اپ لوڈ نہیں ہو سکی۔ براہ کرم دوبارہ کوشش کریں۔',
+'photocopy_added_title': 'فوٹو کاپی شامل کر لی',
+'photocopy_added_message': 'کاپیاں کارٹ میں شامل کر دی گئیں',
+
   // ── PRODUCT ───────────────────────────────────────────
   'add_to_cart':        'کارٹ میں ڈالیں',
   'added_to_cart':      'کارٹ میں شامل',
@@ -337,6 +394,8 @@ const Map<String, String> urPk = {
   "category_frozen":"منجمد اشیاء",
   'category_pet_essentials': 'پالتو جانوروں کی اشیاء',
   'category_cosmetics': 'کاسمیٹکس',
+  'category_cylinder' : 'سلنڈر دوبارہ بھرنا',
+  'category_photocopy' : 'فوٹو کاپی',
   // ── ALL CATEGORIES VIEW ─────────────────────────────────
 'all_categories': 'تمام اقسام',
 'no_categories_title': 'کوئی اقسام دستیاب نہیں',

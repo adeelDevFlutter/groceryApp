@@ -30,6 +30,60 @@ const Map<String, String> enUs = {
 'service_photocopy_subtitle': 'Print your documents',
 'service_order_now': 'Order now',
 
+// ── CONTACT US ───────────────────────────────
+'contact_us': 'Contact Us',
+'contact_how_can_we_help': 'How can we help you?',
+'contact_typically_reply': 'We typically reply within 24 hours',
+'contact_from': 'From',
+'contact_name': 'Name',
+'contact_email': 'Email',
+'contact_subject': 'Subject',
+'contact_select_subject': 'Select a topic',
+'contact_message': 'Message',
+'contact_message_hint': 'Describe your issue or feedback...',
+'contact_send': 'Send Message',
+'contact_subject_order': 'Order Issue',
+'contact_subject_payment': 'Payment Issue',
+'contact_subject_delivery': 'Delivery Issue',
+'contact_subject_product': 'Product Quality',
+'contact_subject_account': 'Account / Login',
+'contact_subject_other': 'Other',
+'contact_message_required': 'Please enter your message',
+'contact_message_too_short': 'Message must be at least 10 characters',
+'contact_message_sent': 'Your message has been sent. We\'ll reply soon.',
+'contact_message_send_failed': 'Failed to send message. Try again.',
+'fill_all_fields': 'Please fill all required fields',
+'message_too_short': 'Message is too short',
+'please_wait_before_sending': 'Please wait {s} seconds before sending again',
+'login_required_to_contact': 'Please login to contact us',
+
+// ── CYLINDER ORDER SHEET ───────────────────────────────
+'cylinder': 'Cylinder',
+'cylinder_title': 'Cylinder Refill',
+'cylinder_subtitle': 'Rider picks up, refills & returns',
+'cylinder_info_banner': 'Keep your cylinder ready. Our rider collects it, gets it refilled at the nearest station, and returns it to you.',
+'cylinder_select_size': 'Select Cylinder Size',
+'cylinder_add_button': 'Add Cylinder Refill',
+'cylinder_added_cart': 'Cylinder refill added to cart',
+
+
+// ── PHOTOCOPY ORDER SHEET ──────────────────────────────
+'photocopy_title': 'Photocopy Service',
+'photocopy_subtitle': 'Upload → We print → Rider delivers',
+'photocopy_step_upload': 'Upload Your Document',
+'photocopy_tap_to_upload': 'Tap to upload PDF or Image',
+'photocopy_supported_formats': 'Supported: PDF, JPG, PNG',
+'photocopy_copy_type': 'Copy Type',
+'photocopy_pages': 'Pages to Copy',
+'photocopy_copies': 'Number of Copies',
+'photocopy_page_number': 'Page number:',
+'photocopy_copy': 'copy',
+'photocopy_upload_first': 'Upload doc first',
+'photocopy_upload_failed_title': 'Upload Failed',
+'photocopy_upload_failed_message': 'Could not upload document. Please try again.',
+'photocopy_added_title': 'Photocopy Added',
+'photocopy_added_message': 'copies added to cart',
+
 
   // ── PRODUCT ───────────────────────────────────────────
   'add_to_cart':        'Add to Cart',
@@ -335,6 +389,8 @@ const Map<String, String> enUs = {
   "category_frozen":"Frozen",
   'category_pet_essentials': 'Pet Essentials',
   'category_cosmetics': 'Cosmetics',
+  'category_cylinder' : 'Cylinder Refill',
+  'category_photocopy' : 'Photocopy',
 
   // ── ALL CATEGORIES VIEW ─────────────────────────────────
 'all_categories': 'All Categories',

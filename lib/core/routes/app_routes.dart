@@ -22,5 +22,6 @@ static const helpSupport = '/help-support';
 static const featuredProducts = '/featured-products';
 static const allProducts      = '/all-products';
 static const allCategories    = '/all-categories';
+static const contactUs = '/contact-us';
 
 }

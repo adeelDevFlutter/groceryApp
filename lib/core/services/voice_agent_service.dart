@@ -1552,3 +1552,716 @@ class _Item {
   final String unit;
   _Item({required this.name, required this.qty, required this.unit});
 }
+
+
+
+
+
+// lib/core/services/voice_agent_service.dart
+// import 'dart:async';
+// import 'package:flutter_tts/flutter_tts.dart';
+// import 'package:get/get.dart';
+// import 'package:grocery_app/controllers/cart_controller.dart';
+// import 'package:grocery_app/controllers/order_controller.dart';
+// import 'package:grocery_app/controllers/product_controller.dart';
+// import 'package:grocery_app/data/models/product_model.dart';
+
+// enum AgentState {
+//   idle,
+//   collectingAddress,
+//   collectingWhatsapp, // ← STT will switch to en-US in this state
+//   confirmingOrder,
+// }
+
+// enum AgentAction {
+//   itemsAdded, itemRemoved, clearCart, showCart,
+//   quantityChanged,
+//   askAddress, addressCollected,
+//   askWhatsapp, whatsappCollected, confirmOrder,
+//   placeOrder, cancelled, cartEmpty, askAgain, unknown,
+// }
+
+// class AgentResponse {
+//   final AgentAction  action;
+//   final String       message;
+//   final List<String> addedItems;
+//   final List<String> notFound;
+//   final bool         speak;
+//   /// When true, caller should switch STT locale to en-US
+//   final bool         useEnglishStt;
+
+//   AgentResponse({
+//     required this.action,
+//     required this.message,
+//     this.addedItems    = const [],
+//     this.notFound      = const [],
+//     this.speak         = true,
+//     this.useEnglishStt = false,
+//   });
+// }
+
+// class VoiceAgentService extends GetxService {
+//   final FlutterTts _tts = FlutterTts();
+
+//   final Rx<AgentState> state        = AgentState.idle.obs;
+//   final RxBool         isSpeaking   = false.obs;
+//   final RxString       agentMessage = ''.obs;
+//   final RxString       pendingAddress  = ''.obs;
+//   final RxString       pendingWhatsapp = ''.obs;
+
+//   String _pendingAddress  = '';
+//   String _pendingWhatsapp = '';
+
+//   // ── PRODUCT ALIASES ────────────────────────────────────
+//   static const Map<String, List<String>> _aliases = {
+//     'chicken': ['chicken','murgi','murghi','چکن','مرغی','chiken','murgh'],
+//     'mango':   ['mango','aam','آم','mangu','aamb','aaam'],
+//     'apple':   ['apple','seb','saib','سیب','appl'],
+//     'banana':  ['banana','kela','kaila','کیلا','banan','bnana','kele'],
+//     'potato':  ['potato','aloo','alu','آلو','patato'],
+//     'tomato':  ['tomato','tamatar','timatar','ٹماٹر','tamater'],
+//     'onion':   ['onion','pyaz','piaz','پیاز','onyen'],
+//     'milk':    ['milk','doodh','dudh','دودھ'],
+//     'egg':     ['egg','anda','anday','انڈے','eggs','ande'],
+//     'rice':    ['rice','chawal','chaval','چاول'],
+//     'flour':   ['flour','atta','aata','آٹا'],
+//     'oil':     ['oil','tel','تیل'],
+//     'sugar':   ['sugar','cheeni','chini','چینی'],
+//     'salt':    ['salt','namak','نمک'],
+//     'ladyfinger':   ['ladyfinger','bhindi','بھنڈی','lady finger'],
+//     'carrot':  ['carrot','gajar','گاجر'],
+//     'spinach': ['spinach','palak','پالک'],
+//     'garlic':  ['garlic','lehsan','لہسن'],
+//     'ginger':  ['ginger','adrak','ادرک'],
+//     'beef':    ['beef','گائے','bakra beef'],
+//     'mutton':  ['mutton','bakra','بکرا','gosht','گوشت'],
+//     'fish':    ['fish','machli','مچھلی'],
+//     'bread':   ['bread','double roti','ڈبل روٹی'],
+//     'butter':  ['butter','makhan','مکھن'],
+//     'yogurt':  ['yogurt','dahi','دہی','curd'],
+//     'lemon':   ['lemon','nimbu','لیموں'],
+//     'cucumber':['cucumber','kheera','کھیرا'],
+//     'cabbage': ['cabbage','bandgobhi','بند گوبھی'],
+//     'peas':    ['peas','matar','مٹر'],
+//     'watermelon':['watermelon','tarbooz','تربوز'],
+//     'orange':  ['orange','narangi','نارنگی','santra'],
+//     'grape':   ['grape','angoor','انگور'],
+//     'pomegranate':['pomegranate','anar','انار'],
+//     'guava':   ['guava','amrood','امرود'],
+//     'papaya':  ['papaya','papita','پپیتا'],
+//     'meat':    ['meat','gosht','گوشت'],
+//     'cream':   ['cream','malai','ملائی'],
+//     'cheese':  ['cheese','پنیر','paneer'],
+//     'pamper':  ['pamper','pampur','paimper'],
+//   };
+
+//   // ── NUMBER WORDS (Urdu digits spoken by STT) ──────────
+//   static const Map<String, int> _digitWords = {
+//     'zero':0,'one':1,'two':2,'three':3,'four':4,
+//     'five':5,'six':6,'seven':7,'eight':8,'nine':9,
+//     'oh':0, 'o':0,
+//     'sifar':0,'ek':1,'aik':1,'do':2,'teen':3,'tin':3,
+//     'char':4,'chaar':4,'paanch':5,'panch':5,'chhe':6,
+//     'chay':6,'saat':7,'sat':7,'aath':8,'ath':8,'nau':9,'nao':9,
+//     'صفر':0,'ایک':1,'دو':2,'تین':3,'چار':4,
+//     'پانچ':5,'چھ':6,'سات':7,'آٹھ':8,'نو':9,
+//   };
+
+//   // ── QUANTITY NUMBER WORDS (for product parsing) ────────
+//   static const Map<String, int> _numWords = {
+//     'one':1,'ek':1,'aik':1,'aek':1,'ایک':1,
+//     'two':2,'do':2,'dou':2,'دو':2,
+//     'three':3,'teen':3,'tin':3,'تین':3,
+//     'four':4,'char':4,'chaar':4,'چار':4,
+//     'five':5,'paanch':5,'panch':5,'پانچ':5,
+//     'six':6,'chhe':6,'chay':6,'چھ':6,
+//     'seven':7,'saat':7,'sat':7,'سات':7,
+//     'eight':8,'aath':8,'ath':8,'آٹھ':8,
+//     'nine':9,'nau':9,'نو':9,
+//     'ten':10,'das':10,'دس':10,
+//     'half':1,'adha':1,'آدھا':1,
+//   };
+
+//   static const Map<String, String> _unitMap = {
+//     'kg':'kg','kilo':'kg','kilogram':'kg','kgs':'kg','killo':'kg',
+//     'gram':'g','grams':'g','gr':'g','grm':'g',
+//     'litre':'l','liter':'l','ltr':'l','ml':'ml',
+//     'dozen':'dozen','darjan':'dozen','درجن':'dozen',
+//     'piece':'pcs','pieces':'pcs','pcs':'pcs',
+//     'packet':'pkt','pack':'pkt','پیکٹ':'pkt',
+//     'half':'half','adha':'half',
+//     'bundle':'bndl',
+//   };
+
+//   static const List<String> _confirmWords = [
+//     'yes','ok','okay','confirm','proceed',
+//     'haan','ha','theek hai','theek','bilkul',
+//     'correct','sahi','done','order kar do','order karo',
+//     'ho jay','bhej do','kar do','finalize','complete',
+//     'haan ji','ji haan','zaroor',
+//   ];
+
+//   static const List<String> _cancelWords = [
+//     'cancel','no','nahi','band karo','stop',
+//     'rokh do','mat karo','nah','nahin',
+//     'exit','close','chodo','mansookh','منسوخ','nahi chahiye',
+//   ];
+
+//   static const List<String> _removeWords = [
+//     'remove','hatao','nikalo','nahi chahiye',
+//     'wapas karo','hata do','delete','remove karo',
+//   ];
+
+//   static const List<String> _clearWords = [
+//     'clear cart','sab hatao','empty cart',
+//     'cart khali karo','sab kuch hatao',
+//   ];
+
+//   // ── NEW: voice-correction phrases ──────────────────────
+//   static const List<String> _redoAddressWords = [
+//     'address change','pata change','pata galat','address galat',
+//     'پتہ تبدیل','پتہ غلط','address dobara','naya address',
+//     'address theek nahi','pata theek nahi','address badlo','pata badlo',
+//   ];
+
+//   static const List<String> _redoWhatsappWords = [
+//     'number change','number galat','whatsapp number galat',
+//     'نمبر تبدیل','نمبر غلط','number dobara','naya number',
+//     'whatsapp change','number badlo','whatsapp badlo',
+//   ];
+
+//   @override
+//   Future<void> onInit() async {
+//     super.onInit();
+//     await _initTts();
+//   }
+
+//   // ── TTS INIT ──────────────────────────────────────────
+//   Future<void> _initTts() async {
+//     try {
+//       await _tts.setLanguage('ur-PK');
+//       await _tts.setSpeechRate(0.48);   // natural pace — not sluggish, not rushed
+//       await _tts.setVolume(1.0);
+//       await _tts.setPitch(1.0);         // 1.0 sounds human; higher reads as "robotic"
+//       await _tts.awaitSpeakCompletion(true); // ← removes need for manual polling entirely
+
+//       _tts.setStartHandler(() => isSpeaking.value = true);
+//       _tts.setCompletionHandler(() => isSpeaking.value = false);
+//       _tts.setCancelHandler(() => isSpeaking.value = false);
+//       _tts.setErrorHandler((msg) {
+//         print('TTS error: $msg');
+//         isSpeaking.value = false;
+//       });
+//     } catch (e) {
+//       print('TTS init error: $e');
+//     }
+//   }
+
+//   // ── SPEAK — sentence-by-sentence with a natural breathing pause ──
+//   // awaitSpeakCompletion(true) makes _tts.speak() resolve exactly when
+//   // audio finishes, so there is no artificial delay beyond a short,
+//   // deliberate pause between sentences that mimics natural speech.
+//   Future<void> speak(String text) async {
+//     agentMessage.value = text;
+
+//     final sentences = text
+//         .split(RegExp(r'[۔\.\n]'))
+//         .map((s) => s.trim())
+//         .where((s) => s.isNotEmpty)
+//         .toList();
+
+//     if (sentences.isEmpty) return;
+
+//     isSpeaking.value = true;
+//     for (var i = 0; i < sentences.length; i++) {
+//       await _tts.speak(sentences[i]);
+//       if (i != sentences.length - 1) {
+//         await Future.delayed(const Duration(milliseconds: 180));
+//       }
+//     }
+//     isSpeaking.value = false;
+//   }
+
+//   Future<void> stopSpeaking() async {
+//     await _tts.stop();
+//     isSpeaking.value = false;
+//   }
+
+//   Future<void> greet() async {
+//     await speak(
+//       'السلام علیکم۔ '
+//       'میں آپ کا گروسری اسسٹنٹ ہوں۔ '
+//       'آپ بولیں — مثلاً چکن ایک کلو، آم دو کلو۔ '
+//       'میں آپ کا آرڈر لے لوں گا۔',
+//     );
+//   }
+
+//   // ════════════════════════════════════════════════════
+//   // MAIN PROCESSOR
+//   // ════════════════════════════════════════════════════
+//   Future<AgentResponse> processInput(String input) async {
+//     final raw   = input.trim();
+//     final lower = raw.toLowerCase();
+//     print('🎤 Input: "$raw" | state: ${state.value}');
+
+//     // ── Collecting address ─────────────────────────────
+//     if (state.value == AgentState.collectingAddress) {
+//       if (raw.length < 5) {
+//         return _res(AgentAction.askAgain,
+//             'براہ کرم اپنا مکمل پتہ بتائیں۔ جیسے: مکان نمبر، گلی، علاقہ، شہر۔');
+//       }
+//       _pendingAddress     = raw;
+//       pendingAddress.value = raw;
+//       state.value          = AgentState.collectingWhatsapp;
+//       return AgentResponse(
+//         action:        AgentAction.addressCollected,
+//         message:       'شکریہ، پتہ محفوظ ہو گیا۔ اب اپنا واٹس ایپ نمبر بولیں۔ براہ کرم صرف ہندسے بولیں جیسے صفر تین صفر صفر ایک دو تین چار پانچ چھ سات۔',
+//         speak:         true,
+//         useEnglishStt: true,  // ← tells the view to switch STT to en-US
+//       );
+//     }
+
+//     // ── Collecting WhatsApp number ─────────────────────
+//     if (state.value == AgentState.collectingWhatsapp) {
+//       // NEW: allow jumping back to fix the address mid-flow
+//       if (_matchesAny(lower, _redoAddressWords)) {
+//         state.value = AgentState.collectingAddress;
+//         return _res(AgentAction.askAddress,
+//             'ٹھیک ہے، براہ کرم اپنا مکمل پتہ دوبارہ بتائیں۔');
+//       }
+
+//       final number = _extractPhone(raw);
+//       print('📱 Extracted phone: "$number" from "$raw"');
+
+//       if (number.length >= 10) {
+//         _pendingWhatsapp     = number;
+//         pendingWhatsapp.value = number;
+//         state.value           = AgentState.confirmingOrder;
+
+//         final summary = _buildDetailedSummary();
+//         return _res(AgentAction.whatsappCollected,
+//             'نمبر محفوظ ہو گیا: $number۔ '
+//             'آپ کا آرڈر یہ ہے۔ $summary '
+//             'پتہ: $_pendingAddress۔ '
+//             'واٹس ایپ نمبر: $_pendingWhatsapp۔ '
+//             'اگر پتہ یا نمبر تبدیل کرنا ہو تو بتائیں، ورنہ آرڈر کی تصدیق کے لیے ہاں یا نہیں بولیں۔');
+//       }
+
+//       return AgentResponse(
+//         action:  AgentAction.askAgain,
+//         message: 'نمبر سمجھ نہیں آیا۔ براہ کرم ایک ایک ہندسہ بولیں، جیسے: صفر تین صفر صفر ایک دو تین۔',
+//         speak:   true,
+//         useEnglishStt: true,
+//       );
+//     }
+
+//     // ── Confirming order ───────────────────────────────
+//     if (state.value == AgentState.confirmingOrder) {
+//       // NEW: voice correction from the final confirmation step
+//       if (_matchesAny(lower, _redoAddressWords)) {
+//         state.value = AgentState.collectingAddress;
+//         return _res(AgentAction.askAddress,
+//             'ٹھیک ہے، براہ کرم اپنا مکمل پتہ دوبارہ بتائیں۔');
+//       }
+//       if (_matchesAny(lower, _redoWhatsappWords)) {
+//         state.value = AgentState.collectingWhatsapp;
+//         return AgentResponse(
+//           action:        AgentAction.askWhatsapp,
+//           message:       'ٹھیک ہے، براہ کرم اپنا واٹس ایپ نمبر دوبارہ بتائیں۔',
+//           speak:         true,
+//           useEnglishStt: true,
+//         );
+//       }
+//       if (_matchesAny(lower, _confirmWords)) {
+//         return _res(AgentAction.placeOrder, 'آرڈر دیا جا رہا ہے۔ ایک لمحہ۔');
+//       }
+//       if (_matchesAny(lower, _cancelWords)) {
+//         state.value = AgentState.idle;
+//         return _res(AgentAction.cancelled, 'آرڈر منسوخ کر دیا گیا۔');
+//       }
+//       final summary = _buildDetailedSummary();
+//       return _res(AgentAction.askAgain,
+//           'براہ کرم ہاں یا نہیں بولیں، یا پتہ یا نمبر تبدیل کرنے کے لیے بتائیں۔ '
+//           'آپ کا آرڈر: $summary');
+//     }
+
+//     // ── NEW: fast path — already have address+whatsapp saved this session ──
+//     if (state.value != AgentState.confirmingOrder &&
+//         _matchesAny(lower, _confirmWords) &&
+//         _cartCtrl.cartItems.isNotEmpty &&
+//         _pendingAddress.isNotEmpty &&
+//         _pendingWhatsapp.isNotEmpty) {
+//       state.value = AgentState.confirmingOrder;
+//       final summary = _buildDetailedSummary();
+//       return _res(AgentAction.askAgain,
+//           'آپ کا پہلے سے محفوظ پتہ اور نمبر استعمال ہو رہا ہے۔ آپ کا آرڈر: $summary۔ '
+//           'کیا آرڈر دینا ہے؟ ہاں یا نہیں بولیں۔');
+//     }
+
+//     // ── Global cancel ──────────────────────────────────
+//     if (_matchesAny(lower, _cancelWords) && !_any(lower, _removeWords)) {
+//       state.value = AgentState.idle;
+//       return _res(AgentAction.cancelled, 'ٹھیک ہے۔ خدا حافظ۔');
+//     }
+
+//     // ── Clear cart ─────────────────────────────────────
+//     if (_any(lower, _clearWords)) {
+//       _cartCtrl.clearCart();
+//       return _res(AgentAction.clearCart, 'کارٹ خالی کر دی گئی۔');
+//     }
+
+//     // ── Show cart ──────────────────────────────────────
+//     if (_any(lower, [
+//       'cart dikhao','kya hai','list batao','kya kya hai',
+//       'show cart','meri cart','cart me kya hai','cart bolo',
+//     ])) {
+//       final s = _buildDetailedSummary();
+//       return _res(AgentAction.showCart,
+//           s.isEmpty ? 'کارٹ ابھی خالی ہے۔' : 'آپ کی کارٹ: $s');
+//     }
+
+//     // ── Remove item ────────────────────────────────────
+//     if (_any(lower, _removeWords)) {
+//       final p = _findProductInCart(lower);
+//       if (p != null) {
+//         _cartCtrl.removeItem(p.id);
+//         return _res(AgentAction.itemRemoved,
+//             '${p.name} کارٹ سے نکال دیا۔');
+//       }
+//       return _res(AgentAction.unknown,
+//           'کون سی چیز نکالنی ہے؟ نام بتائیں۔');
+//     }
+
+//     // ── Increase quantity ──────────────────────────────
+//     if (_any(lower, ['zyada','badao','add more','badha do','increase'])) {
+//       final p = _findProductInCart(lower);
+//       if (p != null) {
+//         _cartCtrl.increaseQuantity(p.id);
+//         final item = _cartCtrl.cartItems.firstWhere((i) => i.product.id == p.id);
+//         return _res(AgentAction.quantityChanged,
+//             '${p.name} کی تعداد ${item.quantity} ہو گئی۔');
+//       }
+//     }
+
+//     // ── Decrease quantity ──────────────────────────────
+//     if (_any(lower, ['kam karo','reduce','ghata do','decrease','kam'])) {
+//       final p = _findProductInCart(lower);
+//       if (p != null) {
+//         _cartCtrl.decreaseQuantity(p.id);
+//         return _res(AgentAction.quantityChanged,
+//             '${p.name} کی تعداد کم کر دی گئی۔');
+//       }
+//     }
+
+//     // ── Proceed to checkout ────────────────────────────
+//     if (_any(lower, [
+//       'order karna','order kar','checkout','proceed',
+//       'address batao','delivery karo','order dena',
+//       'order place karo','order place kar do','order lagao',
+//     ])) {
+//       if (_cartCtrl.cartItems.isEmpty) {
+//         return _res(AgentAction.cartEmpty,
+//             'کارٹ خالی ہے۔ پہلے کچھ چیزیں شامل کریں۔');
+//       }
+
+//       // If we already have both saved from a previous checkout this
+//       // session, skip straight to confirmation instead of re-asking.
+//       if (_pendingAddress.isNotEmpty && _pendingWhatsapp.isNotEmpty) {
+//         state.value = AgentState.confirmingOrder;
+//         final summary = _buildDetailedSummary();
+//         return _res(AgentAction.askAgain,
+//             'آپ کا پہلے سے محفوظ پتہ اور نمبر استعمال ہو رہا ہے۔ آپ کا آرڈر: $summary۔ '
+//             'کیا آرڈر دینا ہے؟ ہاں یا نہیں بولیں۔');
+//       }
+
+//       state.value          = AgentState.collectingAddress;
+//       _pendingAddress      = '';
+//       _pendingWhatsapp     = '';
+//       pendingAddress.value  = '';
+//       pendingWhatsapp.value = '';
+//       return _res(AgentAction.askAddress,
+//           'ٹھیک ہے۔ براہ کرم اپنا مکمل گھر کا پتہ بتائیں۔');
+//     }
+
+//     // ── Parse and add products ─────────────────────────
+//     final parsed = _parseProducts(raw);
+//     print('📦 Parsed items: ${parsed.map((i) => "${i.name}×${i.qty} ${i.unit}").toList()}');
+
+//     if (parsed.isNotEmpty) {
+//       final added    = <String>[];
+//       final notFound = <String>[];
+//       final noStock  = <String>[];
+
+//       for (final item in parsed) {
+//         final product = _findProduct(item.name);
+//         print('🔍 "${item.name}" → ${product?.name ?? "NOT FOUND"}');
+
+//         if (product == null) {
+//           notFound.add(item.name);
+//         } else if (product.stock <= 0) {
+//           noStock.add(product.name);
+//         } else {
+//           _cartCtrl.addToCart(product: product, quantity: item.qty);
+//           added.add('${product.name} ${item.qty} ${item.unit}');
+//         }
+//       }
+
+//       final buf = StringBuffer();
+//       if (added.isNotEmpty) {
+//         buf.write('${added.join("، ")} کارٹ میں شامل کر دیا۔ ');
+//         buf.write('کل ${_cartCtrl.cartItems.length} اشیاء ہیں۔ ');
+//         buf.write('اور کچھ چاہیے؟ یا آرڈر دینا ہو تو "آرڈر دینا ہے" بولیں۔');
+//       }
+//       if (noStock.isNotEmpty) {
+//         buf.write('${noStock.join("، ")} اسٹاک میں نہیں ہے۔ ');
+//       }
+//       if (notFound.isNotEmpty) {
+//         buf.write('${notFound.join("، ")} ہمارے پاس دستیاب نہیں۔ ');
+//       }
+//       if (added.isEmpty) {
+//         buf.write('براہ کرم دوبارہ کوشش کریں۔ مثلاً چکن ایک کلو یا مکھن دو پیکٹ۔');
+//       }
+
+//       return AgentResponse(
+//         action:     AgentAction.itemsAdded,
+//         message:    buf.toString(),
+//         addedItems: added,
+//         notFound:   [...notFound, ...noStock],
+//         speak:      true,
+//       );
+//     }
+
+//     return _res(AgentAction.unknown,
+//         'سمجھ نہیں آیا۔ مثلاً "چکن ایک کلو" یا "آم دو کلو" بولیں۔');
+//   }
+
+//   // ── PLACE ORDER ────────────────────────────────────────
+//   Future<bool> placeOrder() async {
+//     final cart = _cartCtrl.cartItems;
+//     if (cart.isEmpty || _pendingAddress.isEmpty || _pendingWhatsapp.isEmpty) {
+//       return false;
+//     }
+//     try {
+//       final success = await _orderCtrl.placeOrder(
+//         items:       cart,
+//         totalAmount: _cartCtrl.totalAmount + 50,
+//         address:     _pendingAddress,
+//         whatsapp:    _pendingWhatsapp,
+//       );
+//       if (success == true) {
+//         _cartCtrl.clearCart();
+//         state.value           = AgentState.idle;
+//         _pendingAddress       = '';
+//         _pendingWhatsapp      = '';
+//         pendingAddress.value  = '';
+//         pendingWhatsapp.value = '';
+//         return true;
+//       }
+//       return false;
+//     } catch (e) {
+//       print('❌ placeOrder error: $e');
+//       return false;
+//     }
+//   }
+
+//   // ── DETAILED CART SUMMARY (for confirmation) ───────────
+//   String _buildDetailedSummary() {
+//     final items = _cartCtrl.cartItems;
+//     if (items.isEmpty) return '';
+//     final lines = items.map((i) =>
+//         '${i.product.name} ${i.quantity} عدد، قیمت ${(i.product.price * i.quantity).toStringAsFixed(0)} روپے').toList();
+//     final subtotal = _cartCtrl.totalAmount;
+//     final delivery = 50;
+//     final total    = subtotal + delivery;
+//     return '${lines.join("۔ ")}۔ '
+//            'سامان کی قیمت ${subtotal.toStringAsFixed(0)} روپے۔ '
+//            'ڈیلیوری چارج پچاس روپے۔ '
+//            'کل رقم ${total.toStringAsFixed(0)} روپے۔';
+//   }
+
+//   // ── PHONE NUMBER EXTRACTOR ─────────────────────────────
+//   String _extractPhone(String input) {
+//     final digits = input.replaceAll(RegExp(r'[^\d]'), '');
+//     if (digits.length >= 10) return digits;
+
+//     final buf    = StringBuffer();
+//     final words  = input.trim().split(RegExp(r'[\s،,\-]+'));
+//     for (final word in words) {
+//       final w = word.toLowerCase().trim();
+//       if (w.isEmpty) continue;
+
+//       final d = int.tryParse(w);
+//       if (d != null) { buf.write(d); continue; }
+
+//       final mapped = _digitWords[w];
+//       if (mapped != null) { buf.write(mapped); continue; }
+
+//       final onlyDigits = w.replaceAll(RegExp(r'[^\d]'), '');
+//       if (onlyDigits.isNotEmpty) buf.write(onlyDigits);
+//     }
+
+//     final spoken = buf.toString();
+//     if (spoken.length >= 10) return spoken;
+
+//     final combined = digits + spoken;
+//     if (combined.length >= 10) return combined;
+
+//     return spoken.isNotEmpty ? spoken : digits;
+//   }
+
+//   // ── PARSE PRODUCTS ─────────────────────────────────────
+//   List<_Item> _parseProducts(String input) {
+//     final lower   = input.toLowerCase();
+//     final results = <_Item>[];
+
+//     final segments = lower
+//         .split(RegExp(r',|،| aur | and | or |پھر| phir | plus '))
+//         .map((s) => s.trim())
+//         .where((s) => s.length > 1)
+//         .toList();
+
+//     for (final seg in segments) {
+//       final item = _parseSegment(seg);
+//       if (item != null) results.add(item);
+//     }
+
+//     if (results.isEmpty) {
+//       final item = _parseSegment(lower);
+//       if (item != null) results.add(item);
+//     }
+
+//     return results;
+//   }
+
+//   _Item? _parseSegment(String seg) {
+//     if (seg.trim().isEmpty) return null;
+//     final tokens  = seg.trim().split(RegExp(r'\s+'));
+//     int    qty    = 1;
+//     String unit   = 'pcs';
+//     bool   qtySet = false;
+//     final  name   = <String>[];
+
+//     for (final tok in tokens) {
+//       final t = tok.trim();
+//       if (t.isEmpty) continue;
+
+//       final d = int.tryParse(t);
+//       if (d != null && d > 0 && !qtySet) { qty = d; qtySet = true; continue; }
+
+//       final w = _numWords[t.toLowerCase()];
+//       if (w != null && !qtySet) { qty = w; qtySet = true; continue; }
+
+//       final u = _unitMap[t.toLowerCase()];
+//       if (u != null) { unit = u; continue; }
+
+//       if (_isFiller(t.toLowerCase())) continue;
+
+//       name.add(t.toLowerCase());
+//     }
+
+//     if (name.isEmpty) return null;
+//     final n = name.join(' ').trim();
+//     if (n.length < 2) return null;
+//     return _Item(name: n, qty: qty, unit: unit);
+//   }
+
+//   bool _isFiller(String w) => const {
+//     'ka','ki','ke','ko','mujhe','chahiye','dena','de','dedo',
+//     'lena','lo','please','bhi','se','wala','wali','mein',
+//     'the','a','an','some','give','me','i','want','need',
+//     'buy','order','karo','hain', 'bhii','aur','and','or',
+//   }.contains(w);
+
+//   // ── FIND PRODUCT (6-step fuzzy match) ─────────────────
+//   ProductModel? _findProduct(String spoken) {
+//     final products = _productCtrl.allProducts;
+//     if (products.isEmpty) return null;
+
+//     final s = spoken.toLowerCase().trim();
+
+//     String key = s;
+//     for (final entry in _aliases.entries) {
+//       if (entry.value.any((a) => s == a || s.contains(a) || a.contains(s))) {
+//         key = entry.key;
+//         break;
+//       }
+//     }
+
+//     for (final p in products) {
+//       if (p.name.toLowerCase() == key || p.name.toLowerCase() == s) return p;
+//     }
+//     for (final p in products) {
+//       if (p.name.toLowerCase().contains(key)) return p;
+//     }
+//     for (final p in products) {
+//       final first = p.name.toLowerCase().split(' ')[0];
+//       if (first.length > 2 && (key.contains(first) || s.contains(first))) return p;
+//     }
+//     for (final entry in _aliases.entries) {
+//       if (entry.value.any((a) => s.contains(a) || a.contains(s))) {
+//         for (final p in products) {
+//           final pl = p.name.toLowerCase();
+//           if (pl.contains(entry.key) || entry.key.contains(pl.split(' ')[0])) return p;
+//         }
+//       }
+//     }
+//     final sWords = s.split(' ').where((w) => w.length > 2).toList();
+//     for (final p in products) {
+//       final pWords = p.name.toLowerCase().split(' ');
+//       for (final sw in sWords) {
+//         for (final pw in pWords) {
+//           if (pw.contains(sw) || sw.contains(pw)) return p;
+//         }
+//       }
+//     }
+//     return null;
+//   }
+
+//   ProductModel? _findProductInCart(String input) {
+//     for (final item in _cartCtrl.cartItems) {
+//       final n = item.product.name.toLowerCase();
+//       if (input.contains(n) || n.split(' ').any((w) => w.length > 2 && input.contains(w))) {
+//         return item.product;
+//       }
+//     }
+//     for (final entry in _aliases.entries) {
+//       if (entry.value.any((a) => input.contains(a))) {
+//         for (final item in _cartCtrl.cartItems) {
+//           if (item.product.name.toLowerCase().contains(entry.key)) return item.product;
+//         }
+//       }
+//     }
+//     return null;
+//   }
+
+//   CartController  get _cartCtrl  => Get.find<CartController>();
+//   OrderController get _orderCtrl => Get.find<OrderController>();
+//   ProductController get _productCtrl => Get.find<ProductController>();
+
+//   // Loose match — fine for low-stakes intents (show/clear cart, etc.)
+//   bool _any(String text, List<String> kws) => kws.any((k) => text.contains(k));
+
+//   /// Strict, word/phrase-boundary match — required for state-changing
+//   /// intents (confirm/cancel/redo) so "order kar" doesn't accidentally
+//   /// fire off of "order karo" or vice versa.
+//   bool _matchesAny(String text, List<String> phrases) {
+//     final t = ' ${text.trim()} ';
+//     return phrases.any((p) => t.contains(' ${p.trim()} ') || t.trim() == p.trim());
+//   }
+
+//   AgentResponse _res(AgentAction action, String msg) =>
+//       AgentResponse(action: action, message: msg, speak: true);
+
+//   @override
+//   void onClose() {
+//     _tts.stop();
+//     super.onClose();
+//   }
+// }
+
+// class _Item {
+//   final String name;
+//   final int    qty;
+//   final String unit;
+//   _Item({required this.name, required this.qty, required this.unit});
+// }

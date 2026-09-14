@@ -485,6 +485,8 @@ import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/helpers/appwrite_helper.dart';
 import 'package:grocery_app/core/helpers/navigation_helper.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
+import 'package:grocery_app/core/services/cylinder_order_sheet.dart';
+import 'package:grocery_app/core/services/photocopy_order_sheet.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
@@ -506,7 +508,46 @@ class ProductCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     return GestureDetector(
-      onTap: () => NavigationHelper.openProduct(product),
+   onTap: () async {
+  final ok = await Get.find<ConnectivityService>().checkAndAlert(
+    message: 'Connect to internet to view product details',
+  );
+
+  if (!ok) return;
+
+  // ─────────────────────────────────────────────
+  // CYLINDER SERVICE
+  // ─────────────────────────────────────────────
+  if (product.isCylinderService) {
+    Get.bottomSheet(
+      CylinderOrderSheet(categoryId: product.categoryId),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+    );
+    return;
+  }
+
+  // ─────────────────────────────────────────────
+  // PHOTOCOPY SERVICE
+  // ─────────────────────────────────────────────
+  if (product.isPhotocopyService) {
+    Get.bottomSheet(
+      PhotocopyOrderSheet(categoryId: product.categoryId),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+    );
+    return;
+  }
+
+  // ─────────────────────────────────────────────
+  // NORMAL / OLD PRODUCT
+  // ─────────────────────────────────────────────
+  NavigationHelper.openProduct(product);
+
+
+  // EXISTING BEHAVIOR — unchanged
+  // NavigationHelper.openProduct(product);
+},
       child: Container(
         width: 190,
         margin: const EdgeInsets.only(right: 18),
@@ -577,6 +618,7 @@ class ProductCard extends StatelessWidget {
       ),
     );
   }
+  
 }
 
 // ─────────────────────────────────────────────
@@ -594,7 +636,46 @@ class VerticalProductCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     return GestureDetector(
-      onTap: () => NavigationHelper.openProduct(product),
+     onTap: () async {
+  final ok = await Get.find<ConnectivityService>().checkAndAlert(
+    message: 'Connect to internet to view product details',
+  );
+
+  if (!ok) return;
+
+  // ─────────────────────────────────────────────
+  // CYLINDER SERVICE
+  // ─────────────────────────────────────────────
+  if (product.isCylinderService) {
+    Get.bottomSheet(
+      CylinderOrderSheet(categoryId: product.categoryId),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+    );
+    return;
+  }
+
+  // ─────────────────────────────────────────────
+  // PHOTOCOPY SERVICE
+  // ─────────────────────────────────────────────
+  if (product.isPhotocopyService) {
+    Get.bottomSheet(
+      PhotocopyOrderSheet(categoryId: product.categoryId),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+    );
+    return;
+  }
+
+  // ─────────────────────────────────────────────
+  // NORMAL / OLD PRODUCT
+  // ─────────────────────────────────────────────
+  NavigationHelper.openProduct(product);
+
+
+  // EXISTING BEHAVIOR — unchanged
+  // NavigationHelper.openProduct(product);
+},
       child: Container(
         decoration: BoxDecoration(
           color: theme.cardColor,

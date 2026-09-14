@@ -867,7 +867,6 @@ class _AllProductsViewState extends State<AllProductsView> {
   }
 
   Widget _buildBottomIndicator(BuildContext context, ProductController ctrl) {
-    final theme = Theme.of(context);
 
     if (_searching || _sort != 'default') {
       return const SizedBox(height: 20);

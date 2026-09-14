@@ -192,6 +192,7 @@ import 'package:grocery_app/controllers/language_controller.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/helpers/category_localization.dart';
+import 'package:grocery_app/core/helpers/navigation_helper.dart';
 import 'package:grocery_app/core/theme/app_bar_extension.dart';
 import 'package:grocery_app/data/models/category_model.dart';
 import 'package:grocery_app/modules/home/widgets/local_categories.dart';
@@ -311,14 +312,23 @@ class AllCategoriesView extends StatelessWidget {
               final count = ctrl.allProducts
                   .where((p) => p.categoryId == cat.id)
                   .length;
-              return _CategoryGridCard(
-                category: cat,
-                productCount: count,
-                onTap: () => Get.toNamed(
-                  '/category-items',
-                  arguments: cat,
-                ),
-              );
+             return _CategoryGridCard(
+  category: cat,
+  productCount: count,
+  onTap: () {
+    final handled = NavigationHelper.handleCategoryTap(
+      context: context,
+      categoryId: cat.id,
+    );
+
+    if (handled) return;
+
+    Get.toNamed(
+      '/category-items',
+      arguments: cat,
+    );
+  },
+);
             },
           ),
         ],

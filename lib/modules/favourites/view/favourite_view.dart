@@ -1351,7 +1351,7 @@ class _FavouritesViewState extends State<FavouritesView>
           ),
           const SizedBox(height: 28),
           GestureDetector(
-            onTap: () => Get.find<NavigationController>().currentIndex = 0.obs,
+            onTap: () => Get.find<NavigationController>().changeIndex(0),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
               decoration: BoxDecoration(

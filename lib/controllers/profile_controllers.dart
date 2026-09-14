@@ -187,6 +187,7 @@ class ProfileController extends GetxController {
   String email     = '';
   String phone     = '';
   String avatarUrl = '';
+  String address   = '';
 
   // ── STATE ─────────────────────────────────────────────
   bool isLoading    = false;
@@ -224,11 +225,12 @@ Future<File?> pickImage(ImageSource source) async {
 
 
 
-// ── UPDATE PROFILE (name, phone, email, avatarUrl) ────
+// ── UPDATE PROFILE (name, phone, email, avatarUrl) ────rl
 Future<bool> updateProfileFull({
   required String name,
   required String phone,
   required String email,
+  String? address,          // ← ADD THIS
   File? imageFile,
 }) async {
   if (_user == null) return false;
@@ -243,13 +245,14 @@ Future<bool> updateProfileFull({
     // (No Firebase Storage — encode locally)
     if (imageFile != null) {
       final bytes = await imageFile.readAsBytes();
-      newAvatarUrl = base64Encode(bytes); 
+      newAvatarUrl = base64Encode(bytes);
     }
 
     await _firestore.collection('users').doc(_user!.uid).set({
       'name':  name.trim(),
       'phone': phone.trim(),
       'email': email.trim(),
+      if (address != null) 'address': address.trim(),        // ← ADD THIS
       if (newAvatarUrl != null) 'avatarUrl': newAvatarUrl,
     }, SetOptions(merge: true));
 
@@ -257,17 +260,16 @@ Future<bool> updateProfileFull({
     this.name  = name.trim();
     this.phone = phone.trim();
     this.email = email.trim();
+    if (address != null) this.address = address.trim();       // ← ADD THIS
     if (newAvatarUrl != null) avatarUrl = newAvatarUrl;
 
-   
     WidgetHelpers.successSnackbar('success'.tr, 'profile_updated'.tr);
     return true;
   } catch (e) {
-  
-   WidgetHelpers.errorSnackbar(
-  'error'.tr,
-  e.toString(),
-);
+    WidgetHelpers.errorSnackbar(
+      'error'.tr,
+      e.toString(),
+    );
     return false;
   } finally {
     isUpdating = false;
@@ -310,6 +312,7 @@ Future<bool> updateProfileFull({
   email        = '';
   phone        = '';
   avatarUrl    = '';
+  address      = '';
   // favoriteArea = '';
   notificationsEnabled = true;
   darkModeEnabled      = false;
@@ -381,6 +384,9 @@ Future<void> loadUserData() async {
 
     avatarUrl =
         data['avatarUrl'] ?? '';
+
+    address =
+    data['address'] ?? '';
 
     notificationsEnabled =
         data['notificationsEnabled'] == true;
@@ -640,6 +646,55 @@ Future<void> enableNotificationsWithSettingsFallback() async {
       WidgetHelpers.errorSnackbar('error'.tr, e.toString());
     }
   }
+
+  // ── SYNC DEFAULT ADDRESS/PHONE FROM CHECKOUT ──────────
+/// Called after a successful order placement.
+///
+/// Only writes to Firestore when the corresponding
+/// profile field is currently empty. This guarantees
+/// the user's saved defaults are never silently
+/// overwritten by a one-off checkout entry.
+Future<void> syncFromCheckoutIfEmpty({
+  required String address,
+  required String phone,
+}) async {
+  if (_user == null) return;
+
+  final trimmedAddress = address.trim();
+  final trimmedPhone   = phone.trim();
+
+  final updates = <String, dynamic>{};
+
+  if (this.address.trim().isEmpty &&
+      trimmedAddress.isNotEmpty) {
+    updates['address'] = trimmedAddress;
+  }
+
+  if (this.phone.trim().isEmpty && trimmedPhone.isNotEmpty) {
+    updates['phone'] = trimmedPhone;
+  }
+
+  if (updates.isEmpty) return;
+
+  try {
+    await _firestore
+        .collection('users')
+        .doc(_user!.uid)
+        .set(updates, SetOptions(merge: true));
+
+    // Update local state + notify GetBuilder listeners.
+    if (updates.containsKey('address')) {
+      this.address = updates['address'] as String;
+    }
+    if (updates.containsKey('phone')) {
+      this.phone = updates['phone'] as String;
+    }
+
+    update();   // ← GetBuilder<ProfileController> rebuilds automatically
+  } catch (e) {
+    debugPrint('❌ syncFromCheckoutIfEmpty: $e');
+  }
+}
 }
 
 

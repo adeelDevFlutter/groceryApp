@@ -137,6 +137,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:grocery_app/controllers/auth_controllers.dart';
 
 import 'package:grocery_app/controllers/favourate_controller.dart';
 import 'package:grocery_app/controllers/language_controller.dart';
@@ -188,6 +189,8 @@ Get.put(
   ThemeController(),
   permanent: true,
 );
+
+Get.put(AuthController(), permanent: true);
 
   // ─────────────────────────────────────────────
   // 5. Language Controller

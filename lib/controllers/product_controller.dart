@@ -613,6 +613,8 @@ String currentQuery               = '';
 bool isSortLoading                 = false;
 String activeSort                  = 'default';
 bool _isSyncing = false;
+// Add to ProductController
+bool get isOnline => _online;
   
 
   bool get _online => _connectivity.isOnline.value;
@@ -625,13 +627,7 @@ bool _isSyncing = false;
     loadAllFeaturedProducts(); 
   }
 
-  // ── CONNECTIVITY ──────────────────────────────────────
-  // void _onConnectivityChanged(bool online) {
-  //   if (!online) { isOffline = true; update(); return; }
-  //   isOffline = false;
-  //   // Back online — reload fresh first page only
-  //   allProducts.isEmpty ? loadInitial() : _refreshFirstPage();
-  // }
+
 
 void _onConnectivityChanged(bool online) {
   if (!online) { isOffline = true; update(); return; }
@@ -648,43 +644,8 @@ void _onConnectivityChanged(bool online) {
 }
   
 
-  // ── INITIAL LOAD ──────────────────────────────────────
-  // Future<void> loadInitial() async {
-  //   _offset = 0;
-  //   hasMore = true;
+  
 
-  //   if (_online) {
-  //     // ✅ Online: show cache instantly then replace with fresh
-  //     final cached = _repo.loadFromLocal();
-  //     if (cached.isNotEmpty) {
-  //       _setProducts(cached);
-  //     } else {
-  //       isLoading = true;
-  //       update();
-  //     }
-
-  //     try {
-  //       final fresh = await _repo.getFirstPage();
-  //       if (fresh.isNotEmpty) _setProducts(fresh);
-  //     } catch (e) {
-  //       print('❌ loadInitial remote: $e');
-  //     } finally {
-  //       isLoading = false;
-  //       update();
-  //     }
-  //   } else {
-  //     // ✅ Offline: show cache only
-  //     isOffline = true;
-  //     final cached = _repo.loadFromLocal();
-  //     if (cached.isNotEmpty) {
-  //       _setProducts(cached);
-  //       hasMore = false; // no pagination offline
-  //     } else {
-  //       isLoading = false;
-  //     }
-  //     update();
-  //   }
-  // }
 
  // product_controller.dart — replace loadInitial() with this:
 Future<void> loadInitial() async {
@@ -750,106 +711,45 @@ Future<void> loadAllFeaturedProducts() async {
 
 
 
+// Add this method to ProductController (keep everything else as is)
+
+// ── CATEGORY PAGINATION (NEW) ──────────────────────────
+Future<List<ProductModel>> fetchCategoryProducts(String categoryId, {int offset = 0}) async {
+  try {
+    if (_online) {
+      // Use the new category pagination method
+      final products = await _repo.getCategoryProductsPage(categoryId, offset);
+      if (products.isNotEmpty) {
+        return products;
+      }
+    }
+    
+    // Fallback to local cache
+    final localProducts = _repo.loadFromLocal()
+        .where((p) => p.categoryId == categoryId)
+        .skip(offset)
+        .take(ProductRepository.pageSize)
+        .toList();
+    
+    return localProducts;
+  } catch (e) {
+    print('❌ fetchCategoryProducts error: $e');
+    return _repo.loadFromLocal()
+        .where((p) => p.categoryId == categoryId)
+        .skip(offset)
+        .take(ProductRepository.pageSize)
+        .toList();
+  }
+}
+
+
+
 
 
 
 Future<List<ProductModel>> _fetchProducts(ProductRepository repo) =>
     repo.getFirstPage();
 
-  // Silent first-page refresh when coming back online
-  // Future<void> _refreshFirstPage() async {
-  //   try {
-  //     final fresh = await _repo.getFirstPage();
-  //     if (fresh.isNotEmpty) {
-  //       // Only reset if on first page still
-  //       if (_offset <= ProductRepository.pageSize) {
-  //         _setProducts(fresh);
-  //       }
-  //     }
-  //   } catch (_) {}
-  // }
-
-  // ── LOAD MORE ─────────────────────────────────────────
-  // Future<void> loadMore() async {
-  //   if (isLoadingMore || !hasMore || selectedCategory != null) return;
-  //   if (!_online) { hasMore = false; update(); return; }
-
-  //   isLoadingMore = true;
-  //   update();
-
-  //   try {
-  //     final page = await _repo.getPage(_offset);
-
-  //     if (page.isEmpty) {
-  //       hasMore = false;
-  //     } else {
-  //       final seen  = allProducts.map((p) => p.id).toSet();
-  //       final fresh = page.where((p) => !seen.contains(p.id)).toList();
-
-  //       if (fresh.isNotEmpty) {
-  //         allProducts.addAll(fresh);
-  //         displayProducts.addAll(fresh);
-  //         _offset += fresh.length;
-  //         hasMore  = page.length >= ProductRepository.pageSize;
-  //         print('✅ +${fresh.length} — total ${allProducts.length}');
-  //       } else {
-  //         hasMore = false;
-  //       }
-  //     }
-  //   } catch (e) {
-  //     print('❌ loadMore: $e');
-  //     hasMore = false;
-  //   } finally {
-  //     isLoadingMore = false;
-  //     update();
-  //   }
-  // }
-
-//   Future<void> loadMore() async {
-//   if (isLoadingMore || !hasMore || selectedCategory != null) return;
-//   if (!_online) { hasMore = false; update(); return; }
-
-//   isLoadingMore = true;
-//   _isSyncing    = true; // ← block background sync
-//   update();
-
-//   try {
-//     final page = await _repo.getPage(_offset);
-
-//     if (page.isEmpty) {
-//       hasMore = false;
-//     } else {
-//       final seen  = allProducts.map((p) => p.id).toSet();
-//       final fresh = page.where((p) => !seen.contains(p.id)).toList();
-
-//       // if (fresh.isNotEmpty) {
-//       //   allProducts.addAll(fresh);
-//       //   displayProducts.addAll(fresh);
-//       //   _offset += fresh.length;
-//       //   hasMore  = page.length >= ProductRepository.pageSize;
-//       //   print('✅ +${fresh.length} — total ${allProducts.length}');
-//       // } else {
-//       //   hasMore = false;
-//       // }
-//       for (final product in fresh) {
-//   if (!allProducts.any((e) => e.id == product.id)) {
-//     allProducts.add(product);
-
-//     if (selectedCategory == null) {
-//       displayProducts.add(product);
-//     }
-//   }
-// }
-//     }
-//   } catch (e) {
-//     print('❌ loadMore: $e');
-//     hasMore = false;
-//   } finally {
-//     isLoadingMore = false;
-//     _isSyncing    = false; // ← allow sync again
-//     update();
-//   }
-// }
 
 
 
@@ -932,14 +832,32 @@ Future<void> _refreshFirstPage() async {
     update();
   }
 
-  // ── HELPERS ───────────────────────────────────────────
-  // void _setProducts(List<ProductModel> products) {
-  //   allProducts     = products;
-  //   displayProducts = products;
-  //   _offset         = products.length;
-  //   hasMore         = products.length >= ProductRepository.pageSize;
-  //   update();
-  // }
+
+
+Future<List<ProductModel>> getServiceProducts(String categoryId) async {
+  try {
+    // First use products already loaded in memory.
+    final localProducts = allProducts
+        .where((p) => p.categoryId == categoryId)
+        .toList();
+
+    if (localProducts.isNotEmpty) {
+      return localProducts;
+    }
+
+    // If not loaded yet, get them directly from Appwrite.
+    final products = await _repo.getByCategory(categoryId);
+
+    return products;
+  } catch (e) {
+    debugPrint(
+      '❌ getServiceProducts($categoryId): $e',
+    );
+
+    return [];
+  }
+}
+ 
 
   void _setProducts(List<ProductModel> products) {
   allProducts = List<ProductModel>.from(products);
@@ -972,165 +890,6 @@ Future<void> _refreshFirstPage() async {
     currentImage     = 0;
     update();
   }
-
-// product_controller.dart
-// Future<void> searchProducts(String query) async {
-//   currentQuery = query;
-
-//   if (query.trim().isEmpty) {
-//     isSearching = false;
-//     searchResults = [];
-//     update();
-//     return;
-//   }
-
-//   isSearching = true;
-//   isSearchLoading = true;
-//   update();
-
-//   final isUrdu = Get.find<LanguageController>().isUrdu.value;
-//   final lower = query.trim().toLowerCase();
-
-//   try {
-//     if (_connectivity.isOnline.value) {
-//       searchResults = await _repo.searchProducts(query.trim(), isUrdu: isUrdu);
-
-//       // ✅ If Appwrite search comes back empty, also check what's
-//       // already loaded in memory (all scrolled-through pages) before
-//       // giving up — catches cases where the server call partially fails
-//       if (searchResults.isEmpty) {
-//         searchResults = allProducts.where((p) {
-//           return isUrdu
-//               ? (p.nameUr.toLowerCase().contains(lower) ||
-//                  p.descriptionUr.toLowerCase().contains(lower))
-//               : (p.name.toLowerCase().contains(lower) ||
-//                  p.description.toLowerCase().contains(lower));
-//         }).toList();
-//       }
-//     } else {
-//       searchResults = _repo.loadFromLocal().where((p) {
-//         return isUrdu
-//             ? (p.nameUr.toLowerCase().contains(lower) ||
-//                p.descriptionUr.toLowerCase().contains(lower))
-//             : (p.name.toLowerCase().contains(lower) ||
-//                p.description.toLowerCase().contains(lower));
-//       }).toList();
-      
-//     }
-//   } catch (e) {
-//     print('❌ searchProducts: $e');
-//     searchResults = allProducts
-//         .where((p) => isUrdu
-//             ? p.nameUr.toLowerCase().contains(lower)
-//             : p.name.toLowerCase().contains(lower))
-//         .toList();
-//   }
-
-//   isSearchLoading = false;
-//   update();
-// }
-
-
-// In ProductController
-// Future<void> searchProducts(String query) async {
-//   currentQuery = query;
-
-//   if (query.trim().isEmpty) {
-//     isSearching = false;
-//     searchResults = [];
-//     update();
-//     return;
-//   }
-
-//   isSearching = true;
-//   isSearchLoading = true;
-//   update();
-
-//   // Detect if query contains Urdu characters
-//   final isUrdu = _isUrduText(query);
-//   final lower = query.trim().toLowerCase();
-
-//   try {
-//     if (_connectivity.isOnline.value) {
-//       debugPrint('🌐 Online search for: "$query" (Urdu: $isUrdu)');
-//       searchResults = await _repo.searchProducts(query.trim(), isUrdu: isUrdu);
-//       debugPrint('🌐 Search results: ${searchResults.length}');
-
-//       // If Appwrite returns empty, fallback to in-memory
-//       if (searchResults.isEmpty) {
-//         debugPrint('📦 No Appwrite results, checking in-memory...');
-//         searchResults = allProducts.where((p) {
-//           if (isUrdu) {
-//             return p.nameUr.toLowerCase().contains(lower) ||
-//                    p.descriptionUr.toLowerCase().contains(lower);
-//           } else {
-//             return p.name.toLowerCase().contains(lower) ||
-//                    p.description.toLowerCase().contains(lower);
-//           }
-//         }).toList();
-//         debugPrint('📦 In-memory results: ${searchResults.length}');
-//       }
-//     } else {
-//       debugPrint('📱 Offline search...');
-//       searchResults = _repo.loadFromLocal().where((p) {
-//         if (isUrdu) {
-//           return p.nameUr.toLowerCase().contains(lower) ||
-//                  p.descriptionUr.toLowerCase().contains(lower);
-//         } else {
-//           return p.name.toLowerCase().contains(lower) ||
-//                  p.description.toLowerCase().contains(lower);
-//         }
-//       }).toList();
-//       debugPrint('📱 Offline results: ${searchResults.length}');
-//     }
-//   } catch (e) {
-//     debugPrint('❌ searchProducts error: $e');
-//     searchResults = allProducts.where((p) {
-//       if (isUrdu) {
-//         return p.nameUr.toLowerCase().contains(lower);
-//       } else {
-//         return p.name.toLowerCase().contains(lower);
-//       }
-//     }).toList();
-//   }
-
-//   isSearchLoading = false;
-//   update();
-// }
-
-
-//this from last where some products definately display in search but not all 
-
-// Future<void> searchProducts(String query) async {
-//   currentQuery = query;
-
-//   if (query.trim().isEmpty) {
-//     isSearching = false;
-//     searchResults = [];
-//     isSearchLoading = false;
-//     update();
-//     return;
-//   }
-
-//   isSearching = true;
-//   isSearchLoading = true;
-//   update();
-
-//   try {
-//     // Repository already merges local (Urdu-safe) + remote results
-//     searchResults = await _repo.searchProducts(query.trim());
-//   } catch (e) {
-//     debugPrint('❌ searchProducts: $e');
-//     final lower = query.trim().toLowerCase();
-//     searchResults = allProducts.where((p) =>
-//         p.name.toLowerCase().contains(lower) ||
-//         p.nameUr.contains(query.trim())).toList();
-//   }
-
-//   isSearchLoading = false;
-//   update();
-// }
-
 
 Future<void> searchProducts(String query) async {
   currentQuery = query;

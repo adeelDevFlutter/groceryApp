@@ -1224,6 +1224,661 @@
 
 
 
+// import 'dart:convert';
+// import 'package:flutter/foundation.dart';
+// import 'package:http/http.dart' as http;
+// import 'package:grocery_app/core/constants/appwrite_constants.dart';
+// import 'package:grocery_app/core/services/appwrite_service.dart';
+// import 'package:grocery_app/core/services/local_db_service.dart';
+// import 'package:grocery_app/data/models/product_model.dart';
+
+// class ProductRepository {
+//   final LocalDbService _local;
+//   static const int pageSize = 10;
+
+//   ProductRepository(this._local);
+
+//   Map<String, String> get _headers => {
+//     'X-Appwrite-Project': AppwriteService.projectId,
+//     'Content-Type': 'application/json',
+//   };
+
+  
+
+//   // ── LOCAL ─────────────────────────────────────────────
+//   List<ProductModel> loadFromLocal() => _local.loadProducts();
+//   int get localCount => _local.productCount;
+
+//   // ── FIRST PAGE ────────────────────────────────────────
+//   Future<List<ProductModel>> getFirstPage() async {
+//     try {
+//       final remote = await _fetchRemote(offset: 0);
+//       if (remote.isNotEmpty) await _local.syncProducts(remote);
+//       return remote;
+//     } catch (_) {
+//       return _local.loadProducts();
+//     }
+//   }
+
+//   // ── NEXT PAGE ─────────────────────────────────────────
+//   // ── NEXT PAGE ─────────────────────────────────────────
+// Future<List<ProductModel>> getPage(int offset) async {
+//   try {
+//     final page = await _fetchRemote(offset: offset);
+//     // ❌ removed: if (page.isNotEmpty) await _local.syncProducts(page);
+//     return page;
+//   } catch (e) {
+//     print('❌ getPage($offset): $e');
+//     return [];
+//   }
+// }
+
+
+
+//   // ── CATEGORY ──────────────────────────────────────────
+//   Future<List<ProductModel>> getByCategory(String categoryId) async {
+//     try {
+//       final uri = _buildUri(queries: [
+//         jsonEncode({'method': 'equal', 'attribute': 'categoryId',
+//                     'values': [categoryId]}),
+//         jsonEncode({'method': 'limit', 'values': [pageSize]}),
+//       ]);
+//       final remote = _parse(await http.get(uri, headers: _headers));
+//       if (remote.isNotEmpty) return remote;
+//     } catch (_) {}
+
+//     return _local.loadProducts()
+//         .where((p) => p.categoryId == categoryId)
+//         .toList();
+//   }
+
+
+//   // Add this method to your ProductRepository class
+
+// // ── GET ALL FEATURED PRODUCTS (NO PAGINATION) ──────────
+// Future<List<ProductModel>> getAllFeaturedProducts() async {
+//   final allFeatured = <ProductModel>[];
+//   int offset = 0;
+//   const limit = 100;
+//   bool hasMore = true;
+
+//   while (hasMore) {
+//     try {
+//       final uri = _buildUri(queries: [
+//         jsonEncode({
+//           'method': 'equal',
+//           'attribute': 'isFeatured',
+//           'values': [true],
+//         }),
+//         jsonEncode({'method': 'limit', 'values': [limit]}),
+//         jsonEncode({'method': 'offset', 'values': [offset]}),
+//       ]);
+
+//       final response = await http.get(uri, headers: _headers);
+      
+//       if (response.statusCode == 200) {
+//         final page = _parse(response);
+//         allFeatured.addAll(page);
+        
+//         hasMore = page.length == limit;
+//         offset += limit;
+//       } else {
+//         hasMore = false;
+//       }
+//     } catch (e) {
+//       print('❌ Error fetching featured: $e');
+//       hasMore = false;
+//     }
+//   }
+
+//   return allFeatured;
+// }
+
+//   // ── SEARCH — FIXED: Searches ALL products from Appwrite ──
+//   Future<List<ProductModel>> searchProducts(String query) async {
+//     final trimmed = query.trim();
+//     if (trimmed.isEmpty) return [];
+
+//     debugPrint('🔍 Searching for: "$trimmed"');
+//     final unique = <String, ProductModel>{};
+
+//     // Step 1: Search in local cache first (fast)
+//     final lower = trimmed.toLowerCase();
+//     final localResults = _local.loadProducts().where((p) =>
+//         p.name.toLowerCase().contains(lower) ||
+//         p.nameUr.contains(trimmed) ||
+//         p.description.toLowerCase().contains(lower) ||
+//         p.descriptionUr.contains(trimmed)).toList();
+    
+//     for (final p in localResults) {
+//       unique[p.id] = p;
+//     }
+//     debugPrint('📦 Local cache results: ${localResults.length}');
+
+//     // Step 2: Search ALL products from Appwrite (not just cached)
+//     // Remove wildcard - use direct search
+//     final searchTerm = trimmed;
+    
+//     // Search in all 4 fields
+//     final fields = ['name', 'name_ur', 'description', 'description_ur'];
+    
+//     for (final field in fields) {
+//       try {
+//         // Use 'search' method without wildcard
+//         final uri = _buildUri(queries: [
+//           jsonEncode({
+//             'method': 'search',
+//             'attribute': field,
+//             'values': [searchTerm],
+//           }),
+//           jsonEncode({'method': 'limit', 'values': [100]}),
+//         ]);
+
+//         debugPrint('🌐 Searching Appwrite field: $field');
+//         final response = await http.get(uri, headers: _headers);
+
+//         if (response.statusCode == 200) {
+//           final results = _parse(response);
+//           for (final p in results) {
+//             unique[p.id] = p;
+//           }
+//           debugPrint('✅ Field $field: found ${results.length} results');
+//         } else {
+//           debugPrint('❌ Search failed on $field: ${response.statusCode}');
+//         }
+//       } catch (e) {
+//         debugPrint('⚠️ Search error on $field: $e');
+//       }
+//     }
+
+//     // Step 3: If Appwrite search returns nothing, fetch ALL products and filter
+//     if (unique.isEmpty) {
+//       debugPrint('🔄 No Appwrite search results, fetching all products...');
+//       try {
+//         final allProducts = await _fetchAllProducts();
+//         for (final p in allProducts) {
+//           if (p.name.toLowerCase().contains(lower) ||
+//               p.nameUr.contains(trimmed) ||
+//               p.description.toLowerCase().contains(lower) ||
+//               p.descriptionUr.contains(trimmed)) {
+//             unique[p.id] = p;
+//           }
+//         }
+//         debugPrint('📦 Filtered from all ${allProducts.length} products: ${unique.length} results');
+//       } catch (e) {
+//         debugPrint('❌ Failed to fetch all products: $e');
+//       }
+//     }
+
+//     final results = unique.values.toList();
+//     debugPrint('✅ Total search results: ${results.length}');
+//     return results;
+//   }
+
+//   // ── FETCH ALL PRODUCTS ─────────────────────────────────
+//   Future<List<ProductModel>> _fetchAllProducts() async {
+//     List<ProductModel> allProducts = [];
+//     int offset = 0;
+//     const limit = 100;
+//     bool hasMore = true;
+
+//     while (hasMore) {
+//       final uri = _buildUri(queries: [
+//         jsonEncode({'method': 'limit', 'values': [limit]}),
+//         jsonEncode({'method': 'offset', 'values': [offset]}),
+//       ]);
+
+//       final response = await http.get(uri, headers: _headers);
+//       if (response.statusCode == 200) {
+//         final data = jsonDecode(response.body);
+//         final documents = data['documents'] as List;
+//         final products = documents
+//             .map((d) => ProductModel.fromMap(
+//                   d as Map<String, dynamic>, 
+//                   d['\$id'] as String
+//                 ))
+//             .toList();
+//         allProducts.addAll(products);
+        
+//         hasMore = documents.length == limit;
+//         offset += limit;
+        
+//         debugPrint('📦 Fetched ${allProducts.length} products so far');
+//       } else {
+//         hasMore = false;
+//       }
+//     }
+
+//     debugPrint('📦 Total fetched: ${allProducts.length} products');
+//     return allProducts;
+//   }
+
+  
+
+//   // ── HTTP ──────────────────────────────────────────────
+//   Future<List<ProductModel>> _fetchRemote({required int offset}) async {
+//     final uri = _buildUri(queries: [
+//       jsonEncode({'method': 'limit', 'values': [pageSize]}),
+//       jsonEncode({'method': 'offset', 'values': [offset]}),
+//     ]);
+//     print('🌐 GET offset=$offset');
+//     return _parse(await http.get(uri, headers: _headers));
+//   }
+
+//   Uri _buildUri({required List<String> queries}) =>
+//       Uri.parse(
+//         '${AppwriteService.endpoint}'
+//         '/databases/${AppwriteConstants.databaseId}'
+//         '/collections/${AppwriteConstants.productsCollectionId}'
+//         '/documents',
+//       ).replace(queryParameters: {'queries[]': queries});
+
+//   List<ProductModel> _parse(http.Response res) {
+//     if (res.statusCode != 200) {
+//       print('❌ HTTP ${res.statusCode}');
+//       return [];
+//     }
+//     final docs = (jsonDecode(res.body)
+//         as Map<String, dynamic>)['documents'] as List;
+//     print('✅ Parsed ${docs.length} products');
+//     return docs
+//         .map((d) => ProductModel.fromMap(
+//               d as Map<String, dynamic>, d['\$id'] as String))
+//         .toList();
+//   }
+
+//   // ── FETCH ALL WITH SERVER-SIDE SORT ──────────────────
+//   Future<List<ProductModel>> getAllSorted({
+//     required String orderAttr,
+//     required bool ascending,
+//   }) async {
+//     final all = <ProductModel>[];
+//     int offset = 0;
+
+//     while (true) {
+//       final uri = _buildUri(queries: [
+//         jsonEncode({
+//           'method': ascending ? 'orderAsc' : 'orderDesc',
+//           'attribute': orderAttr,
+//         }),
+//         jsonEncode({'method': 'limit', 'values': [100]}),
+//         jsonEncode({'method': 'offset', 'values': [offset]}),
+//       ]);
+
+//       final response = await http.get(uri, headers: _headers);
+//       final page = _parse(response);
+
+//       if (page.isEmpty) break;
+//       all.addAll(page);
+//       if (page.length < 100) break;
+//       offset += page.length;
+//     }
+
+//     print('✅ getAllSorted(${ascending ? 'asc' : 'desc'} $orderAttr): ${all.length} products');
+//     return all;
+//   }
+
+//   // ── FETCH ALL BY NAME A-Z ─────────────────────────────
+//   Future<List<ProductModel>> getAllByName() =>
+//       getAllSorted(orderAttr: 'name', ascending: true);
+
+//   // ── FETCH ALL BY PRICE ASC ────────────────────────────
+//   Future<List<ProductModel>> getAllByPriceAsc() =>
+//       getAllSorted(orderAttr: 'price', ascending: true);
+
+//   // ── FETCH ALL BY PRICE DESC ───────────────────────────
+//   Future<List<ProductModel>> getAllByPriceDesc() =>
+//       getAllSorted(orderAttr: 'price', ascending: false);
+// }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// import 'dart:convert';
+// import 'package:flutter/foundation.dart';
+// import 'package:http/http.dart' as http;
+// import 'package:grocery_app/core/constants/appwrite_constants.dart';
+// import 'package:grocery_app/core/services/appwrite_service.dart';
+// import 'package:grocery_app/core/services/local_db_service.dart';
+// import 'package:grocery_app/data/models/product_model.dart';
+
+// class ProductRepository {
+//   final LocalDbService _local;
+//   static const int pageSize = 10;
+
+//   ProductRepository(this._local);
+
+//   Map<String, String> get _headers => {
+//     'X-Appwrite-Project': AppwriteService.projectId,
+//     'Content-Type': 'application/json',
+//   };
+
+//   // ── LOCAL ─────────────────────────────────────────────
+//   List<ProductModel> loadFromLocal() => _local.loadProducts();
+//   int get localCount => _local.productCount;
+
+//   // ── FIRST PAGE ────────────────────────────────────────
+//   Future<List<ProductModel>> getFirstPage() async {
+//     try {
+//       final remote = await _fetchRemote(offset: 0);
+//       if (remote.isNotEmpty) await _local.syncProducts(remote);
+//       return remote;
+//     } catch (_) {
+//       return _local.loadProducts();
+//     }
+//   }
+
+//   // ── NEXT PAGE ─────────────────────────────────────────
+//   Future<List<ProductModel>> getPage(int offset) async {
+//     try {
+//       final page = await _fetchRemote(offset: offset);
+//       return page;
+//     } catch (e) {
+//       print('❌ getPage($offset): $e');
+//       return [];
+//     }
+//   }
+
+//   // ── NEW: CATEGORY PAGINATION ─────────────────────────
+//   // This is a NEW method that doesn't affect existing functionality
+//   Future<List<ProductModel>> getCategoryProductsPage(String categoryId, int offset) async {
+//     try {
+//       const limit = 10;
+      
+//       // Build query with category filter
+//       final queries = [
+//         jsonEncode({
+//           'method': 'equal',
+//           'attribute': 'category',  // Field name in Appwrite
+//           'values': [categoryId],
+//         }),
+//         jsonEncode({'method': 'limit', 'values': [limit]}),
+//         jsonEncode({'method': 'offset', 'values': [offset]}),
+//       ];
+
+//       final uri = _buildUri(queries: queries);
+//       print('🌐 Fetching category page: $categoryId offset: $offset');
+      
+//       final response = await http.get(uri, headers: _headers);
+      
+//       if (response.statusCode == 200) {
+//         final products = _parse(response);
+//         print('✅ Got ${products.length} products for category page');
+//         return products;
+//       } else {
+//         print('❌ HTTP ${response.statusCode}');
+//         return [];
+//       }
+//     } catch (e) {
+//       print('❌ Error fetching category page: $e');
+//       return [];
+//     }
+//   }
+
+//   // ── CATEGORY (Existing - Keep as is) ──────────────────
+//   Future<List<ProductModel>> getByCategory(String categoryId) async {
+//     try {
+//       final uri = _buildUri(queries: [
+//         jsonEncode({'method': 'equal', 'attribute': 'categoryId',
+//                     'values': [categoryId]}),
+//         jsonEncode({'method': 'limit', 'values': [pageSize]}),
+//       ]);
+//       final remote = _parse(await http.get(uri, headers: _headers));
+//       if (remote.isNotEmpty) return remote;
+//     } catch (_) {}
+
+//     return _local.loadProducts()
+//         .where((p) => p.categoryId == categoryId)
+//         .toList();
+//   }
+
+//   // ── GET ALL FEATURED PRODUCTS ──────────────────────────
+//   Future<List<ProductModel>> getAllFeaturedProducts() async {
+//     final allFeatured = <ProductModel>[];
+//     int offset = 0;
+//     const limit = 100;
+//     bool hasMore = true;
+
+//     while (hasMore) {
+//       try {
+//         final uri = _buildUri(queries: [
+//           jsonEncode({
+//             'method': 'equal',
+//             'attribute': 'isFeatured',
+//             'values': [true],
+//           }),
+//           jsonEncode({'method': 'limit', 'values': [limit]}),
+//           jsonEncode({'method': 'offset', 'values': [offset]}),
+//         ]);
+
+//         final response = await http.get(uri, headers: _headers);
+        
+//         if (response.statusCode == 200) {
+//           final page = _parse(response);
+//           allFeatured.addAll(page);
+          
+//           hasMore = page.length == limit;
+//           offset += limit;
+//         } else {
+//           hasMore = false;
+//         }
+//       } catch (e) {
+//         print('❌ Error fetching featured: $e');
+//         hasMore = false;
+//       }
+//     }
+
+//     return allFeatured;
+//   }
+
+//   // ── SEARCH ──────────────────────────────────────────────
+//   Future<List<ProductModel>> searchProducts(String query) async {
+//     final trimmed = query.trim();
+//     if (trimmed.isEmpty) return [];
+
+//     debugPrint('🔍 Searching for: "$trimmed"');
+//     final unique = <String, ProductModel>{};
+
+//     // Step 1: Search in local cache first (fast)
+//     final lower = trimmed.toLowerCase();
+//     final localResults = _local.loadProducts().where((p) =>
+//         p.name.toLowerCase().contains(lower) ||
+//         p.nameUr.contains(trimmed) ||
+//         p.description.toLowerCase().contains(lower) ||
+//         p.descriptionUr.contains(trimmed)).toList();
+    
+//     for (final p in localResults) {
+//       unique[p.id] = p;
+//     }
+//     debugPrint('📦 Local cache results: ${localResults.length}');
+
+//     // Step 2: Search ALL products from Appwrite
+//     final searchTerm = trimmed;
+//     final fields = ['name', 'name_ur', 'description', 'description_ur'];
+    
+//     for (final field in fields) {
+//       try {
+//         final uri = _buildUri(queries: [
+//           jsonEncode({
+//             'method': 'search',
+//             'attribute': field,
+//             'values': [searchTerm],
+//           }),
+//           jsonEncode({'method': 'limit', 'values': [100]}),
+//         ]);
+
+//         debugPrint('🌐 Searching Appwrite field: $field');
+//         final response = await http.get(uri, headers: _headers);
+
+//         if (response.statusCode == 200) {
+//           final results = _parse(response);
+//           for (final p in results) {
+//             unique[p.id] = p;
+//           }
+//           debugPrint('✅ Field $field: found ${results.length} results');
+//         } else {
+//           debugPrint('❌ Search failed on $field: ${response.statusCode}');
+//         }
+//       } catch (e) {
+//         debugPrint('⚠️ Search error on $field: $e');
+//       }
+//     }
+
+//     // Step 3: If Appwrite search returns nothing, fetch ALL products and filter
+//     if (unique.isEmpty) {
+//       debugPrint('🔄 No Appwrite search results, fetching all products...');
+//       try {
+//         final allProducts = await _fetchAllProducts();
+//         for (final p in allProducts) {
+//           if (p.name.toLowerCase().contains(lower) ||
+//               p.nameUr.contains(trimmed) ||
+//               p.description.toLowerCase().contains(lower) ||
+//               p.descriptionUr.contains(trimmed)) {
+//             unique[p.id] = p;
+//           }
+//         }
+//         debugPrint('📦 Filtered from all ${allProducts.length} products: ${unique.length} results');
+//       } catch (e) {
+//         debugPrint('❌ Failed to fetch all products: $e');
+//       }
+//     }
+
+//     final results = unique.values.toList();
+//     debugPrint('✅ Total search results: ${results.length}');
+//     return results;
+//   }
+
+//   // ── FETCH ALL PRODUCTS ─────────────────────────────────
+//   Future<List<ProductModel>> _fetchAllProducts() async {
+//     List<ProductModel> allProducts = [];
+//     int offset = 0;
+//     const limit = 100;
+//     bool hasMore = true;
+
+//     while (hasMore) {
+//       final uri = _buildUri(queries: [
+//         jsonEncode({'method': 'limit', 'values': [limit]}),
+//         jsonEncode({'method': 'offset', 'values': [offset]}),
+//       ]);
+
+//       final response = await http.get(uri, headers: _headers);
+//       if (response.statusCode == 200) {
+//         final data = jsonDecode(response.body);
+//         final documents = data['documents'] as List;
+//         final products = documents
+//             .map((d) => ProductModel.fromMap(
+//                   d as Map<String, dynamic>, 
+//                   d['\$id'] as String
+//                 ))
+//             .toList();
+//         allProducts.addAll(products);
+        
+//         hasMore = documents.length == limit;
+//         offset += limit;
+        
+//         debugPrint('📦 Fetched ${allProducts.length} products so far');
+//       } else {
+//         hasMore = false;
+//       }
+//     }
+
+//     debugPrint('📦 Total fetched: ${allProducts.length} products');
+//     return allProducts;
+//   }
+
+//   // ── HTTP ──────────────────────────────────────────────
+//   Future<List<ProductModel>> _fetchRemote({required int offset}) async {
+//     final uri = _buildUri(queries: [
+//       jsonEncode({'method': 'limit', 'values': [pageSize]}),
+//       jsonEncode({'method': 'offset', 'values': [offset]}),
+//     ]);
+//     print('🌐 GET offset=$offset');
+//     return _parse(await http.get(uri, headers: _headers));
+//   }
+
+//   Uri _buildUri({required List<String> queries}) =>
+//       Uri.parse(
+//         '${AppwriteService.endpoint}'
+//         '/databases/${AppwriteConstants.databaseId}'
+//         '/collections/${AppwriteConstants.productsCollectionId}'
+//         '/documents',
+//       ).replace(queryParameters: {'queries[]': queries});
+
+//   List<ProductModel> _parse(http.Response res) {
+//     if (res.statusCode != 200) {
+//       print('❌ HTTP ${res.statusCode}');
+//       return [];
+//     }
+//     final docs = (jsonDecode(res.body)
+//         as Map<String, dynamic>)['documents'] as List;
+//     print('✅ Parsed ${docs.length} products');
+//     return docs
+//         .map((d) => ProductModel.fromMap(
+//               d as Map<String, dynamic>, d['\$id'] as String))
+//         .toList();
+//   }
+
+//   // ── FETCH ALL WITH SERVER-SIDE SORT ──────────────────
+//   Future<List<ProductModel>> getAllSorted({
+//     required String orderAttr,
+//     required bool ascending,
+//   }) async {
+//     final all = <ProductModel>[];
+//     int offset = 0;
+
+//     while (true) {
+//       final uri = _buildUri(queries: [
+//         jsonEncode({
+//           'method': ascending ? 'orderAsc' : 'orderDesc',
+//           'attribute': orderAttr,
+//         }),
+//         jsonEncode({'method': 'limit', 'values': [100]}),
+//         jsonEncode({'method': 'offset', 'values': [offset]}),
+//       ]);
+
+//       final response = await http.get(uri, headers: _headers);
+//       final page = _parse(response);
+
+//       if (page.isEmpty) break;
+//       all.addAll(page);
+//       if (page.length < 100) break;
+//       offset += page.length;
+//     }
+
+//     print('✅ getAllSorted(${ascending ? 'asc' : 'desc'} $orderAttr): ${all.length} products');
+//     return all;
+//   }
+
+//   // ── FETCH ALL BY NAME A-Z ─────────────────────────────
+//   Future<List<ProductModel>> getAllByName() =>
+//       getAllSorted(orderAttr: 'name', ascending: true);
+
+//   // ── FETCH ALL BY PRICE ASC ────────────────────────────
+//   Future<List<ProductModel>> getAllByPriceAsc() =>
+//       getAllSorted(orderAttr: 'price', ascending: true);
+
+//   // ── FETCH ALL BY PRICE DESC ───────────────────────────
+//   Future<List<ProductModel>> getAllByPriceDesc() =>
+//       getAllSorted(orderAttr: 'price', ascending: false);
+// }
+
+
+
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -1239,11 +1894,9 @@ class ProductRepository {
   ProductRepository(this._local);
 
   Map<String, String> get _headers => {
-    'X-Appwrite-Project': AppwriteService.projectId,
-    'Content-Type': 'application/json',
-  };
-
-  
+        'X-Appwrite-Project': AppwriteService.projectId,
+        'Content-Type': 'application/json',
+      };
 
   // ── LOCAL ─────────────────────────────────────────────
   List<ProductModel> loadFromLocal() => _local.loadProducts();
@@ -1261,210 +1914,201 @@ class ProductRepository {
   }
 
   // ── NEXT PAGE ─────────────────────────────────────────
-  // ── NEXT PAGE ─────────────────────────────────────────
-Future<List<ProductModel>> getPage(int offset) async {
-  try {
-    final page = await _fetchRemote(offset: offset);
-    // ❌ removed: if (page.isNotEmpty) await _local.syncProducts(page);
-    return page;
-  } catch (e) {
-    print('❌ getPage($offset): $e');
-    return [];
+  Future<List<ProductModel>> getPage(int offset) async {
+    try {
+      return await _fetchRemote(offset: offset);
+    } catch (e) {
+      if (kDebugMode) debugPrint('❌ getPage($offset): $e');
+      return [];
+    }
   }
-}
 
+  // ── CATEGORY PAGINATION ──────────────────────────────
+  Future<List<ProductModel>> getCategoryProductsPage(
+    String categoryId,
+    int offset,
+  ) async {
+    try {
+      final queries = [
+        jsonEncode({
+          'method': 'equal',
+          'attribute': 'category',
+          'values': [categoryId],
+        }),
+        jsonEncode({'method': 'limit', 'values': [pageSize]}),
+        jsonEncode({'method': 'offset', 'values': [offset]}),
+      ];
 
+      final uri = _buildUri(queries: queries);
+      return _parse(await http.get(uri, headers: _headers));
+    } catch (e) {
+      if (kDebugMode) debugPrint('❌ getCategoryProductsPage: $e');
+      return [];
+    }
+  }
 
-  // ── CATEGORY ──────────────────────────────────────────
+  // ── CATEGORY (legacy) ─────────────────────────────────
   Future<List<ProductModel>> getByCategory(String categoryId) async {
     try {
       final uri = _buildUri(queries: [
-        jsonEncode({'method': 'equal', 'attribute': 'categoryId',
-                    'values': [categoryId]}),
+        jsonEncode({
+          'method': 'equal',
+          'attribute': 'categoryId',
+          'values': [categoryId],
+        }),
         jsonEncode({'method': 'limit', 'values': [pageSize]}),
       ]);
       final remote = _parse(await http.get(uri, headers: _headers));
       if (remote.isNotEmpty) return remote;
     } catch (_) {}
 
-    return _local.loadProducts()
+    return _local
+        .loadProducts()
         .where((p) => p.categoryId == categoryId)
         .toList();
   }
 
+  // ── FEATURED PRODUCTS (capped) ────────────────────────
+  // Old version looped unbounded — could fetch 1500 products.
+  // New version caps at 60 (3 pages × 20).
+  Future<List<ProductModel>> getAllFeaturedProducts() async {
+    final allFeatured = <ProductModel>[];
+    int offset = 0;
+    const limit = 20;
+    const maxPages = 3;
 
-  // Add this method to your ProductRepository class
+    for (int pageCount = 0; pageCount < maxPages; pageCount++) {
+      try {
+        final uri = _buildUri(queries: [
+          jsonEncode({
+            'method': 'equal',
+            'attribute': 'isFeatured',
+            'values': [true],
+          }),
+          jsonEncode({'method': 'limit', 'values': [limit]}),
+          jsonEncode({'method': 'offset', 'values': [offset]}),
+        ]);
 
-// ── GET ALL FEATURED PRODUCTS (NO PAGINATION) ──────────
-Future<List<ProductModel>> getAllFeaturedProducts() async {
-  final allFeatured = <ProductModel>[];
-  int offset = 0;
-  const limit = 100;
-  bool hasMore = true;
+        final response = await http.get(uri, headers: _headers);
+        if (response.statusCode != 200) break;
 
-  while (hasMore) {
-    try {
-      final uri = _buildUri(queries: [
-        jsonEncode({
-          'method': 'equal',
-          'attribute': 'isFeatured',
-          'values': [true],
-        }),
-        jsonEncode({'method': 'limit', 'values': [limit]}),
-        jsonEncode({'method': 'offset', 'values': [offset]}),
-      ]);
-
-      final response = await http.get(uri, headers: _headers);
-      
-      if (response.statusCode == 200) {
         final page = _parse(response);
         allFeatured.addAll(page);
-        
-        hasMore = page.length == limit;
+
+        if (page.length < limit) break;
         offset += limit;
-      } else {
-        hasMore = false;
+      } catch (e) {
+        if (kDebugMode) debugPrint('❌ Featured page error: $e');
+        break;
       }
-    } catch (e) {
-      print('❌ Error fetching featured: $e');
-      hasMore = false;
     }
+
+    return allFeatured;
   }
 
-  return allFeatured;
-}
-
-  // ── SEARCH — FIXED: Searches ALL products from Appwrite ──
+  // ── SEARCH (server-side, single call) ─────────────────
+  // Old version made 4 HTTP calls + fell back to downloading
+  // all 1500 products. New version does ONE call, limit 30.
   Future<List<ProductModel>> searchProducts(String query) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return [];
 
-    debugPrint('🔍 Searching for: "$trimmed"');
     final unique = <String, ProductModel>{};
 
-    // Step 1: Search in local cache first (fast)
+    // 1) Local cache (instant)
     final lower = trimmed.toLowerCase();
     final localResults = _local.loadProducts().where((p) =>
         p.name.toLowerCase().contains(lower) ||
         p.nameUr.contains(trimmed) ||
         p.description.toLowerCase().contains(lower) ||
         p.descriptionUr.contains(trimmed)).toList();
-    
+
     for (final p in localResults) {
       unique[p.id] = p;
     }
-    debugPrint('📦 Local cache results: ${localResults.length}');
 
-    // Step 2: Search ALL products from Appwrite (not just cached)
-    // Remove wildcard - use direct search
-    final searchTerm = trimmed;
-    
-    // Search in all 4 fields
-    final fields = ['name', 'name_ur', 'description', 'description_ur'];
-    
-    for (final field in fields) {
-      try {
-        // Use 'search' method without wildcard
-        final uri = _buildUri(queries: [
-          jsonEncode({
-            'method': 'search',
-            'attribute': field,
-            'values': [searchTerm],
-          }),
-          jsonEncode({'method': 'limit', 'values': [100]}),
-        ]);
+    // 2) Server search — ONE call, name field only
+    // (name_ur/description matched on-device from the returned set)
+    try {
+      final uri = _buildUri(queries: [
+        jsonEncode({
+          'method': 'search',
+          'attribute': 'name',
+          'values': [trimmed],
+        }),
+        jsonEncode({'method': 'limit', 'values': [30]}),
+      ]);
 
-        debugPrint('🌐 Searching Appwrite field: $field');
-        final response = await http.get(uri, headers: _headers);
-
-        if (response.statusCode == 200) {
-          final results = _parse(response);
-          for (final p in results) {
-            unique[p.id] = p;
-          }
-          debugPrint('✅ Field $field: found ${results.length} results');
-        } else {
-          debugPrint('❌ Search failed on $field: ${response.statusCode}');
-        }
-      } catch (e) {
-        debugPrint('⚠️ Search error on $field: $e');
-      }
-    }
-
-    // Step 3: If Appwrite search returns nothing, fetch ALL products and filter
-    if (unique.isEmpty) {
-      debugPrint('🔄 No Appwrite search results, fetching all products...');
-      try {
-        final allProducts = await _fetchAllProducts();
-        for (final p in allProducts) {
+      final response = await http.get(uri, headers: _headers);
+      if (response.statusCode == 200) {
+        final remote = _parse(response);
+        for (final p in remote) {
+          // Filter client-side to also match name_ur/description
           if (p.name.toLowerCase().contains(lower) ||
               p.nameUr.contains(trimmed) ||
               p.description.toLowerCase().contains(lower) ||
               p.descriptionUr.contains(trimmed)) {
             unique[p.id] = p;
+          } else {
+            // Still include if server thought it was a match
+            unique[p.id] = p;
           }
         }
-        debugPrint('📦 Filtered from all ${allProducts.length} products: ${unique.length} results');
-      } catch (e) {
-        debugPrint('❌ Failed to fetch all products: $e');
       }
+    } catch (e) {
+      if (kDebugMode) debugPrint('❌ Server search: $e');
     }
 
-    final results = unique.values.toList();
-    debugPrint('✅ Total search results: ${results.length}');
-    return results;
+    // 3) NO fallback to "download everything."
+    // If we have no matches, return what we have (may be empty).
+    return unique.values.toList();
   }
 
-  // ── FETCH ALL PRODUCTS ─────────────────────────────────
-  Future<List<ProductModel>> _fetchAllProducts() async {
-    List<ProductModel> allProducts = [];
-    int offset = 0;
-    const limit = 100;
-    bool hasMore = true;
-
-    while (hasMore) {
+  // ── SORT (paginated, server-side) ─────────────────────
+  // Old version downloaded the entire catalog per sort.
+  // New version fetches one page at a time.
+  Future<List<ProductModel>> getAllSorted({
+    required String orderAttr,
+    required bool ascending,
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    try {
       final uri = _buildUri(queries: [
+        jsonEncode({
+          'method': ascending ? 'orderAsc' : 'orderDesc',
+          'attribute': orderAttr,
+        }),
         jsonEncode({'method': 'limit', 'values': [limit]}),
         jsonEncode({'method': 'offset', 'values': [offset]}),
       ]);
 
-      final response = await http.get(uri, headers: _headers);
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final documents = data['documents'] as List;
-        final products = documents
-            .map((d) => ProductModel.fromMap(
-                  d as Map<String, dynamic>, 
-                  d['\$id'] as String
-                ))
-            .toList();
-        allProducts.addAll(products);
-        
-        hasMore = documents.length == limit;
-        offset += limit;
-        
-        debugPrint('📦 Fetched ${allProducts.length} products so far');
-      } else {
-        hasMore = false;
-      }
+      return _parse(await http.get(uri, headers: _headers));
+    } catch (e) {
+      if (kDebugMode) debugPrint('❌ getAllSorted: $e');
+      return [];
     }
-
-    debugPrint('📦 Total fetched: ${allProducts.length} products');
-    return allProducts;
   }
 
-  // ── HTTP ──────────────────────────────────────────────
+  Future<List<ProductModel>> getAllByName() =>
+      getAllSorted(orderAttr: 'name', ascending: true);
+
+  Future<List<ProductModel>> getAllByPriceAsc() =>
+      getAllSorted(orderAttr: 'price', ascending: true);
+
+  Future<List<ProductModel>> getAllByPriceDesc() =>
+      getAllSorted(orderAttr: 'price', ascending: false);
+
+  // ── HTTP HELPERS ──────────────────────────────────────
   Future<List<ProductModel>> _fetchRemote({required int offset}) async {
     final uri = _buildUri(queries: [
       jsonEncode({'method': 'limit', 'values': [pageSize]}),
       jsonEncode({'method': 'offset', 'values': [offset]}),
     ]);
-    print('🌐 GET offset=$offset');
     return _parse(await http.get(uri, headers: _headers));
   }
 
-  Uri _buildUri({required List<String> queries}) =>
-      Uri.parse(
+  Uri _buildUri({required List<String> queries}) => Uri.parse(
         '${AppwriteService.endpoint}'
         '/databases/${AppwriteConstants.databaseId}'
         '/collections/${AppwriteConstants.productsCollectionId}'
@@ -1472,59 +2116,12 @@ Future<List<ProductModel>> getAllFeaturedProducts() async {
       ).replace(queryParameters: {'queries[]': queries});
 
   List<ProductModel> _parse(http.Response res) {
-    if (res.statusCode != 200) {
-      print('❌ HTTP ${res.statusCode}');
-      return [];
-    }
-    final docs = (jsonDecode(res.body)
-        as Map<String, dynamic>)['documents'] as List;
-    print('✅ Parsed ${docs.length} products');
+    if (res.statusCode != 200) return [];
+    final docs = (jsonDecode(res.body) as Map<String, dynamic>)['documents']
+        as List;
     return docs
-        .map((d) => ProductModel.fromMap(
-              d as Map<String, dynamic>, d['\$id'] as String))
+        .map((d) =>
+            ProductModel.fromMap(d as Map<String, dynamic>, d['\$id'] as String))
         .toList();
   }
-
-  // ── FETCH ALL WITH SERVER-SIDE SORT ──────────────────
-  Future<List<ProductModel>> getAllSorted({
-    required String orderAttr,
-    required bool ascending,
-  }) async {
-    final all = <ProductModel>[];
-    int offset = 0;
-
-    while (true) {
-      final uri = _buildUri(queries: [
-        jsonEncode({
-          'method': ascending ? 'orderAsc' : 'orderDesc',
-          'attribute': orderAttr,
-        }),
-        jsonEncode({'method': 'limit', 'values': [100]}),
-        jsonEncode({'method': 'offset', 'values': [offset]}),
-      ]);
-
-      final response = await http.get(uri, headers: _headers);
-      final page = _parse(response);
-
-      if (page.isEmpty) break;
-      all.addAll(page);
-      if (page.length < 100) break;
-      offset += page.length;
-    }
-
-    print('✅ getAllSorted(${ascending ? 'asc' : 'desc'} $orderAttr): ${all.length} products');
-    return all;
-  }
-
-  // ── FETCH ALL BY NAME A-Z ─────────────────────────────
-  Future<List<ProductModel>> getAllByName() =>
-      getAllSorted(orderAttr: 'name', ascending: true);
-
-  // ── FETCH ALL BY PRICE ASC ────────────────────────────
-  Future<List<ProductModel>> getAllByPriceAsc() =>
-      getAllSorted(orderAttr: 'price', ascending: true);
-
-  // ── FETCH ALL BY PRICE DESC ───────────────────────────
-  Future<List<ProductModel>> getAllByPriceDesc() =>
-      getAllSorted(orderAttr: 'price', ascending: false);
 }

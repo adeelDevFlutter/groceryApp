@@ -152,6 +152,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
+import 'package:grocery_app/controllers/profile_controllers.dart';
 import 'package:grocery_app/core/constants/appwrite_constants.dart';
 import 'package:grocery_app/core/constants/widgetHelpers.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
@@ -239,7 +240,6 @@ Future<void> loadOrders() async {
   // lib/controllers/order_controller.dart
 
 
-// Replace placeOrder method:
 Future<bool> placeOrder({
   required List<CartModel> items,
   required double totalAmount,
@@ -247,86 +247,151 @@ Future<bool> placeOrder({
   required String whatsapp,
 }) async {
   if (_user == null) {
-    Get.snackbar('Login Required', 'Please login to place an order');
+    Get.snackbar(
+      'Login Required',
+      'Please login to place an order',
+    );
     return false;
   }
 
   isPlacing = true;
   update();
 
-  final userData = await _getUserData();
+  try {
+    final userData = await _getUserData();
 
-  final order = await _repo.placeOrder(
-    userId:      _user!.uid,
-    userEmail:   userData['email'] ?? '',
-    phone:       whatsapp,
-    items:       items,
-    totalAmount: totalAmount,
-    address:     address,
-  );
+    // ─────────────────────────────────────────────
+    // Collect service data
+    // ─────────────────────────────────────────────
+    String? serviceDataJson;
 
-  isPlacing = false;
-
-  if (order != null) {
-    orders.insert(0, order);
-    update();
-
-    // ── Deduct stock for each item ─────────────────
-    for (final cartItem in items) {
-      try {
-        final ctrl   = Get.find<ProductController>();
-        final idx    = ctrl.allProducts
-            .indexWhere((p) => p.id == cartItem.product.id);
-
-        final currentStock = idx != -1
-            ? ctrl.allProducts[idx].stock
-            : cartItem.product.stock;
-
-        final newStock =
-            (currentStock - cartItem.quantity).clamp(0, 999999);
-
-        // Update Appwrite
-        await _updateProductStock(cartItem.product.id, newStock);
-
-        // Update local list so UI reflects immediately
-        if (idx != -1) {
-          final p = ctrl.allProducts[idx];
-          ctrl.allProducts[idx] = ProductModel(
-            id:          p.id,
-            name:        p.name,
-            price:       p.price,
-            imageId:     p.imageId,
-            categoryId:  p.categoryId,
-            description: p.description,
-            unit:        p.unit,
-            isAvailable: p.isAvailable,
-            isFeatured:  p.isFeatured,
-            stock:       newStock,
-          );
-          ctrl.update();
-        }
-
-        print('📦 Stock deducted: ${cartItem.product.name} '
-              '$currentStock → $newStock');
-      } catch (e) {
-        print('⚠️ Stock deduct failed: ${cartItem.product.id}: $e');
+    for (final item in items) {
+      if (item.isService) {
+        serviceDataJson = jsonEncode(
+          item.toServiceJson(),
+        );
+        break;
       }
     }
 
-    // Get.snackbar(
-    //   '🎉 Order Placed!',
-    //   'Order #${order.id.substring(0, 8).toUpperCase()} confirmed',
-    //   snackPosition: SnackPosition.BOTTOM,
-    //   backgroundColor: const Color(0xFF4CAF50),
-    //   colorText: Colors.white,
-    //   borderRadius: 16,
-    //   margin: const EdgeInsets.all(16),
-    // );
-    WidgetHelpers.successSnackbar('Order Placed', 'Your order has been placed successfully');
-    return true;
+    // ─────────────────────────────────────────────
+    // EXISTING repository order creation
+    // ─────────────────────────────────────────────
+    final order = await _repo.placeOrder(
+      userId: _user!.uid,
+      userEmail: userData['email'] ?? '',
+      phone: whatsapp,
+      items: items,
+      totalAmount: totalAmount,
+      address: address,
+
+      // NEW
+      serviceDataJson: serviceDataJson,
+    );
+
+    isPlacing = false;
+
+    if (order != null) {
+      orders.insert(0, order);
+      update();
+
+        // ─────────────────────────────────────────
+  // SYNC DEFAULTS TO PROFILE (IF EMPTY)
+  // ─────────────────────────────────────────
+  try {
+    await Get.find<ProfileController>()
+        .syncFromCheckoutIfEmpty(
+      address: address,
+      phone: whatsapp,
+    );
+  } catch (e) {
+    debugPrint('⚠️ Profile sync skipped: $e');
   }
 
-  WidgetHelpers.errorSnackbar('Error', 'Failed to place order. Try again.');
+      // ─────────────────────────────────────────
+      // EXISTING STOCK DEDUCTION
+      // ─────────────────────────────────────────
+      for (final cartItem in items) {
+        try {
+          // Service products don't use normal stock
+          if (cartItem.isService) {
+            continue;
+          }
+
+          final ctrl = Get.find<ProductController>();
+
+          final idx = ctrl.allProducts.indexWhere(
+            (p) => p.id == cartItem.product.id,
+          );
+
+          final currentStock = idx != -1
+              ? ctrl.allProducts[idx].stock
+              : cartItem.product.stock;
+
+          final newStock =
+              (currentStock - cartItem.quantity).clamp(0, 999999);
+
+          await _updateProductStock(
+            cartItem.product.id,
+            newStock,
+          );
+
+          if (idx != -1) {
+            final p = ctrl.allProducts[idx];
+
+            ctrl.allProducts[idx] = ProductModel(
+              id: p.id,
+              name: p.name,
+              nameUr: p.nameUr,
+              price: p.price,
+              imageId: p.imageId,
+              categoryId: p.categoryId,
+              description: p.description,
+              descriptionUr: p.descriptionUr,
+              unit: p.unit,
+              isAvailable: p.isAvailable,
+              isFeatured: p.isFeatured,
+              stock: newStock,
+
+              // IMPORTANT: preserve new fields
+              serviceType: p.serviceType,
+              cylinderSize: p.cylinderSize,
+            );
+
+            ctrl.update();
+          }
+
+          print(
+            '📦 Stock deducted: ${cartItem.product.name} '
+            '$currentStock → $newStock',
+          );
+        } catch (e) {
+          print(
+            '⚠️ Stock deduct failed: '
+            '${cartItem.product.id}: $e',
+          );
+        }
+      }
+
+      WidgetHelpers.successSnackbar(
+        'Order Placed',
+        'Your order has been placed successfully',
+      );
+
+      return true;
+    }
+  } catch (e) {
+    print('❌ placeOrder error: $e');
+  }
+
+  isPlacing = false;
+  update();
+
+  WidgetHelpers.errorSnackbar(
+    'Error',
+    'Failed to place order. Try again.',
+  );
+
   return false;
 }
 

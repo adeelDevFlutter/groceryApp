@@ -45,6 +45,12 @@ class CategoryLocalization {
       case '6a80a0c000230baa25dc':
         return 'category_cosmetics'.tr;
 
+      case '6a8da13c001b5ac6bb83':
+        return 'category_cylinder'.tr;
+
+      // case '6a8da1530029f123725c':
+      //   return 'category_photocopy'.tr;
+
       default:
         return '';
     }

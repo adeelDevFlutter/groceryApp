@@ -59,6 +59,7 @@
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/auth_controllers.dart';
 import 'package:grocery_app/controllers/cart_controller.dart';
+import 'package:grocery_app/controllers/contact_controller.dart';
 import 'package:grocery_app/controllers/favourate_controller.dart';
 import 'package:grocery_app/controllers/navigation_controller.dart';
 import 'package:grocery_app/controllers/order_controller.dart';
@@ -78,6 +79,7 @@ class NavigationBinding extends Bindings {
   ProductRepository(Get.find()),
   Get.find(),
 ), fenix: true);
+Get.lazyPut(  () => ContactController(), fenix: true);
 Get.lazyPut(() => OrderRepository());
     Get.lazyPut(() => OrderController());
     Get.lazyPut(() => NavigationController());
