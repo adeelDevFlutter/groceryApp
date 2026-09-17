@@ -429,6 +429,8 @@
 
 
 // lib/shared/widgets/app_drawer.dart
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
@@ -756,47 +758,12 @@ class AppDrawer extends StatelessWidget {
           // AVATAR
           // ─────────────────────────────────────────────
 
-          CircleAvatar(
-            radius: avatarRadius,
-            backgroundColor: Colors.white.withOpacity(0.3),
-            child: isGuest || avatarUrl.isEmpty
-                ? (
-                    isGuest
-                        ? Icon(
-                            Icons.person_rounded,
-                            color: Colors.white,
-                            size: avatarRadius,
-                          )
-                        : AppText(
-                            name.isNotEmpty
-                                ? name[0].toUpperCase()
-                                : 'U',
-                            fontSize: isLargeScreen ? 30 : 28,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          )
-                  )
-                : ClipOval(
-                    child: Image.network(
-                      avatarUrl,
-                      width: avatarRadius * 2,
-                      height: avatarRadius * 2,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) {
-                        return Center(
-                          child: AppText(
-                            name.isNotEmpty
-                                ? name[0].toUpperCase()
-                                : 'U',
-                            fontSize: isLargeScreen ? 30 : 28,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-          ),
+          _buildProfileAvatar(
+  avatarUrl: avatarUrl,
+  name: name,
+  radius: avatarRadius,
+  isGuest: isGuest,
+),
 
           const SizedBox(width: 14),
 
@@ -837,6 +804,93 @@ class AppDrawer extends StatelessWidget {
       ),
     );
   }
+
+
+  Widget _buildProfileAvatar({
+  required String avatarUrl,
+  required String name,
+  required double radius,
+  required bool isGuest,
+}) {
+  // Guest user
+  if (isGuest) {
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: Colors.white.withOpacity(0.3),
+      child: Icon(
+        Icons.person_rounded,
+        color: Colors.white,
+        size: radius,
+      ),
+    );
+  }
+
+  // No profile image → show first letter
+  if (avatarUrl.trim().isEmpty) {
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: Colors.white.withOpacity(0.3),
+      child: AppText(
+        name.trim().isNotEmpty
+            ? name.trim()[0].toUpperCase()
+            : 'U',
+        fontSize: radius >= 38 ? 30 : 28,
+        fontWeight: FontWeight.w800,
+        color: Colors.white,
+      ),
+    );
+  }
+
+  // Profile image
+  Widget fallback() {
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: Colors.white.withOpacity(0.3),
+      child: AppText(
+        name.trim().isNotEmpty
+            ? name.trim()[0].toUpperCase()
+            : 'U',
+        fontSize: radius >= 38 ? 30 : 28,
+        fontWeight: FontWeight.w800,
+        color: Colors.white,
+      ),
+    );
+  }
+
+  // Try Base64 first
+  try {
+    final bytes = base64Decode(avatarUrl);
+
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: Colors.white.withOpacity(0.3),
+      child: ClipOval(
+        child: Image.memory(
+          bytes,
+          width: radius * 2,
+          height: radius * 2,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => fallback(),
+        ),
+      ),
+    );
+  } catch (_) {
+    // Not Base64 → treat it as URL
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: Colors.white.withOpacity(0.3),
+      child: ClipOval(
+        child: Image.network(
+          avatarUrl,
+          width: radius * 2,
+          height: radius * 2,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => fallback(),
+        ),
+      ),
+    );
+  }
+}
 
   // ═══════════════════════════════════════════════════════
   // MENU TILE

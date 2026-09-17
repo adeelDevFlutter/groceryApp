@@ -245,6 +245,7 @@ Future<bool> placeOrder({
   required double totalAmount,
   required String address,
   required String whatsapp,
+  String note = '', 
 }) async {
   if (_user == null) {
     Get.snackbar(
@@ -284,6 +285,7 @@ Future<bool> placeOrder({
       items: items,
       totalAmount: totalAmount,
       address: address,
+      note: note,  
 
       // NEW
       serviceDataJson: serviceDataJson,

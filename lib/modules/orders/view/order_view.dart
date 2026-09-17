@@ -280,10 +280,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:grocery_app/controllers/cart_controller.dart';
 import 'package:grocery_app/controllers/language_controller.dart';
 import 'package:grocery_app/controllers/order_controller.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
+import 'package:grocery_app/core/constants/widgetHelpers.dart';
 import 'package:grocery_app/core/helpers/appwrite_helper.dart';
 import 'package:grocery_app/core/theme/app_bar_extension.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
@@ -418,27 +420,88 @@ class _OrdersViewState extends State<OrdersView> {
   }
 }
 
-class _OrderCard extends StatelessWidget {
+class _OrderCard extends StatefulWidget {
   final OrderModel order;
   final OrderController controller;
-  ProductModel? _findProduct(String id) {
-  final controller = Get.find<ProductController>();
 
-  try {
-    return controller.allProducts.firstWhere((p) => p.id == id);
-  } catch (_) {
-    return null;
-  }
+  const _OrderCard({
+    required this.order,
+    required this.controller,
+  });
+
+  @override
+  State<_OrderCard> createState() => _OrderCardState();
 }
 
-  const _OrderCard({required this.order, required this.controller});
+class _OrderCardState extends State<_OrderCard> {
+  bool _adding = false;
+
+  OrderModel get order => widget.order;
+  OrderController get controller => widget.controller;
+
+  // ── Helper: find current product by id ─────────────────
+  ProductModel? _findProduct(String id) {
+    final ctrl = Get.find<ProductController>();
+    try {
+      return ctrl.allProducts.firstWhere((p) => p.id == id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ── Check if reorder should be shown ───────────────────
+  bool get _canReorder =>
+      order.status == OrderStatus.delivered ||
+      order.status == OrderStatus.cancelled;
+
+  // ── Reorder logic ──────────────────────────────────────
+  Future<void> _reorder() async {
+    if (_adding) return;
+    setState(() => _adding = true);
+
+    final cartCtrl = Get.find<CartController>();
+
+    int added = 0;
+    int skipped = 0;
+
+    for (final item in order.items) {
+      final product = _findProduct(item.productId);
+
+      // Skip if product no longer exists or is out of stock
+      if (product == null || product.stock <= 0) {
+        skipped++;
+        continue;
+      }
+
+      cartCtrl.addToCart(product: product, quantity: item.quantity);
+      added++;
+    }
+
+    setState(() => _adding = false);
+
+    if (added == 0) {
+      WidgetHelpers.errorSnackbar(
+        'error'.tr,
+        skipped > 0 ? 'items_unavailable'.tr : 'reorder_failed'.tr,
+      );
+      return;
+    }
+
+    // Success — show message + jump to navigation shell
+    final msg = skipped > 0
+        ? '$added ${'items_added'.tr} • $skipped ${'unavailable'.tr}'
+        : '$added ${'items_added'.tr}';
+
+    WidgetHelpers.successSnackbar('added_to_cart'.tr, msg);
+
+    // Return user to home tab (they'll see cart badge update)
+    Get.until((route) => Get.currentRoute == '/navigation');
+  }
 
   @override
   Widget build(BuildContext context) {
     final isUrdu = Get.find<LanguageController>().isUrdu.value;
     final theme = Theme.of(context);
-    
-    
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -454,7 +517,7 @@ class _OrderCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // ── ORDER HEADER ─────────────────────────────
+          // ── ORDER HEADER (unchanged) ─────────────────
           Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -478,10 +541,11 @@ class _OrderCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                // Status badge
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 6),
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: controller
                         .statusColor(order.status)
@@ -499,12 +563,9 @@ class _OrderCard extends StatelessWidget {
             ),
           ),
 
-          // ── ORDER ITEMS (No divider) ──────────────────
+          // ── ORDER ITEMS (unchanged) ──────────────────
           ...order.items.map((item) {
             final product = _findProduct(item.productId);
-
-           
-            
 
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -522,7 +583,10 @@ class _OrderCard extends StatelessWidget {
                         height: 56,
                         color: AppColors.primary.withOpacity(0.1),
                         child: const Center(
-                          child: Text('🛒', style: TextStyle(fontSize: 24)),
+                          child: Text(
+                            '🛒',
+                            style: TextStyle(fontSize: 24),
+                          ),
                         ),
                       ),
                     ),
@@ -532,7 +596,6 @@ class _OrderCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        
                         AppText(
                           product?.displayName(isUrdu) ?? item.productName,
                           isBody: true,
@@ -552,22 +615,91 @@ class _OrderCard extends StatelessWidget {
             );
           }),
 
-          // ── ORDER FOOTER (No divider) ──────────────────
+          // ── ORDER FOOTER (modified) ──────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Column(
               children: [
-                AppText(
-                  '${order.totalItems} item${order.totalItems != 1 ? 's' : ''}',
-                  isCaption: true,
-                  color: Colors.grey,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    AppText(
+                      '${order.totalItems} item${order.totalItems != 1 ? 's' : ''}',
+                      isCaption: true,
+                      color: Colors.grey,
+                    ),
+                    AppText(
+                      'Total: Rs ${order.totalAmount.toStringAsFixed(0)}',
+                      isTitle: true,
+                      color: AppColors.primary,
+                    ),
+                  ],
                 ),
-                AppText(
-                  'Total: Rs ${order.totalAmount.toStringAsFixed(0)}',
-                  isTitle: true,
-                  color: AppColors.primary,
-                ),
+
+                // ── REORDER BUTTON (only for delivered/cancelled) ──
+                if (_canReorder) ...[
+                  const SizedBox(height: 14),
+                  GestureDetector(
+                    onTap: _adding ? null : _reorder,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: double.infinity,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        gradient: _adding
+                            ? null
+                            : LinearGradient(
+                                colors: [
+                                  AppColors.primary,
+                                  AppColors.success,
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                        color: _adding ? Colors.grey.shade300 : null,
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: _adding
+                            ? []
+                            : [
+                                BoxShadow(
+                                  color: AppColors.primary
+                                      .withOpacity(0.3),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                      ),
+                      child: Center(
+                        child: _adding
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2.5,
+                                ),
+                              )
+                            : Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.replay_rounded,
+                                    color: Colors.white,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  AppText(
+                                    'reorder'.tr,
+                                    isButton: true,
+                                    color: Colors.white,
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

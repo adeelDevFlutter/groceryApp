@@ -1347,8 +1347,8 @@ void didChangeAppLifecycleState(
                         _menuCard(context, [
                           _tile(
                             context,
-                            icon: Icons.person_outline_rounded,
-                            label: 'personal_information'.tr,
+                            icon: Icons.miscellaneous_services_outlined,
+                            label: 'Everyday Services'.tr,
                             iconBg: const Color(0xFFE3F2FD),
                             iconColor: const Color(0xFF1E88E5),
                             onTap: () {
@@ -1356,8 +1356,8 @@ void didChangeAppLifecycleState(
                                   msg: 'coming_soon'.tr,
                                   toastLength: Toast.LENGTH_SHORT,
                                   gravity: ToastGravity.CENTER,
-                                  backgroundColor: Colors.black.withOpacity(0.7),
-                                  textColor: Colors.white,
+                                  backgroundColor: Theme.of(context).colorScheme.onSurface,
+                                  textColor: theme.colorScheme.surface,
                                   fontSize: 14.0);
                             },
                           ),
@@ -1805,75 +1805,77 @@ Widget _infoRow({
       Get.find<ThemeController>();
 
   Get.bottomSheet(
-    Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(24),
+    SafeArea(
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(24),
+          ),
         ),
-      ),
-      child: Obx(
-        () => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Choose Theme',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
+        child: Obx(
+          () => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Choose Theme',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-
-            const SizedBox(height: 20),
-
-            RadioListTile<AppThemeMode>(
-              value: AppThemeMode.system,
-              groupValue: themeController.themeMode.value,
-              title: const Text('System default'),
-              secondary: const Icon(
-                Icons.brightness_auto_outlined,
+      
+              const SizedBox(height: 20),
+      
+              RadioListTile<AppThemeMode>(
+                value: AppThemeMode.system,
+                groupValue: themeController.themeMode.value,
+                title: const Text('System default'),
+                secondary: const Icon(
+                  Icons.brightness_auto_outlined,
+                ),
+                onChanged: (value) {
+                  if (value != null) {
+                    themeController.setTheme(value);
+                    Get.back();
+                  }
+                },
               ),
-              onChanged: (value) {
-                if (value != null) {
-                  themeController.setTheme(value);
-                  Get.back();
-                }
-              },
-            ),
-
-            RadioListTile<AppThemeMode>(
-              value: AppThemeMode.light,
-              groupValue: themeController.themeMode.value,
-              title: const Text('Light'),
-              secondary: const Icon(
-                Icons.light_mode_outlined,
+      
+              RadioListTile<AppThemeMode>(
+                value: AppThemeMode.light,
+                groupValue: themeController.themeMode.value,
+                title: const Text('Light'),
+                secondary: const Icon(
+                  Icons.light_mode_outlined,
+                ),
+                onChanged: (value) {
+                  if (value != null) {
+                    themeController.setTheme(value);
+                    Get.back();
+                  }
+                },
               ),
-              onChanged: (value) {
-                if (value != null) {
-                  themeController.setTheme(value);
-                  Get.back();
-                }
-              },
-            ),
-
-            RadioListTile<AppThemeMode>(
-              value: AppThemeMode.dark,
-              groupValue: themeController.themeMode.value,
-              title: const Text('Dark'),
-              secondary: const Icon(
-                Icons.dark_mode_outlined,
+      
+              RadioListTile<AppThemeMode>(
+                value: AppThemeMode.dark,
+                groupValue: themeController.themeMode.value,
+                title: const Text('Dark'),
+                secondary: const Icon(
+                  Icons.dark_mode_outlined,
+                ),
+                onChanged: (value) {
+                  if (value != null) {
+                    themeController.setTheme(value);
+                    Get.back();
+                  }
+                },
               ),
-              onChanged: (value) {
-                if (value != null) {
-                  themeController.setTheme(value);
-                  Get.back();
-                }
-              },
-            ),
-
-            const SizedBox(height: 10),
-          ],
+      
+              const SizedBox(height: 10),
+            ],
+          ),
         ),
       ),
     ),

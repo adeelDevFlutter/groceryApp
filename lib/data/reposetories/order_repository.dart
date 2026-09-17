@@ -20,6 +20,7 @@ class OrderRepository {
     required double totalAmount,
     required String address,
     String? serviceDataJson,
+    String note = '',
   }) async {
     final uri = Uri.parse(
       '${AppwriteService.endpoint}'
@@ -47,6 +48,7 @@ class OrderRepository {
     'totalAmount': totalAmount,
     'status':      'pending',
     'address':     address,
+    'note':        note,  
     'items':       itemsJson,
   },
   'permissions': [

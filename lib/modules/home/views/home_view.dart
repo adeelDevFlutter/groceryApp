@@ -1440,7 +1440,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
                 height: 30,
                 width: 30,
               ),
-              const SizedBox(width: 2),
+              
               RichText(
                 text: TextSpan(
                   children: [

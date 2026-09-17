@@ -45,6 +45,9 @@ const Map<String, String> enUs = {
 'contact_subject_order': 'Order Issue',
 'contact_subject_payment': 'Payment Issue',
 'contact_subject_delivery': 'Delivery Issue',
+'delivery_note': 'Delivery Note',
+'delivery_note_hint': 'Any specific instructions for delivery?',
+'delivery_note_example': 'e.g., Bring some items, call on arrival, etc.',
 'contact_subject_product': 'Product Quality',
 'contact_subject_account': 'Account / Login',
 'contact_subject_other': 'Other',
@@ -129,6 +132,10 @@ const Map<String, String> enUs = {
   'cancel':             'Cancel',
   'city_only':          'We deliver within Bahawalpur city only',
   'order_total':          'Order Total',
+  'reorder': 'Reorder',
+  'reorder_failed': 'Failed to reorder. Please try again.',
+  'items_unavailable': 'Some items are unavailable. Please review your cart.',
+  'use_saved_address': 'Use saved address',
 
 
   // ── CART CHECKOUT ────────────────────────────────────────

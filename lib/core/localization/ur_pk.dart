@@ -41,6 +41,9 @@ const Map<String, String> urPk = {
 'contact_subject_order': 'آرڈر سے متعلق',
 'contact_subject_payment': 'ادائیگی سے متعلق',
 'contact_subject_delivery': 'ڈیلیوری کا مسئلہ',
+'delivery_note': 'ڈیلیوری نوٹ',
+'delivery_note_hint': 'ڈیلیوری کے لیے کوئی خاص ہدایات؟',
+'delivery_note_example': 'مثال: کچھ اشیاء لے آئیں، آنے پر کال کریں، وغیرہ',
 'contact_subject_product': 'پروڈکٹ کا معیار',
 'contact_subject_account': 'اکاؤنٹ / لاگ ان',
 'contact_subject_other': 'دیگر',
@@ -132,6 +135,10 @@ const Map<String, String> urPk = {
   'cancel':             'منسوخ کریں',
   'city_only':          'ہم صرف بہاولپور شہر میں ڈیلیوری کرتے ہیں',
   'order_total':          'آرڈر کل',
+  'reorder': 'دوبارہ آرڈر کریں',
+  'reorder_failed': 'دوبارہ آرڈر کرنے میں ناکام۔ براہ کرم دوبارہ کوشش کریں۔',
+  'items_unavailable': 'کچھ اشیاء دستیاب نہیں ہیں۔ براہ کرم اپنا کارٹ جائزہ لیں۔',
+  'use_saved_address': 'محفوظ پتہ استعمال کریں',
 
   // ── CART CHECKOUT ────────────────────────────────────────
 'cannot_checkout': 'چیک آؤٹ نہیں ہو سکتا',

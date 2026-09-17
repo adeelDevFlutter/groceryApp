@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:grocery_app/controllers/contact_controller.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
+import 'package:grocery_app/core/constants/widgetHelpers.dart';
 import 'package:grocery_app/core/theme/app_bar_extension.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
@@ -38,23 +39,39 @@ class _ContactUsViewState extends State<ContactUsView> {
     super.dispose();
   }
 
-  Future<void> _send() async {
-    if (!_formKey.currentState!.validate()) return;
-    FocusScope.of(context).unfocus();
+ Future<void> _send() async {
+   final ctrl = Get.find<ContactController>();
+  if (ctrl.isSending) return;   // ✅ hard guard
 
-    final ctrl = Get.find<ContactController>();
+  if (!_formKey.currentState!.validate()) return;
+  FocusScope.of(context).unfocus();
 
-    final ok = await ctrl.sendMessage(
-      subject: _selectedSubject.isNotEmpty
-          ? _selectedSubject.tr
-          : _subjectCtrl.text,
-      message: _messageCtrl.text,
+  final result = await ctrl.sendMessage(
+    subject: _selectedSubject.isNotEmpty
+        ? _selectedSubject.tr
+        : _subjectCtrl.text,
+    message: _messageCtrl.text,
+  );
+
+  if (!mounted) return;
+
+  if (result.ok) {
+    // 1. Pop the current route FIRST
+    Get.back();
+
+    // 2. THEN show success snackbar on the previous screen
+    WidgetHelpers.successSnackbar(
+      'success'.tr,
+      'message_sent'.tr,
     );
-
-    if (ok && mounted) {
-      Get.back();
-    }
+  } else {
+    // Failure: stay on this screen, show error
+    WidgetHelpers.errorSnackbar(
+      'error'.tr,
+      result.localizedMessage,
+    );
   }
+}
 
   @override
   Widget build(BuildContext context) {

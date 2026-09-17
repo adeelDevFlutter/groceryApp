@@ -55,6 +55,7 @@
 
 // lib/controllers/favourate_controller.dart
 import 'package:get/get.dart';
+
 import 'package:grocery_app/core/services/guest_mode_service.dart';
 import 'package:grocery_app/core/services/local_db_service.dart';
 import 'package:grocery_app/data/models/product_model.dart';
@@ -63,6 +64,7 @@ class FavouritesController extends GetxController {
   final LocalDbService _local;
 
   FavouritesController(this._local);
+  
 
   List<ProductModel> favourites = [];
 

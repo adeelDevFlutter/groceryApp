@@ -247,6 +247,7 @@ class OrderModel {
   final OrderStatus status;
 
   final String address;
+  final String note; 
 
   final DateTime createdAt;
 
@@ -264,6 +265,7 @@ class OrderModel {
     required this.totalAmount,
     required this.status,
     required this.address,
+    required this.note, 
     required this.createdAt,
     this.serviceDataJson,
   });
@@ -398,6 +400,7 @@ class OrderModel {
           (m['totalAmount'] as num?)?.toDouble() ?? 0.0,
       status: status,
       address: m['address']?.toString() ?? '',
+      note: m['note']?.toString() ?? '', 
       createdAt: createdAt,
       serviceDataJson:
           rawServiceData?.trim().isEmpty == true
@@ -418,6 +421,7 @@ class OrderModel {
       'totalAmount': totalAmount,
       'status': status.name,
       'address': address,
+      'note': note, 
 
       // Keep items as one JSON string.
       'items': jsonEncode(

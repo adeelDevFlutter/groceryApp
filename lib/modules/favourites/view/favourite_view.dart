@@ -1495,14 +1495,17 @@ class _FavouriteItemCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // ✅ Use displayName with isUrdu parameter
-                  AppText(
-                    product.displayName(isUrdu),  // ← FIXED: Now shows Urdu name when selected
-                    isBody: true,
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.onSurface,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  Obx(() {
+  final isUrdu = Get.find<LanguageController>().isUrdu.value;
+  return AppText(
+    product.displayName(isUrdu),
+    isBody: true,
+    fontWeight: FontWeight.w700,
+    color: theme.colorScheme.onSurface,
+    maxLines: 2,
+    overflow: TextOverflow.ellipsis,
+  );
+}),
                   const SizedBox(height: 4),
                   AppText(
                     product.unit,
