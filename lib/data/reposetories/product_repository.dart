@@ -2138,6 +2138,126 @@ class ProductRepository {
         .toList();
   }
 
+
+
+
+  // lib/data/repositories/product_repository.dart
+
+/// Fetches all distinct brands available in a category.
+/// Uses a two-page fetch to keep reads low.
+// lib/data/repositories/product_repository.dart
+
+/// Returns a map: { "Molfix": "ملفکس", "Pampers": "پیمپرز", ... }
+/// Key = English brand (used for API queries)
+/// Value = Urdu brand (may be empty if not provided)
+Future<Map<String, String>> getBrandsForCategory(String categoryId) async {
+  if (categoryId.trim().isEmpty) return {};
+
+  try {
+    final uri = _buildUri(
+      queries: [
+        jsonEncode({
+          'method': 'equal',
+          'attribute': 'category',
+          'values': [categoryId],
+        }),
+        jsonEncode({
+          'method': 'select',
+          'values': ['brand', 'brand_ur'],   // ✅ fetch both
+        }),
+        jsonEncode({
+          'method': 'limit',
+          'values': [100],
+        }),
+      ],
+    );
+
+    final response = await http.get(uri, headers: _headers);
+
+    if (response.statusCode != 200) {
+      debugPrint('❌ getBrandsForCategory HTTP ${response.statusCode}');
+      return {};
+    }
+
+    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    final documents = decoded['documents'] as List? ?? [];
+
+    // brand (en) → brand_ur (ur)
+    final brands = <String, String>{};
+
+    for (final doc in documents) {
+      if (doc is! Map<String, dynamic>) continue;
+
+      final en = (doc['brand']    ?? '').toString().trim();
+      final ur = (doc['brand_ur'] ?? '').toString().trim();
+
+      if (en.isEmpty) continue;
+
+      // Keep the first Urdu we see for this brand
+      if (!brands.containsKey(en) || (brands[en]!.isEmpty && ur.isNotEmpty)) {
+        brands[en] = ur;
+      }
+    }
+
+    debugPrint('🏷️ Brands: $brands');
+    return brands;
+  } catch (e) {
+    debugPrint('❌ getBrandsForCategory: $e');
+    return {};
+  }
+}
+
+/// Paginated category fetch with an optional brand filter.
+Future<List<ProductModel>> getCategoryProductsFiltered({
+  required String categoryId,
+  String? brand,          // null or empty = no filter
+  int offset = 0,
+}) async {
+  if (categoryId.trim().isEmpty || offset < 0) return [];
+
+  try {
+    final queries = <String>[
+      jsonEncode({
+        'method': 'equal',
+        'attribute': 'category',
+        'values': [categoryId],
+      }),
+    ];
+
+    // ✅ Add brand filter only if provided
+    if (brand != null && brand.trim().isNotEmpty) {
+      queries.add(jsonEncode({
+        'method': 'equal',
+        'attribute': 'brand',
+        'values': [brand.trim()],
+      }));
+    }
+
+    queries
+      ..add(jsonEncode({
+        'method': 'limit',
+        'values': [pageSize],
+      }))
+      ..add(jsonEncode({
+        'method': 'offset',
+        'values': [offset],
+      }));
+
+    final uri = _buildUri(queries: queries);
+
+    debugPrint(
+      '🌐 Category+Brand fetch: '
+      'category=$categoryId brand=${brand ?? "(all)"} offset=$offset',
+    );
+
+    final response = await http.get(uri, headers: _headers);
+    return _parse(response);
+  } catch (e) {
+    debugPrint('❌ getCategoryProductsFiltered: $e');
+    return [];
+  }
+}
+
   // ============================================================
   // FEATURED PRODUCTS
   // ============================================================

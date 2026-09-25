@@ -176,6 +176,8 @@ class ProductModel {
 
   // Service information
   final ServiceType serviceType;
+  final String brand;           // e.g. "Molfix"
+  final String brandUr;
 
   // Only used for cylinder products.
   // Possible values: 8kg | 10kg | 12kg | ''
@@ -196,6 +198,8 @@ class ProductModel {
     this.stock = 0,
     this.serviceType = ServiceType.none,
     this.cylinderSize = '',
+    this.brand = '',
+    this.brandUr = '',
   });
 
   // ============================================================
@@ -222,6 +226,9 @@ class ProductModel {
 
     return name;
   }
+
+    String displayBrand(bool isUrdu) =>
+      isUrdu && brandUr.isNotEmpty ? brandUr : brand;
 
   String displayDescription(bool isUrdu) {
     if (isUrdu && descriptionUr.trim().isNotEmpty) {
@@ -290,6 +297,8 @@ class ProductModel {
 
       cylinderSize:
           map['cylinder_size']?.toString() ?? '',
+      brand: (map['brand'] ?? '').toString(),
+      brandUr: (map['brand_ur'] ?? map['brandUr'] ?? '').toString(),
     );
   }
 
@@ -327,6 +336,8 @@ class ProductModel {
 
       'releaseDate':
           DateTime.now().toIso8601String(),
+          'brand': brand,
+        'brand_ur': brandUr,
     };
   }
 

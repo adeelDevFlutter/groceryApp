@@ -398,6 +398,10 @@ const Map<String, String> enUs = {
   'category_cosmetics': 'Cosmetics',
   'category_cylinder' : 'Cylinder Refill',
   'category_photocopy' : 'Photocopy',
+  "filter_by_brand": "Filter by brand",
+  "all_brands": "All brands",
+  "no_brands_available": "No brands available",
+  "clear_filter": "Clear filter",
 
   // ── ALL CATEGORIES VIEW ─────────────────────────────────
 'all_categories': 'All Categories',
@@ -716,6 +720,13 @@ const Map<String, String> enUs = {
 'auth_invalid_credential': 'Invalid credentials. Please check and try again',
 'auth_account_exists_different': 'Account exists with a different sign-in method',
 'auth_failed': 'Authentication failed. Please try again',
+ "no_internet_title": "No internet connection",
+  "no_internet_sub": "Please connect to the internet to see products",
+  "no_products_title": "No products available",
+  "no_products_sub": "Products will appear here when added",
+  "offline": "Offline",
+  "go_back": "Go back",
+
 
 
 // ── ALL PRODUCTS VIEW ────────────────────────────────────

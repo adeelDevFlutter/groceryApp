@@ -403,6 +403,11 @@ const Map<String, String> urPk = {
   'category_cosmetics': 'کاسمیٹکس',
   'category_cylinder' : 'سلنڈر دوبارہ بھرنا',
   'category_photocopy' : 'فوٹو کاپی',
+
+   "filter_by_brand": "برانڈ کے مطابق فلٹر کریں",
+  "all_brands": "تمام برانڈز",
+  "no_brands_available": "کوئی برانڈ دستیاب نہیں",
+  "clear_filter": "فلٹر ہٹائیں",
   // ── ALL CATEGORIES VIEW ─────────────────────────────────
 'all_categories': 'تمام اقسام',
 'no_categories_title': 'کوئی اقسام دستیاب نہیں',
@@ -721,6 +726,13 @@ const Map<String, String> urPk = {
 'auth_invalid_credential': 'Invalid credentials. Please check and try again',
 'auth_account_exists_different': 'Account exists with a different sign-in method',
 'auth_failed': 'Authentication failed. Please try again',
+
+  "no_internet_title": "انٹرنیٹ کنکشن نہیں ہے",
+  "no_internet_sub": "مصنوعات دیکھنے کے لیے براہ کرم انٹرنیٹ سے جڑیں",
+  "no_products_title": "کوئی پروڈکٹ دستیاب نہیں",
+  "no_products_sub": "شامل کرنے پر مصنوعات یہاں ظاہر ہوں گی",
+  "offline": "آف لائن",
+  "go_back": "واپس جائیں",
 
 
 // ── ALL PRODUCTS VIEW ────────────────────────────────────

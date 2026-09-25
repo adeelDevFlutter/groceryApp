@@ -176,6 +176,8 @@ void main() async {
   await Hive.initFlutter();
 
   Hive.registerAdapter(ProductModelAdapter());
+ 
+  
 
   // ─────────────────────────────────────────────
   // 4. GetStorage
@@ -232,6 +234,8 @@ Get.put(AuthController(), permanent: true);
   );
   _initBackgroundServices();
 }
+
+
 
 Future<void> _initBackgroundServices() async {
   try {

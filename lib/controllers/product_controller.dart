@@ -1139,6 +1139,16 @@ class ProductController extends GetxController {
 
   String currentProductId = '';
 
+
+
+  final RxString selectedBrand = ''.obs;         // current filter
+final RxMap<String, String> availableBrands = <String, String>{}.obs;
+final RxBool isBrandsLoading = false.obs;
+final RxBool isFilteredLoading = false.obs;
+final RxList<ProductModel> filteredProducts = <ProductModel>[].obs;
+int _filteredOffset = 0;
+bool _filteredHasMore = true;
+
   // ============================================================
   // OTHER STATE
   // ============================================================
@@ -1702,6 +1712,78 @@ class ProductController extends GetxController {
 
     update();
   }
+
+
+
+
+  /// Call when entering a category screen.
+Future<void> initCategoryFilters(String categoryId) async {
+  selectedBrand.value = '';
+  availableBrands.clear();
+  isBrandsLoading.value = true;
+
+  try {
+    final brands = await _repo.getBrandsForCategory(categoryId);
+    availableBrands.assignAll(brands);
+  } finally {
+    isBrandsLoading.value = false;
+  }
+}
+String displayBrand(String englishKey, bool isUrdu) {
+  final ur = availableBrands[englishKey] ?? '';
+  return isUrdu && ur.isNotEmpty ? ur : englishKey;
+}
+
+/// Change brand filter → reload products.
+Future<void> applyBrandFilter({
+  required String categoryId,
+  required String brand,                       // '' = clear
+}) async {
+  selectedBrand.value = brand;
+  _filteredOffset = 0;
+  _filteredHasMore = true;
+  filteredProducts.clear();
+  isFilteredLoading.value = true;
+
+  try {
+    final page = await _repo.getCategoryProductsFiltered(
+      categoryId: categoryId,
+      brand: brand,
+      offset: 0,
+    );
+
+    filteredProducts.assignAll(page);
+    _filteredOffset = page.length;
+    _filteredHasMore = page.length >= ProductRepository.pageSize;
+  } finally {
+    isFilteredLoading.value = false;
+  }
+}
+
+Future<void> loadMoreFiltered(String categoryId) async {
+  if (!_filteredHasMore || isFilteredLoading.value) return;
+
+  isFilteredLoading.value = true;
+  try {
+    final page = await _repo.getCategoryProductsFiltered(
+      categoryId: categoryId,
+      brand: selectedBrand.value,
+      offset: _filteredOffset,
+    );
+
+    if (page.isEmpty) {
+      _filteredHasMore = false;
+    } else {
+      filteredProducts.addAll(page);
+      _filteredOffset += page.length;
+      _filteredHasMore = page.length >= ProductRepository.pageSize;
+    }
+  } finally {
+    isFilteredLoading.value = false;
+  }
+}
+
+bool get hasFilteredMore => _filteredHasMore;
 
   // ============================================================
   // CLEAR CATEGORY

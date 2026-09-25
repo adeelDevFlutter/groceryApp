@@ -573,46 +573,43 @@ class ProductCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppText(
-                    product.displayName(isUrdu),
-                    isTitle: true,
-                    color: theme.colorScheme.onSurface,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: AppText(
-                          "Rs ${product.price.toStringAsFixed(0)}",
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.add,
-                          color: Colors.white,
-                          size: 18,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+  padding: const EdgeInsets.all(16),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,     // ← add this
+    children: [
+      AppText(
+        product.displayName(isUrdu),
+        isTitle: true,
+        color: theme.colorScheme.onSurface,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      const SizedBox(height: 8),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: AppText(
+              "Rs ${product.price.toStringAsFixed(0)}",
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primary,
             ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.add, color: Colors.white, size: 18),
+          ),
+        ],
+      ),
+    ],
+  ),
+)
           ],
         ),
       ),
@@ -718,67 +715,64 @@ class VerticalProductCard extends StatelessWidget {
             ),
 
             // Info
-            Expanded(
-              flex: 4,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    AppText(
-                      product.displayName(isUrdu),
-                      isBody: true,
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.onSurface,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      height: 1.3,
-                    ),
-                    const SizedBox(height: 4),
-                    // Stars row
-                    Row(
-                      children: List.generate(
-                        5,
-                        (i) => Icon(
-                          i < 4 ? Icons.star : Icons.star_border,
-                          color: const Color(0xFFFFC107),
-                          size: 11,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    // Price and Add button row - Fixed overflow
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Flexible(
-                          child: AppText(
-                            'Rs ${product.price.toStringAsFixed(0)}',
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Icon(
-                            Icons.add,
-                            color: Colors.white,
-                            size: 16,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+            // In VerticalProductCard — the info Expanded section
+Expanded(
+  flex: 4,
+  child: Padding(
+    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      mainAxisSize: MainAxisSize.max,   // ← add this
+      children: [
+        // Name — flex to take available space, never overflow
+        Flexible(                        // ← wrap in Flexible
+          child: AppText(
+            product.displayName(isUrdu),
+            isBody: true,
+            fontWeight: FontWeight.w700,
+            color: theme.colorScheme.onSurface,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            height: 1.3,
+          ),
+        ),
+
+        // Stars — fixed, never grow
+        // Row(
+        //   children: List.generate(5, (i) => Icon(
+        //     i < 4 ? Icons.star : Icons.star_border,
+        //     color: const Color(0xFFFFC107),
+        //     size: 11,
+        //   )),
+        // ),
+
+        // Price + add button — fixed at bottom
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: AppText(
+                'Rs ${product.price.toStringAsFixed(0)}',
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppColors.primary,
               ),
             ),
+            Container(
+              width: 28, height: 28,
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.add, color: Colors.white, size: 16),
+            ),
+          ],
+        ),
+      ],
+    ),
+  ),
+),
           ],
         ),
       ),
