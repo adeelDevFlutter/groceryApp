@@ -754,7 +754,9 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: theme.cardColor,
+
+         backgroundColor: Colors.transparent,
+        forceMaterialTransparency: true,
         elevation: 0,
         systemOverlayStyle: context.statusBarStyle,
         leading: GestureDetector(

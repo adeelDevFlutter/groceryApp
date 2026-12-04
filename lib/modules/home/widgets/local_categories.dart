@@ -113,6 +113,8 @@ CategoryModel(
   textColor: const Color(0xFF1565C0),
 ),
 
+CategoryModel(id: '6adcb29f0008a56a6eed', emoji: '🧖‍♀️', bgColor: Color(0xFFE3F2FD), textColor: Color(0xFF1565C0))
+
 // CategoryModel(
 //   id: '6a8da1530029f123725c',
 //   emoji: '📄',
