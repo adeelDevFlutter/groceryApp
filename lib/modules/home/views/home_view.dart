@@ -1757,36 +1757,9 @@ _sectionContent(
           );
         }
 
-        if (!ctrl.hasMore && ctrl.allProducts.isNotEmpty) {
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 40,
-                  height: 1,
-                  color: Colors.grey.shade300,
-                ),
-                const SizedBox(width: 10),
-                AppText(
-                  "${ctrl.allProducts.length} ${"all_products_loaded".tr}",
-                  isCaption: true,
-                  color: Colors.grey.shade400,
-                  fontWeight: FontWeight.w500,
-                ),
-                const SizedBox(width: 10),
-                Container(
-                  width: 40,
-                  height: 1,
-                  color: Colors.grey.shade300,
-                ),
-              ],
-            ),
-          );
-        }
-
+        // Footer count removed (Dec 2026): the "N products
+        // loaded" footer at the bottom of the home list is gone.
+        // The list simply ends now.
         return const SizedBox.shrink();
       },
     );

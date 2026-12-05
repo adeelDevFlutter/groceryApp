@@ -916,17 +916,14 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
         onRefresh: _loadProducts,
         child: Column(
           children: [
-            // Count + active brand chip
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
-              child: Row(
+            // Active brand chip / offline badge only — the item
+            // count at the top was removed (Dec 2026), so this
+            // row only renders when there is something to show.
+            if (brandActive || _isOffline)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+                child: Row(
                 children: [
-                  AppText(
-                    '${list.length} ${'items'.tr}',
-                    isCaption: true,
-                    color: Colors.grey.shade600,
-                    fontWeight: FontWeight.w500,
-                  ),
                   if (brandActive) ...[
                     const SizedBox(width: 10),
                     Flexible(

@@ -215,15 +215,8 @@ class FeaturedProductsView extends StatelessWidget {
                           color: AppColors.warning,
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      AppText(
-                        featured.length == 1 
-                            ? '${featured.length} ${'featured_item'.tr}'
-                            : '${featured.length} ${'featured_items'.tr}',
-                        isCaption: true,
-                        color: Colors.grey.shade600,
-                        fontWeight: FontWeight.w500,
-                      ),
+                      // Product count removed (Dec 2026): no
+                      // "N featured items" text is shown here.
                     ],
                   ),
                 ),
