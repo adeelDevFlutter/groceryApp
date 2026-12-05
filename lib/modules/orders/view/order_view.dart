@@ -28,6 +28,52 @@ class _OrdersViewState extends State<OrdersView> {
   late final OrderController controller;
   final productController = Get.find<ProductController>();
 
+  // ── FIX 23 (muse branch): LIVE product images ─────────────
+  // Order items mein save hua imageId order banne waqt ka
+  // snapshot hota hai — brand swap (Dec 5) ke baad purane
+  // imageId wali files bucket se delete ho chuki hain (live
+  // check: Banana/Potato ke purane imageId 404 dete hain), is
+  // liye purane orders ki image saved imageId se nahi aati.
+  // Yahan saare dikhai dene wale orders ke products EK query
+  // mein taaze laate hain (getProductsByIds, free tier) aur
+  // image hamesha LIVE product se pehle lete hain.
+  final Map<String, ProductModel> _liveProducts = {};
+  final Set<String> _liveRequestedIds = {};
+  bool _liveFetching = false;
+
+  Future<void> _ensureLiveProducts(List<OrderModel> orders) async {
+    if (_liveFetching) return;
+
+    final ids = <String>{};
+    for (final o in orders) {
+      for (final item in o.items) {
+        final id = item.productId.trim();
+        if (id.isEmpty) continue;
+        if (_liveProducts.containsKey(id)) continue;
+        if (_liveRequestedIds.contains(id)) continue;
+        ids.add(id);
+      }
+    }
+    if (ids.isEmpty) return;
+
+    _liveRequestedIds.addAll(ids);
+    _liveFetching = true;
+    try {
+      final fresh = await Get.find<ProductRepository>()
+          .getProductsByIds(ids.toList());
+      if (!mounted) return;
+      setState(() {
+        for (final p in fresh) {
+          _liveProducts[p.id] = p;
+        }
+      });
+    } catch (e) {
+      debugPrint('❌ Order history live images error: $e');
+    } finally {
+      _liveFetching = false;
+    }
+  }
+
   dynamic productForItem(dynamic item) {
     return productController.allProducts.firstWhereOrNull(
       (p) => p.id == item.productId,
@@ -83,6 +129,10 @@ class _OrdersViewState extends State<OrdersView> {
             return _buildEmptyState(context);
           }
 
+          // FIX 23: history khulte hi saare items ke products
+          // EK query mein taaze lao (live image ke liye).
+          _ensureLiveProducts(ctrl.orders);
+
           return RefreshIndicator(
             color: AppColors.primary,
             onRefresh: ctrl.loadOrders,
@@ -92,6 +142,7 @@ class _OrdersViewState extends State<OrdersView> {
               itemBuilder: (_, i) => _OrderCard(
                 order: ctrl.orders[i],
                 controller: ctrl,
+                liveProducts: _liveProducts,
               ),
             ),
           );
@@ -147,9 +198,14 @@ class _OrderCard extends StatefulWidget {
   final OrderModel order;
   final OrderController controller;
 
+  /// FIX 23: Appwrite se taaze laaye gaye products (live imageId
+  /// ke liye) — parent OrdersView EK query mein bharta hai.
+  final Map<String, ProductModel> liveProducts;
+
   const _OrderCard({
     required this.order,
     required this.controller,
+    this.liveProducts = const {},
   });
 
   @override
@@ -403,13 +459,20 @@ class _OrderCardState extends State<_OrderCard> {
                     ? product!.displayName(isUrdu)
                     : item.productName);
 
-            // Image: pehle order ke saved imageId se; purane
-            // orders mein imageId khaali ho to locally loaded
-            // product ki image — Appwrite par koi nayi query
-            // nahi lagti.
-            final imageId = item.imageId.trim().isNotEmpty
-                ? item.imageId.trim()
-                : (product?.imageId ?? '');
+            // Image — FIX 23: hamesha LIVE product se pehle lo.
+            // Order banne waqt save hua imageId purana ho sakta
+            // hai (brand swap mein purani files delete ho gayi
+            // thin — Banana/Potato ke purane imageId 404 dete
+            // hain), is liye saved imageId aakhri sahara hai:
+            // 1) taaza live product, 2) local list ka product,
+            // 3) order mein save hua imageId, 4) placeholder.
+            final live = widget.liveProducts[item.productId];
+            final imageId =
+                (live?.imageId.trim().isNotEmpty == true)
+                    ? live!.imageId.trim()
+                    : (product?.imageId.trim().isNotEmpty == true)
+                        ? product!.imageId.trim()
+                        : item.imageId.trim();
 
             final unit = item.unit.trim();
 

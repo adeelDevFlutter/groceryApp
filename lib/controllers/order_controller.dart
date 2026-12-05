@@ -13,6 +13,7 @@ import 'package:grocery_app/data/models/cart_model.dart';
 import 'package:grocery_app/data/models/order_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/data/reposetories/order_repository.dart';
+import 'package:grocery_app/data/reposetories/product_repository.dart';
 
 class OrderController extends GetxController {
   final OrderRepository _repo = OrderRepository();
@@ -231,6 +232,63 @@ Future<bool> placeOrder({
     }
 
     // ─────────────────────────────────────────────
+    // FIX 23 (muse branch): TAAZA imageId — order banne se pehle
+    // ─────────────────────────────────────────────
+    // Cart ke products Hive cache se bhi aa sakte hain (6 ghante
+    // tak purane). Brand swap (Dec 5) ke baad purane imageId wali
+    // files bucket se delete ho chuki hain (live check: Banana /
+    // Potato ke purane imageId 404 dete hain) — is liye cart wale
+    // purane imageId se bana order history mein image nahi
+    // dikhata. Har item ka taaza imageId EK query mein lao;
+    // SIRF imageId badlo — price/qty/name waisa hi rahe.
+    // Fetch fail ho to cart jaisa hai waisa hi order banega —
+    // order kabhi image ki wajah se nahi rukega.
+    List<CartModel> orderItems = items;
+    try {
+      final fresh = await Get.find<ProductRepository>()
+          .getProductsByIds(
+        items.map((e) => e.product.id).toList(),
+      );
+      if (fresh.isNotEmpty) {
+        final byId = {for (final p in fresh) p.id: p};
+        orderItems = items.map((e) {
+          final p = byId[e.product.id];
+          final freshImageId = p?.imageId.trim() ?? '';
+          if (freshImageId.isEmpty ||
+              freshImageId == e.product.imageId) {
+            return e;
+          }
+          final old = e.product;
+          return CartModel(
+            product: ProductModel(
+              id: old.id,
+              name: old.name,
+              nameUr: old.nameUr,
+              price: old.price,
+              imageId: freshImageId,
+              categoryId: old.categoryId,
+              description: old.description,
+              descriptionUr: old.descriptionUr,
+              unit: old.unit,
+              isAvailable: old.isAvailable,
+              isFeatured: old.isFeatured,
+              stock: old.stock,
+              serviceType: old.serviceType,
+              cylinderSize: old.cylinderSize,
+              brand: old.brand,
+              brandUr: old.brandUr,
+            ),
+            quantity: e.quantity,
+            cylinderData: e.cylinderData,
+            photocopyData: e.photocopyData,
+          );
+        }).toList();
+      }
+    } catch (e) {
+      debugPrint('⚠️ Order image refresh failed, cart as-is: $e');
+    }
+
+    // ─────────────────────────────────────────────
     // EXISTING repository order creation
     // ─────────────────────────────────────────────
     // userId yahan Appwrite user ID hai (upar ensure kiya gaya),
@@ -240,7 +298,7 @@ Future<bool> placeOrder({
       userId: appwriteUserId,
       userEmail: userData['email'] ?? '',
       phone: whatsapp,
-      items: items,
+      items: orderItems,
       totalAmount: totalAmount,
       address: address,
       note: note,  
