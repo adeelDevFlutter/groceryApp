@@ -45,6 +45,18 @@
 //   hai — wahan se dono ka password ek saath ek hi naya password par
 //   badal jata hai (AuthController.changePassword dekhein), taaki
 //   dobara ye masla na ho.
+// - FIX 28 (muse branch): logout ke baad doosre account se login par
+//   "401 Creation of a session is prohibited when a session is
+//   active" aata tha. Wajah: _dropCurrentSession() delete ka error
+//   silently ignore kar deta tha (delete fail ho to session active
+//   rehta hai), aur signInWithGoogle step 2 mein account banane se
+//   pehle session drop hi nahi hota tha — logout par anonymous
+//   session wapas ban jata hai, to naya email session ban hi nahi
+//   sakta tha. Ab har session/account banane se pehle current
+//   session pakka delete + verify hota hai, aur session-active 401
+//   par ek dafa dobara drop karke retry hota hai. Session delete
+//   karna sirf session khatm karta hai — account, orders ya koi
+//   data delete NAHI hota.
 
 import 'dart:convert';
 import 'dart:math';
@@ -254,11 +266,9 @@ class AppwriteAuthService {
   }) async {
     try {
       await AppwriteService.ensureReady();
-      await _dropCurrentSession();
 
       try {
-        final session =
-            await AppwriteService.account.createEmailPasswordSession(
+        final session = await _createEmailSession(
           email: email,
           password: password,
         );
@@ -266,7 +276,17 @@ class AppwriteAuthService {
         debugPrint('✅ Appwrite session ban gaya: ${session.userId}');
         return true;
       } on AppwriteException catch (e) {
-        if (e.code == 401) {
+        // FIX 28: session-active 401 ka matlab account nahi bana
+        // hua — matlab purana session ab bhi active hai. Is par
+        // account banane ki koshish bekaar hai (wo bhi 401 dega),
+        // is liye seedha fail karo — _createEmailSession ek dafa
+        // retry kar chuka hai.
+        if (_isSessionActiveError(e)) {
+          debugPrint(
+            '❌ Appwrite session nahi bana: purana session active '
+            'hai (${e.code} ${e.message})',
+          );
+        } else if (e.code == 401) {
           // FIX 21: pehle recovery se badla hua Appwrite password
           // try karo — Firebase password se alag ho gaya ho to
           // session isi se banega (account banane ki zaroorat nahi).
@@ -275,8 +295,7 @@ class AppwriteAuthService {
               savedAppwritePw.isNotEmpty &&
               savedAppwritePw != password) {
             try {
-              final retrySession = await AppwriteService.account
-                  .createEmailPasswordSession(
+              final retrySession = await _createEmailSession(
                 email: email,
                 password: savedAppwritePw,
               );
@@ -293,13 +312,13 @@ class AppwriteAuthService {
           // Appwrite account abhi tak bana hi nahi (purana Firebase
           // user). Account banao, phir session banao.
           try {
+            await _dropCurrentSession();
             await AppwriteService.account.create(
               userId: ID.unique(),
               email: email,
               password: password,
             );
-            final session = await AppwriteService.account
-                .createEmailPasswordSession(
+            final session = await _createEmailSession(
               email: email,
               password: password,
             );
@@ -342,6 +361,11 @@ class AppwriteAuthService {
   }) async {
     try {
       await AppwriteService.ensureReady();
+      // FIX 28: account banate waqt bhi active session (startup par
+      // bana anonymous session) Appwrite ko 401 "session is active"
+      // de sakta hai — pehle current session pakka delete karo.
+      // Signup ke baad login par waise bhi naya session banta hai.
+      await _dropCurrentSession();
       await AppwriteService.account.create(
         userId: ID.unique(),
         email: email,
@@ -355,9 +379,12 @@ class AppwriteAuthService {
       debugPrint(
         '❌ Appwrite account nahi bana: ${e.code} ${e.message}',
       );
+      // Guest browsing ke liye anonymous session wapas banao.
+      await _ensureAnonymousSession();
       return false;
     } catch (e) {
       debugPrint('❌ Appwrite create-account error: $e');
+      await _ensureAnonymousSession();
       return false;
     }
   }
@@ -486,6 +513,11 @@ class AppwriteAuthService {
       // 2) Naya random password se Appwrite account + session.
       final password = _randomPassword();
       try {
+        // FIX 28: account banane se pehle current session (logout
+        // ke baad bana anonymous session, ya purana email session)
+        // pakka delete karo — warna Appwrite 401 "Creation of a
+        // session is prohibited when a session is active" deta hai.
+        await _dropCurrentSession();
         await AppwriteService.account.create(
           userId: ID.unique(),
           email: email,
@@ -493,8 +525,7 @@ class AppwriteAuthService {
           name: name ?? '',
         );
         _saveGooglePassword(password);
-        final session =
-            await AppwriteService.account.createEmailPasswordSession(
+        final session = await _createEmailSession(
           email: email,
           password: password,
         );
@@ -534,9 +565,12 @@ class AppwriteAuthService {
     if (savedPassword == null) return false;
     try {
       await AppwriteService.ensureReady();
-      await _dropCurrentSession();
-      final session = await AppwriteService.account
-          .createEmailPasswordSession(
+      // FIX 28: _createEmailSession pehle current session pakka
+      // delete + verify karta hai, aur session-active 401 par ek
+      // dafa retry karta hai — pehle yahan sirf delete hota tha,
+      // verify nahi, to delete fail ho to session ban hi nahi pata
+      // tha.
+      final session = await _createEmailSession(
         email: email,
         password: savedPassword,
       );
@@ -644,9 +678,10 @@ class AppwriteAuthService {
     // login nahi karna pare.
     if (email != null && email.trim().isNotEmpty) {
       try {
-        await _dropCurrentSession();
-        final session = await AppwriteService.account
-            .createEmailPasswordSession(
+        // FIX 28: pehle current session pakka delete + verify, aur
+        // session-active 401 par ek dafa retry — warna purana
+        // session active ho to naya session nahi ban pata.
+        final session = await _createEmailSession(
           email: email.trim(),
           password: newPassword,
         );
@@ -679,7 +714,17 @@ class AppwriteAuthService {
   static Future<void> signOut() async {
     try {
       await AppwriteService.ensureReady();
-      await _dropCurrentSession();
+      // FIX 28: _dropCurrentSession ab verify karta hai — delete
+      // fail ho to log mein likho, taaki agla login samajh sake
+      // ke purana session ab bhi active ho sakta hai (agla login
+      // dobara drop karke retry karta hai).
+      final dropped = await _dropCurrentSession();
+      if (!dropped) {
+        debugPrint(
+          '⚠️ Appwrite logout: purana session delete nahi hua — '
+          'agla login dobara try karega',
+        );
+      }
     } catch (_) {}
     _cacheUserId(null);
     await _ensureAnonymousSession();
@@ -711,15 +756,100 @@ class AppwriteAuthService {
   // ─────────────────────────────────────────────────────────────
   // HELPERS
   // ─────────────────────────────────────────────────────────────
-  /// Current session (aam taur par anonymous) delete karo, taaki
-  /// email session banate waqt SDK purani session par na rahe.
-  /// Session na ho to 401 aata hai — wo theek hai, ignore karo.
-  static Future<void> _dropCurrentSession() async {
+  /// Current session (aam taur par anonymous, ya logout ke baad
+  /// bacha hua purana email session) pakka delete karo, aur VERIFY
+  /// karo ke delete hua — pehle delete ka error silently ignore ho
+  /// jata tha, to delete fail ho (network) to session active rehta
+  /// tha aur naya session banate waqt Appwrite 401 "Creation of a
+  /// session is prohibited when a session is active" deta tha
+  /// (Fix 28 — user A logout → user B Google login wala case).
+  ///
+  /// `true` = ab koi session active nahi (ya pehle se nahi tha).
+  /// `false` = 2 retry ke baad bhi session active hai — caller
+  /// dobara try kare ya user ko bataye.
+  ///
+  /// NOTE: session delete karna sirf session khatm karta hai —
+  /// account, orders ya koi data delete NAHI hota.
+  static Future<bool> _dropCurrentSession() async {
     try {
       await AppwriteService.account.deleteSession(
         sessionId: 'current',
       );
-    } catch (_) {}
+    } catch (_) {
+      // Session pehle se nahi tha, ya delete fail — neeche verify
+      // karte hain ke asal mein koi session bacha to nahi.
+    }
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        await AppwriteService.account.getSession(
+          sessionId: 'current',
+        );
+      } catch (_) {
+        return true; // koi session nahi — theek hai
+      }
+      // Session ab bhi maujood hai — dobara delete karo.
+      try {
+        await AppwriteService.account.deleteSession(
+          sessionId: 'current',
+        );
+      } catch (_) {}
+    }
+    try {
+      await AppwriteService.account.getSession(
+        sessionId: 'current',
+      );
+      debugPrint(
+        '⚠️ Appwrite session delete nahi ho raha '
+        '(2 retry ke baad bhi active)',
+      );
+      return false;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Appwrite ka 401 "Creation of a session is prohibited when a
+  /// session is active" — matlab purana session ab bhi active hai,
+  /// is liye naya session nahi ban sakta. Isko ghalat password ya
+  /// na-bane hue account se alag pehchan-na zaroori hai (Fix 28),
+  /// warna code bekaar mein account banane ki koshish karta hai.
+  static bool _isSessionActiveError(AppwriteException e) {
+    if (e.code != 401) return false;
+    final message = e.message ?? '';
+    return message.toLowerCase().contains('session is active');
+  }
+
+  /// Email session banao — pehle current session pakka delete +
+  /// verify karo (Fix 28), phir session banao. Agar phir bhi 401
+  /// "session is active" aaye to ek dafa dobara drop karke retry
+  /// karo. Ghalat password jaisi koi aur AppwriteException waisi hi
+  /// throw hoti hai — caller usi se faisla karta hai (401 = pehle
+  /// save hua password try karo ya account banao).
+  ///
+  /// Caller ko pehle `ensureReady()` karna hai. Session na bane to
+  /// AppwriteException throw hoti hai, null nahi.
+  static Future<Session> _createEmailSession({
+    required String email,
+    required String password,
+  }) async {
+    await _dropCurrentSession();
+    try {
+      return await AppwriteService.account.createEmailPasswordSession(
+        email: email,
+        password: password,
+      );
+    } on AppwriteException catch (e) {
+      if (_isSessionActiveError(e)) {
+        // Delete pehli dafa kamyab nahi hua hoga — ek dafa dobara.
+        await _dropCurrentSession();
+        return await AppwriteService.account
+            .createEmailPasswordSession(
+          email: email,
+          password: password,
+        );
+      }
+      rethrow;
+    }
   }
 
   /// Agar koi session na ho to anonymous guest session banao —
