@@ -1575,6 +1575,9 @@ enum AgentState {
   collectingAddress,
   collectingWhatsapp,
   confirmingOrder,
+  // Bug 2: user must confirm the resolved product (name + price)
+  // before it is added to the cart.
+  confirmingProduct,
 }
 
 enum AgentAction {
@@ -1596,6 +1599,8 @@ enum AgentAction {
   unknown,
   addressChanged,
   whatsappChanged,
+  // Bug 2: agent is asking "yehi product chahiye?" — not added yet.
+  confirmProduct,
 }
 
 class AgentResponse {
@@ -1632,6 +1637,13 @@ class VoiceAgentService extends GetxService {
 
   String _pendingAddress = '';
   String _pendingWhatsapp = '';
+
+  // Pending product confirmation (Bug 2): products resolved
+  // from speech are held here and are NOT added to the cart
+  // until the user says "haan". Prevents wrong products
+  // (e.g. Bake Parlor Rusk Cake instead of Dettol Cool
+  // Menthol) from ever reaching the cart unconfirmed.
+  final List<_PendingConfirm> _pendingConfirm = [];
 
   // TTS queue
   final _ttsQueue = <String>[];
@@ -1830,6 +1842,66 @@ class VoiceAgentService extends GetxService {
     'papaya': ['papaya', 'papita', 'پپیتا'],
     'cream': ['cream', 'malai', 'ملائی'],
     'cheese': ['cheese', 'پنیر', 'paneer'],
+    // ── BRANDS (Bug 2, live test 2026-12-06) ───────────────
+    // The old map had only ~35 generic foods — no Dettol, soap
+    // or menthol at all, so "Dettol Cool Menthol" could never
+    // match a brand. STT mishearings of brand names are listed
+    // here too (see _sttCorrections).
+    'dettol': ['dettol', 'detol', 'dital', 'that all', 'thatol',
+      'tetol', 'dead all', 'data all', 'ڈیٹول'],
+    'lifebuoy': ['lifebuoy', 'lifeboy', 'life buoy', 'life boy',
+      'لائف بوائے'],
+    'lux': ['lux', 'لکس'],
+    'capri': ['capri', 'کیپری'],
+    'safeguard': ['safeguard', 'safe guard', 'سیف گارڈ'],
+    'tibbetts': ['tibbetts', 'tibetts', 'tibet', 'ٹبیٹس'],
+    'harpic': ['harpic', 'harpick', 'hair pick', 'ہارپک'],
+    'shan': ['shan', 'shaan', 'شان'],
+    'national': ['national', 'نیشنل'],
+    'olper': ["olper's", 'olpers', 'olper', 'اولپرز'],
+    'nestle': ['nestle', 'nestlé', 'neslay', 'نیسلے'],
+    'sufi': ['sufi', 'صوفی'],
+    'dalda': ['dalda', 'ڈالڈا'],
+    'pampers': ['pampers', 'پیمپرز'],
+    'molfix': ['molfix', 'molfics', 'مولفکس'],
+    'canbebe': ['canbebe', 'can bebe', 'کین بیبی'],
+    'shield': ['shield', 'شیلڈ'],
+    'royal': ['royal', 'رائل'],
+    'butterfly': ['butterfly', 'butter fly', 'بٹر فلائی'],
+    'sofy': ['sofy', 'sofi', 'سوفی'],
+    'stayfree': ['stayfree', 'stay free', 'سٹے فری'],
+    'always': ['always', 'آلویز'],
+    'dawn': ['dawn', 'ڈان'],
+    'surf': ['surf excel', 'surf', 'سرف'],
+    'johnson': ["johnson's", 'johnson', 'جانسن'],
+    'bonapapa': ['bonapapa', 'bona papa', 'bona', 'بونا پاپا'],
+  };
+
+  // STT mishearings → what the user actually meant (Bug 2).
+  // Applied before matching: "that all cool menthol" becomes
+  // "dettol cool menthol". Phrases first, then single words.
+  static const Map<String, String> _sttCorrections = {
+    'that all': 'dettol',
+    'dead all': 'dettol',
+    'data all': 'dettol',
+    'thatol': 'dettol',
+    'detol': 'dettol',
+    'dital': 'dettol',
+    'tetol': 'dettol',
+    'life boy': 'lifebuoy',
+    'lifeboy': 'lifebuoy',
+    'life buoy': 'lifebuoy',
+    'safe guard': 'safeguard',
+    'hair pick': 'harpic',
+    'harpick': 'harpic',
+    'shaan': 'shan',
+    'olpers': "olper's",
+    'neslay': 'nestle',
+    'can bebe': 'canbebe',
+    'butter fly': 'butterfly',
+    'stay free': 'stayfree',
+    'bona papa': 'bonapapa',
+    'surf excel': 'surf',
   };
 
   // ══════════════════════════════════════════════════════════
@@ -2267,6 +2339,61 @@ class VoiceAgentService extends GetxService {
     }
 
     // ════════════════════════════════════════════════════════
+    // STATE: confirmingProduct (Bug 2)
+    // The agent has named a product + price and asked "yehi
+    // chahiye?". NOTHING is in the cart yet. "Haan" adds it,
+    // "nahi" drops it, anything else is treated as a new
+    // product request (or the question is repeated).
+    // ════════════════════════════════════════════════════════
+    if (state.value == AgentState.confirmingProduct) {
+      if (_matchesConfirm(lower)) {
+        final added = <String>[];
+        for (final pc in _pendingConfirm) {
+          _cartCtrl.addToCart(product: pc.product, quantity: pc.qty);
+          added.add('${pc.product.name} ${pc.qty} ${pc.unit}');
+        }
+        _pendingConfirm.clear();
+        state.value = AgentState.idle;
+        return AgentResponse(
+          action: AgentAction.itemsAdded,
+          message: 'ہاں، یہ پروڈکٹ دستیاب ہے۔ '
+              '${added.join("، ")} کارٹ میں شامل کر دیا۔ '
+              'کل ${_cartCtrl.cartItems.length} اشیاء ہیں۔ '
+              'اور کچھ چاہیے؟ یا آرڈر دینا ہو تو بولیں، آرڈر دینا ہے۔',
+          addedItems: added,
+          speak: true,
+        );
+      }
+
+      if (_matchesCancel(lower)) {
+        _pendingConfirm.clear();
+        state.value = AgentState.idle;
+        return _res(AgentAction.cancelled,
+            'ٹھیک ہے، یہ کارٹ میں نہیں ڈالا۔ کچھ اور چاہیے؟');
+      }
+
+      // A different product name — drop the old pending item
+      // and resolve the new request instead.
+      final parsed = _parseProducts(raw);
+      if (parsed.isNotEmpty) {
+        _pendingConfirm.clear();
+        state.value = AgentState.idle;
+        return await _resolveAndAddProducts(parsed);
+      }
+
+      // Unclear — repeat the question.
+      if (_pendingConfirm.isEmpty) {
+        state.value = AgentState.idle;
+        return _res(AgentAction.unknown,
+            'سمجھ نہیں آیا۔ کچھ اور چاہیے تو نام بولیں۔');
+      }
+      return _res(
+        AgentAction.confirmProduct,
+        _pendingConfirmMessage(),
+      );
+    }
+
+    // ════════════════════════════════════════════════════════
     // GLOBAL INTENTS (idle state)
     // ════════════════════════════════════════════════════════
 
@@ -2493,8 +2620,16 @@ class VoiceAgentService extends GetxService {
   // CACHE-FIRST PRODUCT RESOLUTION (muse branch)
   // ══════════════════════════════════════════════════════════
 
+  // CONFIRM-BEFORE-ADD (Bug 2, live test 2026-12-06). The
+  // agent NEVER adds a resolved product straight to the cart:
+  // it first says the product's name + price and asks "yehi
+  // chahiye?". Only when the user says "haan" (handled in the
+  // confirmingProduct state in processInput) is it added.
+  // This is the last line of defence against a wrong match —
+  // even if matching picks the wrong Dettol variant, the user
+  // hears the name and price and can say "nahi".
   Future<AgentResponse> _resolveAndAddProducts(List<_Item> parsed) async {
-    final added = <String>[];
+    final resolved = <_PendingConfirm>[];
     final notFound = <String>[];
     final noStock = <String>[];
 
@@ -2506,47 +2641,72 @@ class VoiceAgentService extends GetxService {
         continue;
       }
 
-      // Available + in stock, otherwise do not add.
+      // Available + in stock, otherwise do not offer it.
       if (!product.isAvailable || product.stock <= 0) {
         noStock.add(product.name);
         continue;
       }
 
-      _cartCtrl.addToCart(product: product, quantity: item.qty);
-      added.add('${product.name} ${item.qty} ${item.unit}');
+      resolved.add(_PendingConfirm(
+        product: product,
+        qty: item.qty,
+        unit: item.unit,
+      ));
     }
 
-    final buf = StringBuffer();
-    if (added.isNotEmpty) {
-      // Confirm availability out loud: "haan, ye product
-      // available hai" — the user asked for this confirmation
-      // (muse branch).
-      buf.write('ہاں، یہ پروڈکٹ دستیاب ہے۔ ');
-      buf.write('${added.join("، ")} کارٹ میں شامل کر دیا۔ ');
-      buf.write('کل ${_cartCtrl.cartItems.length} اشیاء ہیں۔ ');
-      buf.write('اور کچھ چاہیے؟ یا آرڈر دینا ہو تو بولیں، آرڈر دینا ہے۔');
+    // Nothing to confirm — say what went wrong.
+    if (resolved.isEmpty) {
+      final buf = StringBuffer();
+      if (noStock.isNotEmpty) {
+        buf.write('${noStock.join("، ")} اسٹاک میں نہیں ہے۔ ');
+      }
+      if (notFound.isNotEmpty) {
+        buf.write('${notFound.join("، ")} ہمارے پاس دستیاب نہیں۔ ');
+      }
+      buf.write('براہ کرم دوبارہ کوشش کریں۔ مثلاً چکن ایک کلو، یا مکھن دو پیکٹ۔');
+      return AgentResponse(
+        action: noStock.isNotEmpty
+            ? AgentAction.itemOutOfStock
+            : AgentAction.itemNotFound,
+        message: buf.toString(),
+        notFound: [...notFound, ...noStock],
+        speak: true,
+      );
     }
+
+    _pendingConfirm
+      ..clear()
+      ..addAll(resolved);
+    state.value = AgentState.confirmingProduct;
+
+    final buf = StringBuffer(_pendingConfirmMessage());
     if (noStock.isNotEmpty) {
-      buf.write('${noStock.join("، ")} اسٹاک میں نہیں ہے۔ ');
+      buf.write(' ${noStock.join("، ")} اسٹاک میں نہیں ہے۔');
     }
     if (notFound.isNotEmpty) {
-      buf.write('${notFound.join("، ")} ہمارے پاس دستیاب نہیں۔ ');
-    }
-    if (added.isEmpty) {
-      buf.write('براہ کرم دوبارہ کوشش کریں۔ مثلاً چکن ایک کلو، یا مکھن دو پیکٹ۔');
+      buf.write(' ${notFound.join("، ")} ہمارے پاس دستیاب نہیں۔');
     }
 
     return AgentResponse(
-      action: added.isNotEmpty
-          ? AgentAction.itemsAdded
-          : (noStock.isNotEmpty
-              ? AgentAction.itemOutOfStock
-              : AgentAction.itemNotFound),
+      action: AgentAction.confirmProduct,
       message: buf.toString(),
-      addedItems: added,
-      notFound: [...notFound, ...noStock],
       speak: true,
     );
+  }
+
+  /// The "yehi chahiye?" question for the pending products,
+  /// with name + quantity + price each. Rebuilt on demand so
+  /// the question can be repeated if the user mumbles.
+  String _pendingConfirmMessage() {
+    if (_pendingConfirm.isEmpty) return '';
+    final lines = _pendingConfirm
+        .map((pc) =>
+            '${pc.product.displayName(false)}، ${pc.qty} ${pc.unit}، '
+            'قیمت ${(pc.product.price * pc.qty).toStringAsFixed(0)} روپے')
+        .toList();
+    return 'یہ ملا ہے۔ ${lines.join("۔ ")}۔ '
+        'کیا یہی چاہیے؟ ہاں بولیں تو کارٹ میں ڈال دوں، '
+        'نہیں تو نہیں بولیں۔';
   }
 
   // Search order — cheapest first, so the Appwrite free tier
@@ -2565,15 +2725,67 @@ class VoiceAgentService extends GetxService {
   // products the cache holds at most 500 recent products (see
   // LocalDbService.mergeSearchResults) and Appwrite is queried
   // paged (max 100 docs per query).
+  /// Normalizes text for matching: lower-case, accents
+  /// stripped (Nestlé → nestle), Urdu/Arabic punctuation
+  /// removed, spaces collapsed. Applied to BOTH the spoken
+  /// words and the product names, so 'nestle' matches 'Nestlé'.
+  String _normalize(String s) {
+    var out = s.toLowerCase();
+    const accents = {
+      'é': 'e', 'è': 'e', 'ê': 'e', 'á': 'a', 'à': 'a',
+      'í': 'i', 'ó': 'o', 'ú': 'u', 'ü': 'u', 'ñ': 'n',
+      '’': "'", '‘': "'", '´': "'",
+    };
+    accents.forEach((k, v) => out = out.replaceAll(k, v));
+    out = out.replaceAll(RegExp(r'[۔،,;:\.\?!\(\)\[\]"]'), ' ');
+    out = out.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return out;
+  }
+
+  /// Fixes common STT mishearings of brand names (Bug 2):
+  /// "that all cool menthol" → "dettol cool menthol".
+  /// Multi-word phrases are replaced first.
+  String _applySttCorrections(String s) {
+    var out = ' $s ';
+    final entries = _sttCorrections.entries.toList()
+      ..sort((a, b) => b.key.length.compareTo(a.key.length));
+    for (final e in entries) {
+      out = out.replaceAll(' ${e.key} ', ' ${e.value} ');
+    }
+    return out.trim().replaceAll(RegExp(r'\s+'), ' ');
+  }
+
+  /// Meaningful words of a spoken request: filler words, units
+  /// and quantities are dropped ("mujhe dettol cool menthol
+  /// soap chahiye" → [dettol, cool, menthol, soap]).
+  List<String> _meaningfulTokens(String normalizedSpoken) {
+    const stopwords = {
+      'ka', 'ki', 'ke', 'ko', 'mujhe', 'chahiye', 'dena', 'de',
+      'dedo', 'lena', 'lo', 'please', 'bhi', 'se', 'wala',
+      'wali', 'mein', 'the', 'a', 'an', 'some', 'give', 'me',
+      'i', 'want', 'need', 'buy', 'order', 'karo', 'hain',
+      'aur', 'and', 'or', 'kg', 'kilo', 'gram', 'grams', 'g',
+      'ltr', 'litre', 'liter', 'ml', 'dozen', 'darjan',
+      'piece', 'pieces', 'pcs', 'packet', 'pack', 'pkt',
+      'half', 'adha', 'bundle', 'bndl', 'عدد', 'کلو',
+    };
+    return normalizedSpoken
+        .split(' ')
+        .where((w) => w.length >= 2 && !stopwords.contains(w))
+        .toList();
+  }
+
   Future<ProductModel?> _resolveProduct(String spoken) async {
-    final s = spoken.toLowerCase().trim();
+    final s = _normalize(_applySttCorrections(spoken));
     if (s.isEmpty) return null;
 
-    // 1. Alias → canonical English key
+    // 1. Alias → canonical English key. Word-boundary match
+    // only: the old `s.contains(a)` matched 'oil' inside
+    // 'boiled' and similar accidents.
     String key = s;
     for (final entry in _aliases.entries) {
-      if (entry.value.any((a) => s == a || s.contains(a))) {
-        key = entry.key;
+      if (entry.value.any((a) => _hasPhrase(s, _normalize(a)))) {
+        key = _normalize(entry.key);
         break;
       }
     }
@@ -2581,7 +2793,7 @@ class VoiceAgentService extends GetxService {
     // 2. Local Hive cache first — Urdu + English names.
     try {
       final cached = _repo.loadAllFromLocal();
-      final fromCache = _matchInList(cached, key, spoken);
+      final fromCache = _matchInList(cached, key, s);
       if (fromCache != null) {
         // A stale cache (older than 6 h) still answers
         // instantly, but the price/stock is re-checked once
@@ -2599,42 +2811,87 @@ class VoiceAgentService extends GetxService {
       if (results.isNotEmpty) {
         // Cache the results so the next ask is a cache hit.
         await _localDb.mergeSearchResults(results);
-        final match = _matchInList(results, key, spoken);
+        final match = _matchInList(results, key, s);
         if (match != null) return match;
-        return results.first;
+        // BUG 2 FIX: the old code returned `results.first`
+        // here — ANY unrelated result (e.g. Bake Parlor Rusk
+        // Cake for "Dettol Cool Menthol") was blindly added
+        // to the cart. No strong match → null, and the agent
+        // says the product was not found instead.
       }
     } catch (e) {
       print('⚠️ Server search failed for "$key": $e');
     }
 
     // 4. Last resort: in-memory loaded products.
-    return _matchInList(_productCtrl.allProducts, key, spoken);
+    return _matchInList(_productCtrl.allProducts, key, s);
   }
 
-  /// Matches a spoken key against a product list — English name
-  /// and Urdu name, exact first, then contains, then alias
-  /// fuzzy. Shared by the cache step, the server step and the
+  /// Scores products against the spoken words and returns the
+  /// best STRONG match, or null. A product matches only when:
+  ///   • its name equals the spoken text, or contains the whole
+  ///     spoken phrase, or
+  ///   • at least 2 meaningful tokens match (brand + variant,
+  ///     e.g. "cool" + "menthol"), or
+  ///   • exactly 1 token matches AND that token is a canonical
+  ///     alias key (e.g. "aam" → mango, "dettol").
+  /// One small token alone ("cake", "cool") NEVER matches —
+  /// that is how "Dettol Cool Menthol" used to become a rusk
+  /// cake. Shared by the cache step, the server step and the
   /// in-memory fallback so all three rank matches the same way.
   ProductModel? _matchInList(
     List<ProductModel> products,
     String key,
     String spoken,
   ) {
-    for (final p in products) {
-      if (p.name.toLowerCase() == key || p.nameUr == spoken) return p;
+    if (products.isEmpty) return null;
+    final normSpoken = _normalize(spoken);
+    final normKey = _normalize(key);
+    if (normSpoken.isEmpty) return null;
+
+    // Tokens to score: spoken words + the canonical alias key
+    // ("aam" alone must still find Mango via key "mango").
+    final tokens = _meaningfulTokens(normSpoken);
+    if (!tokens.contains(normKey) && normKey.length >= 2) {
+      tokens.add(normKey);
     }
+    if (tokens.isEmpty) return null;
+
+    ProductModel? best;
+    var bestScore = 0;
+    var bestMatched = <String>[];
     for (final p in products) {
-      if (p.name.toLowerCase().contains(key) ||
-          p.nameUr.toLowerCase().contains(key)) {
+      final name = _normalize(p.name);
+      final nameUr = _normalize(p.nameUr);
+      final brand = _normalize(p.brand);
+      if (name == normSpoken || nameUr == normSpoken) return p;
+      if (name == normKey) return p;
+      // Whole-phrase contained in the name — MULTI-WORD only:
+      // "dettol cool menthol" inside "Dettol Cool Menthol Soap".
+      // A single word ("cake") must NOT match this way, or the
+      // 2-token rule below would be meaningless.
+      if (normSpoken.contains(' ') &&
+          normSpoken.length >= 4 &&
+          name.contains(normSpoken)) {
         return p;
       }
-    }
-    for (final entry in _aliases.entries) {
-      if (entry.value.any((a) => key.contains(a) || a.contains(key))) {
-        for (final p in products) {
-          if (p.name.toLowerCase().contains(entry.key)) return p;
-        }
+      final hay = '$name $nameUr $brand'.split(' ').toSet();
+      final matched = <String>[];
+      for (final t in tokens) {
+        if (hay.contains(t)) matched.add(t);
       }
+      if (matched.length > bestScore) {
+        bestScore = matched.length;
+        best = p;
+        bestMatched = matched;
+      }
+    }
+    if (best == null) return null;
+    if (bestScore >= 2) return best;
+    if (bestScore == 1 &&
+        bestMatched.isNotEmpty &&
+        _aliases.containsKey(bestMatched.first)) {
+      return best;
     }
     return null;
   }
@@ -2979,6 +3236,20 @@ class _Item {
   final int qty;
   final String unit;
   _Item({required this.name, required this.qty, required this.unit});
+}
+
+/// A product resolved from speech, waiting for the user to
+/// confirm it by name + price before it goes into the cart
+/// (Bug 2).
+class _PendingConfirm {
+  final ProductModel product;
+  final int qty;
+  final String unit;
+  _PendingConfirm({
+    required this.product,
+    required this.qty,
+    required this.unit,
+  });
 }
 
 
