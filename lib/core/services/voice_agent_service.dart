@@ -1932,6 +1932,123 @@ class VoiceAgentService extends GetxService {
     'پانچ': 5, 'چھ': 6, 'سات': 7, 'آٹھ': 8, 'نو': 9,
   };
 
+  // Grouped number words 11-99 (Bug 3, live test 2026-12-06).
+  // Users do NOT say phone numbers digit by digit — they say
+  // "teen sau sattar" (370), "chautis" (34), "paanch sau
+  // tirtalis" (543). The old code only knew single digits 0-9,
+  // so "sau", "sattar", "chautis", "tirtalis" were silently
+  // dropped and a wrong, shorter number was saved.
+  // Roman Urdu + Urdu script + English (STT locale dependent).
+  static const Map<String, int> _groupNumWords = {
+    // 11-19
+    'gyarah': 11, 'barah': 12, 'terah': 13, 'teerah': 13,
+    'chaudah': 14, 'pandrah': 15, 'solah': 16, 'satrah': 17,
+    'atharah': 18, 'unnees': 19,
+    'گیارہ': 11, 'بارہ': 12, 'تیرہ': 13, 'چودہ': 14,
+    'پندرہ': 15, 'سولہ': 16, 'سترہ': 17, 'اٹھارہ': 18,
+    'انیس': 19,
+    'eleven': 11, 'twelve': 12, 'thirteen': 13, 'fourteen': 14,
+    'fifteen': 15, 'sixteen': 16, 'seventeen': 17,
+    'eighteen': 18, 'nineteen': 19,
+    // 20s
+    'bees': 20, 'ikkees': 21, 'baees': 22, 'taees': 23,
+    'tayees': 23, 'chaubees': 24, 'pachees': 25, 'chhabbees': 26,
+    'sattaees': 27, 'atthaees': 28, 'untees': 29,
+    'بیس': 20, 'اکیس': 21, 'بائیس': 22, 'تیئیس': 23,
+    'چوبیس': 24, 'پچیس': 25, 'چھبیس': 26, 'ستائیس': 27,
+    'اٹھائیس': 28, 'انتیس': 29,
+    'twenty': 20, 'twenty-one': 21, 'twenty-two': 22,
+    'twenty-three': 23, 'twenty-four': 24, 'twenty-five': 25,
+    'twenty-six': 26, 'twenty-seven': 27, 'twenty-eight': 28,
+    'twenty-nine': 29,
+    // 30s
+    'tees': 30, 'iktees': 31, 'battees': 32, 'taintees': 33,
+    'chautis': 34, 'chauntis': 34, 'paintees': 35, 'chhattees': 36,
+    'saintees': 37, 'arthees': 38, 'untalis': 39,
+    'تیس': 30, 'اکتیس': 31, 'بتیس': 32, 'تینتیس': 33,
+    'چونتیس': 34, 'پینتیس': 35, 'چھتیس': 36, 'سینتیس': 37,
+    'اڑتیس': 38, 'انتالیس': 39,
+    'thirty': 30, 'thirty-one': 31, 'thirty-two': 32,
+    'thirty-three': 33, 'thirty-four': 34, 'thirty-five': 35,
+    'thirty-six': 36, 'thirty-seven': 37, 'thirty-eight': 38,
+    'thirty-nine': 39,
+    // 40s
+    'chalees': 40, 'iktalis': 41, 'byalis': 42, 'taintalis': 43,
+    'tirtalis': 43, 'tirtaalis': 43, 'tartaalis': 43,
+    'chawalis': 44, 'paintalis': 45, 'chhiyalis': 46,
+    'saintalis': 47, 'arthalis': 48, 'unchas': 49,
+    'چالیس': 40, 'اکتالیس': 41, 'بیالیس': 42, 'تینتالیس': 43,
+    'چوالیس': 44, 'پینتالیس': 45, 'چھیالیس': 46,
+    'سینتالیس': 47, 'اڑتالیس': 48, 'انچاس': 49,
+    'forty': 40, 'forty-one': 41, 'forty-two': 42,
+    'forty-three': 43, 'forty-four': 44, 'forty-five': 45,
+    'forty-six': 46, 'forty-seven': 47, 'forty-eight': 48,
+    'forty-nine': 49,
+    // 50s
+    'pachaas': 50, 'ikyawan': 51, 'bawan': 52, 'tripan': 53,
+    'tirpan': 53, 'chawwan': 54, 'pachpan': 55, 'chhappan': 56,
+    'sattavan': 57, 'atthawan': 58, 'unsath': 59,
+    'پچاس': 50, 'اکیاون': 51, 'باون': 52, 'ترپن': 53,
+    'چون': 54, 'پچپن': 55, 'چھپن': 56, 'ستاون': 57,
+    'اٹھاون': 58, 'انسٹھ': 59,
+    'fifty': 50, 'fifty-one': 51, 'fifty-two': 52,
+    'fifty-three': 53, 'fifty-four': 54, 'fifty-five': 55,
+    'fifty-six': 56, 'fifty-seven': 57, 'fifty-eight': 58,
+    'fifty-nine': 59,
+    // 60s
+    'saath': 60, 'iksath': 61, 'basath': 62, 'treshath': 63,
+    'tresath': 63, 'chausath': 64, 'painsath': 65, 'chhiyasath': 66,
+    'sarsath': 67, 'athsath': 68, 'unhattar': 69,
+    'ساٹھ': 60, 'اکسٹھ': 61, 'باسٹھ': 62, 'تریسٹھ': 63,
+    'چونسٹھ': 64, 'پینسٹھ': 65, 'چھیاسٹھ': 66, 'سرسٹھ': 67,
+    'اڑسٹھ': 68, 'انہتر': 69,
+    'sixty': 60, 'sixty-one': 61, 'sixty-two': 62,
+    'sixty-three': 63, 'sixty-four': 64, 'sixty-five': 65,
+    'sixty-six': 66, 'sixty-seven': 67, 'sixty-eight': 68,
+    'sixty-nine': 69,
+    // 70s
+    'sattar': 70, 'ikhattar': 71, 'bahattar': 72,
+    'tihattar': 73, 'tehattar': 73, 'chauhattar': 74, 'pachhattar': 75,
+    'chhihattar': 76, 'sathattar': 77, 'athhattar': 78,
+    'unassi': 79,
+    'ستر': 70, 'اکہتر': 71, 'بہتر': 72, 'تہتر': 73,
+    'چوہتر': 74, 'پچھتر': 75, 'چھہتر': 76, 'ستتر': 77,
+    'اٹھہتر': 78, 'اناسی': 79,
+    'seventy': 70, 'seventy-one': 71, 'seventy-two': 72,
+    'seventy-three': 73, 'seventy-four': 74,
+    'seventy-five': 75, 'seventy-six': 76,
+    'seventy-seven': 77, 'seventy-eight': 78,
+    'seventy-nine': 79,
+    // 80s
+    'assi': 80, 'ikyasi': 81, 'bayasi': 82, 'tirasi': 83,
+    'chaurasi': 84, 'pachasi': 85, 'chhiyasi': 86,
+    'satasi': 87, 'athasi': 88, 'navasi': 89,
+    'اسی': 80, 'اکیاسی': 81, 'بیاسی': 82, 'تراسی': 83,
+    'چوراسی': 84, 'پچاسی': 85, 'چھیاسی': 86, 'ستاسی': 87,
+    'اٹھاسی': 88, 'نواسی': 89,
+    'eighty': 80, 'eighty-one': 81, 'eighty-two': 82,
+    'eighty-three': 83, 'eighty-four': 84, 'eighty-five': 85,
+    'eighty-six': 86, 'eighty-seven': 87, 'eighty-eight': 88,
+    'eighty-nine': 89,
+    // 90s
+    'nabbe': 90, 'ikyanwe': 91, 'banwe': 92, 'tiranwe': 93,
+    'chauranwe': 94, 'pachanwe': 95, 'chhiyanwe': 96,
+    'satanwe': 97, 'athanwe': 98, 'unanwe': 99,
+    'نوے': 90, 'اکیانوے': 91, 'بانوے': 92, 'ترانوے': 93,
+    'چورانوے': 94, 'پچانوے': 95, 'چھیانوے': 96,
+    'ستانوے': 97, 'اٹھانوے': 98, 'ننانوے': 99,
+    'ninety': 90, 'ninety-one': 91, 'ninety-two': 92,
+    'ninety-three': 93, 'ninety-four': 94, 'ninety-five': 95,
+    'ninety-six': 96, 'ninety-seven': 97, 'ninety-eight': 98,
+    'ninety-nine': 99,
+  };
+
+  // "sau" (100) multiplier for grouped numbers: "teen sau
+  // sattar" = 3×100 + 70 = 370. STT variants included.
+  static const Set<String> _sauWords = {
+    'sau', 'so', 'sou', 'hundred', 'سو',
+  };
+
   static const Map<String, String> _unitMap = {
     'kg': 'kg', 'kilo': 'kg', 'kilogram': 'kg', 'kgs': 'kg', 'killo': 'kg',
     'کلو': 'kg', 'کلوگرام': 'kg',
@@ -2263,9 +2380,13 @@ class VoiceAgentService extends GetxService {
         state.value = AgentState.confirmingOrder;
 
         final summary = _buildDetailedSummary();
+        // Read the number back digit by digit (Bug 3) so the
+        // user hears exactly what was saved and can correct it
+        // before the order is placed.
+        final spokenDigits = number.split('').join('، ');
         return _res(
           AgentAction.whatsappCollected,
-          'نمبر محفوظ ہو گیا۔ $number۔ '
+          'نمبر محفوظ ہو گیا۔ $spokenDigits۔ '
           'آپ کا آرڈر یہ ہے۔ $summary '
           'پتہ: $_pendingAddress۔ '
           'کیا آرڈر دینا ہے؟ ہاں بولیں۔ '
@@ -2995,11 +3116,80 @@ class VoiceAgentService extends GetxService {
   }
 
   /// Extract phone from English/Roman-Urdu/Urdu-digit input.
-  /// Returns validated 11-digit Pakistani number or empty string.
+  /// Handles BOTH styles (Bug 3):
+  ///   • digit by digit: "zero three zero zero ..." → 0300...
+  ///   • grouped: "zero teen sau sattar chautis paanch sau
+  ///     tirtalis" → 0 + 370 + 34 + 543 = 037034543.
+  /// A "chunk" is one number 0-999 spoken as [digit] + "sau"
+  /// + [tens] + [ones]. A new tens/ones value after a complete
+  /// chunk starts the next chunk. Returns validated 11-digit
+  /// Pakistani number or empty string.
   String _extractPhone(String input) {
     final digits = input.replaceAll(RegExp(r'[^\d]'), '');
     final buf = StringBuffer();
     final words = input.trim().split(RegExp(r'[\s،,\-]+'));
+
+    // Current chunk (one number 0-999).
+    int chunk = 0;
+    bool chunkStarted = false;
+    bool hasHundreds = false;
+    bool hasTens = false;
+    bool hasOnes = false;
+
+    void flushChunk() {
+      if (!chunkStarted) return;
+      buf.write(chunk);
+      chunk = 0;
+      chunkStarted = false;
+      hasHundreds = false;
+      hasTens = false;
+      hasOnes = false;
+    }
+
+    // Add a single digit (0-9) to the current chunk, or start
+    // a new chunk if the current one already has its ones.
+    void addDigit(int d) {
+      if (!chunkStarted) {
+        chunk = d;
+        chunkStarted = true;
+        hasOnes = true;
+      } else if (hasHundreds && !hasTens && !hasOnes) {
+        // "teen sau paanch" = 305
+        chunk += d;
+        hasOnes = true;
+      } else if (hasTens && !hasOnes) {
+        // "sattar char" = 74
+        chunk += d;
+        hasOnes = true;
+      } else {
+        flushChunk();
+        chunk = d;
+        chunkStarted = true;
+        hasOnes = true;
+      }
+    }
+
+    // Add a grouped value 11-99 to the current chunk.
+    void addGroup(int g) {
+      final exactTen = g % 10 == 0;
+      if (!chunkStarted) {
+        chunk = g;
+        chunkStarted = true;
+        hasTens = true;
+        hasOnes = !exactTen;
+      } else if (hasHundreds && !hasTens) {
+        // "paanch sau tirtalis" = 543
+        chunk += g;
+        hasTens = true;
+        hasOnes = !exactTen;
+      } else {
+        flushChunk();
+        chunk = g;
+        chunkStarted = true;
+        hasTens = true;
+        hasOnes = !exactTen;
+      }
+    }
 
     for (int i = 0; i < words.length; i++) {
       final w = words[i].toLowerCase().trim();
@@ -3012,6 +3202,7 @@ class VoiceAgentService extends GetxService {
           final next = words[i + 1].toLowerCase().trim();
           final d = int.tryParse(next) ?? _digitWords[next];
           if (d != null && d >= 0) {
+            flushChunk();
             buf.write(d.toString() * repeat);
             i++;
             continue;
@@ -3019,21 +3210,56 @@ class VoiceAgentService extends GetxService {
         }
       }
 
-      final d = int.tryParse(w);
-      if (d != null) {
-        buf.write(d);
+      // "sau" / "hundred" multiplier: "teen sau" = 3 × 100.
+      if (_sauWords.contains(w)) {
+        if (!chunkStarted) {
+          chunk = 100;
+          chunkStarted = true;
+          hasHundreds = true;
+        } else if (!hasHundreds && !hasTens) {
+          chunk = chunk * 100;
+          hasHundreds = true;
+          hasOnes = false;
+        } else {
+          flushChunk();
+          chunk = 100;
+          chunkStarted = true;
+          hasHundreds = true;
+        }
         continue;
       }
 
+      // Grouped 11-99 ("sattar", "chautis", "tirtalis", ...).
+      final grouped = _groupNumWords[w];
+      if (grouped != null) {
+        addGroup(grouped);
+        continue;
+      }
+
+      // Raw digits written as one token ("370", "0300...").
+      // Write the TOKEN, not the parsed int — int drops a
+      // leading zero ("0300" would become "300").
+      final d = int.tryParse(w);
+      if (d != null) {
+        flushChunk();
+        buf.write(w);
+        continue;
+      }
+
+      // Single digit word ("zero", "teen", "صفر", ...).
       final mapped = _digitWords[w];
       if (mapped != null && mapped >= 0) {
-        buf.write(mapped);
+        addDigit(mapped);
         continue;
       }
 
       final onlyDigits = w.replaceAll(RegExp(r'[^\d]'), '');
-      if (onlyDigits.isNotEmpty) buf.write(onlyDigits);
+      if (onlyDigits.isNotEmpty) {
+        flushChunk();
+        buf.write(onlyDigits);
+      }
     }
+    flushChunk();
 
     var spoken = buf.toString();
 
