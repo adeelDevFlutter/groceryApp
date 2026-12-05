@@ -1,0 +1,407 @@
+// lib/core/services/appwrite_auth_service.dart
+//
+// APPWRITE SESSION — orders ki security ke liye (Fix 15, muse branch).
+//
+// MASLA (401 "Permissions must be one of: (any, guests)"):
+// OrderRepository pehle order par `read/write("user:<Firebase UID>")`
+// permission lagata tha, lekin request mein koi Appwrite session nahi
+// bheja jata tha — sirf X-Appwrite-Project header. Appwrite us request
+// ko unauthenticated guest samajhta tha, aur guest ke liye sirf
+// "any"/"guests" permission allowed hai, is liye har order 401 par
+// fail hota tha (manual bhi, voice agent bhi).
+//
+// HAL (is file mein, ek jagah):
+// - Firebase login/signup ke saath Appwrite mein bhi account/session
+//   banta hai (usi email/password se). Order ka `userId` aur uski
+//   permissions mein ab Appwrite user ID jati hai — Firebase UID NAHI,
+//   kyunki Appwrite `user:` permission sirf apni user ID se match karta
+//   hai.
+// - Firebase ka link khatm NAHI hua: login ab bhi Firebase Auth se,
+//   user profile ab bhi Firestore mein, notifications ab bhi FCM se.
+//   Appwrite session sirf orders ke liye izafi pehchan hai.
+// - Ye service kabhi Firebase login/signup ko fail NAHI karti:
+//   Appwrite session na ban sake (offline, purana password, waghera)
+//   to sirf `false` return hota hai aur Firebase login waisa hi
+//   chalta hai; order us waqt saaf message ke saath rok diya jata hai
+//   (OrderController dekhein).
+//
+// LIMITS (jaan boojh kar, code mein bhi likhe hain):
+// - Google se login karne walon ka koi password nahi hota, is liye
+//   unke liye is device par aik random Appwrite password banakar
+//   save kiya jata hai. Agar wohi Google user doosre phone par login
+//   kare to wahan uska Appwrite account pehle se bana hoga aur
+//   password maloom nahi hoga — us waqt Appwrite session nahi banega
+//   aur order ke liye email/password se login karna parega.
+// - Firebase password reset karne se Appwrite password NAHI badalta.
+//   Pehle se bana hua Appwrite session chalta rehta hai; naya session
+//   (naya phone / logout ke baad) tabhi banega jab purana Appwrite
+//   password yaad ho. Zaroorat pare to admin Appwrite console
+//   (Auth -> Users) se us user ka password reset kar sakta hai.
+
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:appwrite/appwrite.dart';
+import 'package:flutter/foundation.dart';
+import 'package:get_storage/get_storage.dart';
+import 'package:grocery_app/core/services/appwrite_service.dart';
+import 'package:grocery_app/core/services/credentials_storage.dart';
+
+class AppwriteAuthService {
+  static final _box = GetStorage('appwrite_auth');
+
+  static const _keyUserId = 'appwrite_user_id';
+  static const _keyGooglePassword = 'google_appwrite_password';
+
+  // Sirf casual reading se bachne ke liye XOR obfuscation hai —
+  // ye encryption NAHI hai (CredentialsStorage wala tareeqa).
+  static const _xorKey = r'appwr1te-s3ssion-k3y';
+
+  static String? _cachedUserId;
+  static Future<String?>? _restoreInFlight;
+
+  /// Abhi ke Appwrite (email) user ki ID, ya null agar session
+  /// anonymous hai ya koi session nahi. YEHI id orders mein
+  /// `userId` aur `user:` permissions ke liye istemal hoti hai —
+  /// har jagah ek hi source, kahin alag logic nahi.
+  static String? get currentUserId {
+    _cachedUserId ??= _box.read<String>(_keyUserId);
+    return _cachedUserId;
+  }
+
+  static bool get hasEmailSession => currentUserId != null;
+
+  static void _cacheUserId(String? id) {
+    _cachedUserId = id;
+    if (id == null) {
+      _box.remove(_keyUserId);
+    } else {
+      _box.write(_keyUserId, id);
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // RESTORE — app start par purana session wapas lao
+  // ─────────────────────────────────────────────────────────────
+  /// SDK mein save hue session se user lao. Anonymous session ho
+  /// (startup par banta hai) to uski ID orders ke liye bekaar hai —
+  /// anonymous user ka email khali hota hai, is liye null return
+  /// hota hai. Aik hi waqt par do restore calls hon to aik hi
+  /// network call hoti hai.
+  static Future<String?> restoreSession() {
+    if (_cachedUserId != null) return Future.value(_cachedUserId);
+    _restoreInFlight ??=
+        _restoreSessionImpl().whenComplete(() => _restoreInFlight = null);
+    return _restoreInFlight!;
+  }
+
+  static Future<String?> _restoreSessionImpl() async {
+    try {
+      await AppwriteService.ensureReady();
+      final user = await AppwriteService.account.get();
+      if (user.email.isEmpty) {
+        // Anonymous guest session — orders ke liye kaam ka nahi.
+        _cacheUserId(null);
+        return null;
+      }
+      _cacheUserId(user.$id);
+      return user.$id;
+    } catch (e) {
+      _cacheUserId(null);
+      return null;
+    }
+  }
+
+  /// Pehle se Firebase mein logged-in user ke liye Appwrite
+  /// session tayyar karo (order / order history se pehle call hota
+  /// hai). Pehle restore try karta hai, phir Remember Me se save
+  /// hue credentials se dobara sign-in karta hai. Kuch na mile to
+  /// null — caller saaf message dikha kar order rok deta hai.
+  static Future<String?> ensureSessionForCurrentUser({
+    required String? firebaseEmail,
+  }) async {
+    final restored = await restoreSession();
+    if (restored != null) return restored;
+
+    final saved = CredentialsStorage.getSaved();
+    if (saved != null) {
+      final email = saved['email'] ?? '';
+      final password = saved['password'] ?? '';
+      // Save hue credentials kisi aur user ke hon to unse Appwrite
+      // session bana kar ghalat user ke naam par order kabhi na bane.
+      if (email.isNotEmpty &&
+          password.isNotEmpty &&
+          (firebaseEmail == null || email == firebaseEmail)) {
+        final ok = await signInWithEmail(
+          email: email,
+          password: password,
+        );
+        if (ok) return currentUserId;
+      }
+    }
+    return null;
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // EMAIL / PASSWORD — Firebase login/signup ke saath
+  // ─────────────────────────────────────────────────────────────
+  /// Firebase email login ke baad call karo. Pehle current session
+  /// (aam taur par anonymous guest session) delete karta hai, phir
+  /// email session banata hai. Purane Firebase user ka Appwrite
+  /// account na bana ho to account bana kar phir session banata hai.
+  /// Kabhi throw NAHI karta — na ban sake to false.
+  static Future<bool> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      await AppwriteService.ensureReady();
+      await _dropCurrentSession();
+
+      try {
+        final session =
+            await AppwriteService.account.createEmailPasswordSession(
+          email: email,
+          password: password,
+        );
+        _cacheUserId(session.userId);
+        debugPrint('✅ Appwrite session ban gaya: ${session.userId}');
+        return true;
+      } on AppwriteException catch (e) {
+        if (e.code == 401) {
+          // Ghalat password NAHI — aksar matlab ye hai ke is user ka
+          // Appwrite account abhi tak bana hi nahi (purana Firebase
+          // user). Account banao, phir session banao.
+          try {
+            await AppwriteService.account.create(
+              userId: ID.unique(),
+              email: email,
+              password: password,
+            );
+            final session = await AppwriteService.account
+                .createEmailPasswordSession(
+              email: email,
+              password: password,
+            );
+            _cacheUserId(session.userId);
+            debugPrint(
+              '✅ Appwrite account + session ban gaya: '
+              '${session.userId}',
+            );
+            return true;
+          } on AppwriteException catch (e2) {
+            debugPrint(
+              '❌ Appwrite account nahi ban saka: '
+              '${e2.code} ${e2.message}',
+            );
+          }
+        } else {
+          debugPrint(
+            '❌ Appwrite session nahi bana: ${e.code} ${e.message}',
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('❌ Appwrite sign-in error: $e');
+    }
+
+    // Session na bana to guest browsing waisi hi rahe — products
+    // dekhna band na ho.
+    await _ensureAnonymousSession();
+    return false;
+  }
+
+  /// Firebase signup ke baad call karo — sirf Appwrite account
+  /// banata hai, session NAHI (user foran baad login karta hai to
+  /// wahan session banta hai). Account pehle se ho (409) to theek
+  /// hai. Kabhi throw NAHI karta.
+  static Future<bool> createAccount({
+    required String email,
+    required String password,
+    String? name,
+  }) async {
+    try {
+      await AppwriteService.ensureReady();
+      await AppwriteService.account.create(
+        userId: ID.unique(),
+        email: email,
+        password: password,
+        name: name ?? '',
+      );
+      debugPrint('✅ Appwrite account ban gaya: $email');
+      return true;
+    } on AppwriteException catch (e) {
+      if (e.code == 409) return true; // account pehle se maujood hai
+      debugPrint(
+        '❌ Appwrite account nahi bana: ${e.code} ${e.message}',
+      );
+      return false;
+    } catch (e) {
+      debugPrint('❌ Appwrite create-account error: $e');
+      return false;
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // GOOGLE — password nahi hota, is liye device par random
+  // password se Appwrite account banta hai (upar LIMITS dekhein)
+  // ─────────────────────────────────────────────────────────────
+  static Future<bool> signInWithGoogle({
+    required String email,
+    String? name,
+  }) async {
+    if (email.isEmpty) return false;
+    try {
+      await AppwriteService.ensureReady();
+
+      // 1) Is device par pehle save kiya gaya random password.
+      final savedPassword = _readGooglePassword();
+      if (savedPassword != null) {
+        await _dropCurrentSession();
+        try {
+          final session = await AppwriteService.account
+              .createEmailPasswordSession(
+            email: email,
+            password: savedPassword,
+          );
+          _cacheUserId(session.userId);
+          return true;
+        } on AppwriteException catch (_) {
+          // Neeche naya account banane ki koshish karo (409 aaye to
+          // matlab account doosre device par ban chuka hai — phir
+          // session nahi ban sakta, false return hoga).
+        }
+      }
+
+      // 2) Naya random password se Appwrite account + session.
+      final password = _randomPassword();
+      try {
+        await AppwriteService.account.create(
+          userId: ID.unique(),
+          email: email,
+          password: password,
+          name: name ?? '',
+        );
+        _saveGooglePassword(password);
+        final session =
+            await AppwriteService.account.createEmailPasswordSession(
+          email: email,
+          password: password,
+        );
+        _cacheUserId(session.userId);
+        debugPrint('✅ Google user ka Appwrite session ban gaya');
+        return true;
+      } on AppwriteException catch (e) {
+        debugPrint(
+          '❌ Google user ka Appwrite session nahi bana: '
+          '${e.code} ${e.message}',
+        );
+      }
+    } catch (e) {
+      debugPrint('❌ Appwrite Google sign-in error: $e');
+    }
+    await _ensureAnonymousSession();
+    return false;
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // SIGN OUT / DELETE ACCOUNT
+  // ─────────────────────────────────────────────────────────────
+  /// Firebase logout ke saath call karo: Appwrite session delete,
+  /// cache saaf, aur guest browsing ke liye anonymous session
+  /// wapas banao — taaki isi phone par agla user pehle user ke
+  /// Appwrite session se uske orders na dekh sake.
+  static Future<void> signOut() async {
+    try {
+      await AppwriteService.ensureReady();
+      await _dropCurrentSession();
+    } catch (_) {}
+    _cacheUserId(null);
+    await _ensureAnonymousSession();
+  }
+
+  /// Account delete karne par call karo (orders delete karne KE
+  /// BAAD — delete ke liye session chahiye hota hai). Best-effort:
+  /// na ho sake to bhi Firebase account delete hone se nahi rukta.
+  static Future<void> deleteAccount() async {
+    try {
+      await AppwriteService.ensureReady();
+      await AppwriteService.account.delete();
+    } catch (e) {
+      debugPrint('⚠️ Appwrite account delete nahi hua: $e');
+    }
+    _cacheUserId(null);
+    _box.remove(_keyGooglePassword);
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // HELPERS
+  // ─────────────────────────────────────────────────────────────
+  /// Current session (aam taur par anonymous) delete karo, taaki
+  /// email session banate waqt SDK purani session par na rahe.
+  /// Session na ho to 401 aata hai — wo theek hai, ignore karo.
+  static Future<void> _dropCurrentSession() async {
+    try {
+      await AppwriteService.account.deleteSession(
+        sessionId: 'current',
+      );
+    } catch (_) {}
+  }
+
+  /// Agar koi session na ho to anonymous guest session banao —
+  /// products dekhne ke liye session chahiye hota hai.
+  static Future<void> _ensureAnonymousSession() async {
+    try {
+      await AppwriteService.account.getSession(sessionId: 'current');
+    } catch (_) {
+      try {
+        await AppwriteService.account.createAnonymousSession();
+      } catch (_) {}
+    }
+  }
+
+  static String _randomPassword() {
+    const chars =
+        'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#%^*';
+    final rand = Random.secure();
+    return List.generate(
+      32,
+      (_) => chars[rand.nextInt(chars.length)],
+    ).join();
+  }
+
+  static void _saveGooglePassword(String password) {
+    _box.write(_keyGooglePassword, _obfuscate(password));
+  }
+
+  static String? _readGooglePassword() {
+    final raw = _box.read<String>(_keyGooglePassword);
+    if (raw == null || raw.isEmpty) return null;
+    final value = _deobfuscate(raw);
+    return value.isEmpty ? null : value;
+  }
+
+  static String _obfuscate(String input) {
+    final keyBytes = utf8.encode(_xorKey);
+    final inputBytes = utf8.encode(input);
+    final result = List<int>.generate(
+      inputBytes.length,
+      (i) => inputBytes[i] ^ keyBytes[i % keyBytes.length],
+    );
+    return base64.encode(result);
+  }
+
+  static String _deobfuscate(String input) {
+    try {
+      final keyBytes = utf8.encode(_xorKey);
+      final inputBytes = base64.decode(input);
+      final result = List<int>.generate(
+        inputBytes.length,
+        (i) => inputBytes[i] ^ keyBytes[i % keyBytes.length],
+      );
+      return utf8.decode(result);
+    } catch (_) {
+      return '';
+    }
+  }
+}
