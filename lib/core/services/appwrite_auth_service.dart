@@ -30,8 +30,12 @@
 //   unke liye is device par aik random Appwrite password banakar
 //   save kiya jata hai. Agar wohi Google user doosre phone par login
 //   kare to wahan uska Appwrite account pehle se bana hoga aur
-//   password maloom nahi hoga — us waqt Appwrite session nahi banega
-//   aur order ke liye email/password se login karna parega.
+//   password maloom nahi hoga.
+//   FIX 21 (muse branch): us waqt Appwrite session banane ki bajaye
+//   khud-ba-khud recovery email bhej di jati hai — user email wale
+//   link se app mein naya password lagata hai (completeRecovery),
+//   purana account aur uski history waisi hi rehti hai, account
+//   delete nahi hota aur naya account nahi banta.
 // - Firebase password reset karne se Appwrite password NAHI badalta.
 //   Pehle se bana hua Appwrite session chalta rehta hai; naya session
 //   (naya phone / logout ke baad) tabhi banega jab purana Appwrite
@@ -67,11 +71,63 @@ enum AppwritePasswordChange {
   failed,
 }
 
+/// Google login ke baad Appwrite session ka natija (Fix 21).
+enum GoogleAppwriteResult {
+  /// Session ban gaya — order/history chalenge.
+  sessionOk,
+
+  /// Account pehle se bana hua tha aur is device par password
+  /// save nahi tha — recovery email bhej di gayi hai, user ko
+  /// email mein link par click karna hai.
+  recoverySent,
+
+  /// Session nahi bana aur recovery email bhi nahi bheji ja saki.
+  failed,
+}
+
+/// Appwrite password recovery (Fix 21) mukammal karne ka natija.
+class RecoveryCompletion {
+  /// Appwrite password badal gaya (aur session banane ki koshish
+  /// ki gayi — email maloom ho to foran, warna agli login par
+  /// save hue password se).
+  final bool ok;
+
+  /// Link ghalat ya expire ho gaya (1 ghanta) — dobara email bhejo.
+  final bool invalidLink;
+
+  /// Firebase ka password bhi naye par sync hua ya nahi (email
+  /// users ke liye; Google users ke liye hamesha true — un ka
+  /// Firebase password hota hi nahi).
+  final bool firebaseSynced;
+
+  const RecoveryCompletion({
+    required this.ok,
+    required this.invalidLink,
+    required this.firebaseSynced,
+  });
+}
+
 class AppwriteAuthService {
   static final _box = GetStorage('appwrite_auth');
 
   static const _keyUserId = 'appwrite_user_id';
   static const _keyGooglePassword = 'google_appwrite_password';
+
+  /// Recovery se badla hua Appwrite password (Firebase password se
+  /// alag ho gaya ho to bhi) — signInWithEmail / ensureSession mein
+  /// fallback ke liye (Fix 21). Sirf casual reading se bachne ke
+  /// liye XOR obfuscation hai — ye encryption NAHI hai.
+  static const _keyAppwritePassword = 'appwrite_password';
+
+  /// Recovery email wala link kis scheme par app kholta hai.
+  /// Appwrite ko createRecovery mein yehi URL diya jata hai.
+  /// Live test se verify (2026-12-06): Appwrite ne is URL ko
+  /// accept kiya (createRecovery → 201).
+  static String get recoveryScheme =>
+      'appwrite-callback-${AppwriteService.projectId}';
+
+  /// Recovery link: scheme://reset-password?userId=...&secret=...
+  static String get recoveryUrl => '$recoveryScheme://reset-password';
 
   // Sirf casual reading se bachne ke liye XOR obfuscation hai —
   // ye encryption NAHI hai (CredentialsStorage wala tareeqa).
@@ -159,6 +215,28 @@ class AppwriteAuthService {
         if (ok) return currentUserId;
       }
     }
+
+    if (firebaseEmail == null || firebaseEmail.isEmpty) return null;
+
+    // FIX 21: recovery se badla hua Appwrite password (Firebase se
+    // alag ho gaya ho) — is se bhi session banao, warna har login
+    // par order ruk jayega.
+    final appwritePw = _readAppwritePassword();
+    if (appwritePw != null && appwritePw.isNotEmpty) {
+      final ok = await signInWithEmail(
+        email: firebaseEmail,
+        password: appwritePw,
+      );
+      if (ok) return currentUserId;
+    }
+
+    // FIX 21: Google user ka is device par save hua random password
+    // (recovery ke baad bhi yehi kaam aata hai). Recovery email
+    // yahan se NAHI bhejta — login par pehle hi bhej di gayi hogi.
+    if (await _trySavedGooglePassword(firebaseEmail)) {
+      return currentUserId;
+    }
+
     return null;
   }
 
@@ -189,6 +267,28 @@ class AppwriteAuthService {
         return true;
       } on AppwriteException catch (e) {
         if (e.code == 401) {
+          // FIX 21: pehle recovery se badla hua Appwrite password
+          // try karo — Firebase password se alag ho gaya ho to
+          // session isi se banega (account banane ki zaroorat nahi).
+          final savedAppwritePw = _readAppwritePassword();
+          if (savedAppwritePw != null &&
+              savedAppwritePw.isNotEmpty &&
+              savedAppwritePw != password) {
+            try {
+              final retrySession = await AppwriteService.account
+                  .createEmailPasswordSession(
+                email: email,
+                password: savedAppwritePw,
+              );
+              _cacheUserId(retrySession.userId);
+              debugPrint(
+                '✅ Appwrite session (saved password) ban gaya',
+              );
+              return true;
+            } on AppwriteException catch (_) {
+              // Neeche account banane ki koshish karo.
+            }
+          }
           // Ghalat password NAHI — aksar matlab ye hai ke is user ka
           // Appwrite account abhi tak bana hi nahi (purana Firebase
           // user). Account banao, phir session banao.
@@ -281,12 +381,12 @@ class AppwriteAuthService {
   ///    password ek dafa mang kar dobara try karta hai. Kabhi throw
   ///    NAHI karta.
   ///
-  /// NOTE: Appwrite ki recovery email (createRecovery) yahan istemal
-  /// NAHI ki — us ke liye aik hosted reset page chahiye hota hai
-  /// (email wale link par click kar ke naya password wahan lagta
-  /// hai), aur is app ka koi web reset page nahi hai. Jis user ko
-  /// purana Appwrite password bilkul yaad na ho, us ka password
-  /// admin Appwrite console (Auth -> Users) se reset kar sakta hai.
+  /// NOTE: jis user ko purana Appwrite password bilkul yaad na ho,
+  /// us ke liye FIX 21 recovery flow hai — sendRecoveryEmail se
+  /// email jati hai, link se app khulti hai aur completeRecovery
+  /// se naya password lagta hai (hosted reset page ki zaroorat
+  /// nahi, deep link hi kaafi hai). Admin Appwrite console
+  /// (Auth -> Users) se bhi password reset kar sakta hai.
   static Future<AppwritePasswordChange> changePassword({
     required String newPassword,
     String? oldPassword,
@@ -345,6 +445,9 @@ class AppwriteAuthService {
   /// Google wale random password ko naya password bana do, aur
   /// Remember Me wale ko AuthController update karta hai.
   static void _afterPasswordChanged(String newPassword) {
+    // FIX 21: recovery wala fallback bhi naye password par, warna
+    // agli login par purana Appwrite password try hoga.
+    _saveAppwritePassword(newPassword);
     if (_readGooglePassword() != null) {
       _saveGooglePassword(newPassword);
     }
@@ -367,31 +470,17 @@ class AppwriteAuthService {
   // GOOGLE — password nahi hota, is liye device par random
   // password se Appwrite account banta hai (upar LIMITS dekhein)
   // ─────────────────────────────────────────────────────────────
-  static Future<bool> signInWithGoogle({
+  static Future<GoogleAppwriteResult> signInWithGoogle({
     required String email,
     String? name,
   }) async {
-    if (email.isEmpty) return false;
+    if (email.isEmpty) return GoogleAppwriteResult.failed;
     try {
       await AppwriteService.ensureReady();
 
       // 1) Is device par pehle save kiya gaya random password.
-      final savedPassword = _readGooglePassword();
-      if (savedPassword != null) {
-        await _dropCurrentSession();
-        try {
-          final session = await AppwriteService.account
-              .createEmailPasswordSession(
-            email: email,
-            password: savedPassword,
-          );
-          _cacheUserId(session.userId);
-          return true;
-        } on AppwriteException catch (_) {
-          // Neeche naya account banane ki koshish karo (409 aaye to
-          // matlab account doosre device par ban chuka hai — phir
-          // session nahi ban sakta, false return hoga).
-        }
+      if (await _trySavedGooglePassword(email)) {
+        return GoogleAppwriteResult.sessionOk;
       }
 
       // 2) Naya random password se Appwrite account + session.
@@ -411,18 +500,173 @@ class AppwriteAuthService {
         );
         _cacheUserId(session.userId);
         debugPrint('✅ Google user ka Appwrite session ban gaya');
-        return true;
+        return GoogleAppwriteResult.sessionOk;
       } on AppwriteException catch (e) {
         debugPrint(
           '❌ Google user ka Appwrite session nahi bana: '
           '${e.code} ${e.message}',
         );
+        if (e.code == 409) {
+          // FIX 21: account pehle se bana hua hai (doosra phone /
+          // dobara install) aur is device par password save nahi —
+          // khud-ba-khud recovery email bhej do. User email wale
+          // link se app mein naya password lagayega, purana account
+          // aur uski history waisi hi rahegi. Account delete MAT
+          // karo, naya account MAT banao.
+          final sent = await sendRecoveryEmail(email);
+          return sent
+              ? GoogleAppwriteResult.recoverySent
+              : GoogleAppwriteResult.failed;
+        }
       }
     } catch (e) {
       debugPrint('❌ Appwrite Google sign-in error: $e');
     }
     await _ensureAnonymousSession();
-    return false;
+    return GoogleAppwriteResult.failed;
+  }
+
+  /// Sirf is device par save hue Google password se session banao
+  /// (recovery email NAHI bhejta) — signInWithGoogle aur
+  /// ensureSessionForCurrentUser dono isi ko call karte hain.
+  static Future<bool> _trySavedGooglePassword(String email) async {
+    final savedPassword = _readGooglePassword();
+    if (savedPassword == null) return false;
+    try {
+      await AppwriteService.ensureReady();
+      await _dropCurrentSession();
+      final session = await AppwriteService.account
+          .createEmailPasswordSession(
+        email: email,
+        password: savedPassword,
+      );
+      _cacheUserId(session.userId);
+      return true;
+    } on AppwriteException catch (_) {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // PASSWORD RECOVERY — Fix 21 (muse branch)
+  // ─────────────────────────────────────────────────────────────
+  /// Recovery email bhejo. Appwrite user ko email bhejta hai jis
+  /// mein link hota hai: recoveryUrl + ?userId=...&secret=...
+  /// (expire 1 ghanta). Link par click karne se app khulti hai
+  /// (deep link — AndroidManifest / Info.plist mein scheme
+  /// registered hai) aur reset-password screen par userId/secret
+  /// milte hain. Kabhi throw NAHI karta.
+  ///
+  /// NOTE: ghalat / na-maujood email par bhi Appwrite 201 deta hai
+  /// (account enumeration se bachne ke liye) — is liye `true` ka
+  /// matlab sirf "request bhej di gayi" hai, email aana user ke
+  /// account par depend karta hai.
+  static Future<bool> sendRecoveryEmail(String email) async {
+    if (email.trim().isEmpty) return false;
+    try {
+      await AppwriteService.ensureReady();
+      await AppwriteService.account.createRecovery(
+        email: email.trim(),
+        url: recoveryUrl,
+      );
+      debugPrint('✅ Appwrite recovery email bhej di: $email');
+      return true;
+    } on AppwriteException catch (e) {
+      debugPrint(
+        '❌ Appwrite recovery email nahi bheji: '
+        '${e.code} ${e.message}',
+      );
+      return false;
+    } catch (e) {
+      debugPrint('❌ Appwrite recovery email error: $e');
+      return false;
+    }
+  }
+
+  /// Email wale link se aaye userId + secret se naya password
+  /// lagao, naya password save karo, aur foran session banao —
+  /// user ko dobara login nahi karna pare.
+  ///
+  /// - `email` mile (Firebase se logged-in user) to session foran
+  ///   ban jata hai; na mile to password badal kar save ho jata hai
+  ///   aur agli login / ensureSession par save hue password se
+  ///   session ban jata hai.
+  /// - Firebase ka password yahan NAHI badalta — wo AuthController
+  ///   karta hai (completeAppwriteRecovery), taaki dono sync rahein.
+  /// - Link expire (1 ghanta) ya ghalat ho to invalidLink=true —
+  ///   caller dobara email bhej sakta hai. Kabhi throw NAHI karta.
+  static Future<RecoveryCompletion> completeRecovery({
+    required String userId,
+    required String secret,
+    required String newPassword,
+    String? email,
+  }) async {
+    const invalid = RecoveryCompletion(
+      ok: false,
+      invalidLink: true,
+      firebaseSynced: false,
+    );
+    if (userId.trim().isEmpty || secret.trim().isEmpty) {
+      return invalid;
+    }
+    try {
+      await AppwriteService.ensureReady();
+      await AppwriteService.account.updateRecovery(
+        userId: userId.trim(),
+        secret: secret.trim(),
+        password: newPassword,
+      );
+    } on AppwriteException catch (e) {
+      debugPrint(
+        '❌ Appwrite recovery mukammal nahi hui: '
+        '${e.code} ${e.message}',
+      );
+      return invalid;
+    } catch (e) {
+      debugPrint('❌ Appwrite recovery error: $e');
+      return const RecoveryCompletion(
+        ok: false,
+        invalidLink: false,
+        firebaseSynced: false,
+      );
+    }
+
+    // Password badal gaya — naya password save karo taaki agli
+    // dafa session isi se bane (Google wala random bhi, agar ho).
+    _saveAppwritePassword(newPassword);
+    if (_readGooglePassword() != null) {
+      _saveGooglePassword(newPassword);
+    }
+
+    // Foran session banao (email maloom ho to) — user ko dobara
+    // login nahi karna pare.
+    if (email != null && email.trim().isNotEmpty) {
+      try {
+        await _dropCurrentSession();
+        final session = await AppwriteService.account
+            .createEmailPasswordSession(
+          email: email.trim(),
+          password: newPassword,
+        );
+        _cacheUserId(session.userId);
+        debugPrint('✅ Recovery ke baad Appwrite session ban gaya');
+      } catch (e) {
+        // Password badal gaya hai aur save bhi ho gaya — session
+        // agli login / ensureSession par save hue password se ban
+        // jayega, is liye ok hi return karo.
+        debugPrint(
+          '⚠️ Recovery ke baad session foran nahi bana: $e',
+        );
+      }
+    }
+
+    return const RecoveryCompletion(
+      ok: true,
+      invalidLink: false,
+      firebaseSynced: false,
+    );
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -506,6 +750,21 @@ class AppwriteAuthService {
 
   static String? _readGooglePassword() {
     final raw = _box.read<String>(_keyGooglePassword);
+    if (raw == null || raw.isEmpty) return null;
+    final value = _deobfuscate(raw);
+    return value.isEmpty ? null : value;
+  }
+
+  /// Recovery / Change Password se badla hua Appwrite password
+  /// save karo — signInWithEmail / ensureSession mein fallback
+  /// ke liye (Fix 21). Google wale password se alag key hai,
+  /// taaki dono kabhi mix na hon.
+  static void _saveAppwritePassword(String password) {
+    _box.write(_keyAppwritePassword, _obfuscate(password));
+  }
+
+  static String? _readAppwritePassword() {
+    final raw = _box.read<String>(_keyAppwritePassword);
     if (raw == null || raw.isEmpty) return null;
     final value = _deobfuscate(raw);
     return value.isEmpty ? null : value;

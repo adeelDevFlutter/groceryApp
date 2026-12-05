@@ -232,6 +232,19 @@ const Map<String, String> enUs = {
   'change_password_old_label': 'Old Password',
   'change_password_not_logged_in': 'Please log in first to change your password.',
 
+  // ── PASSWORD RECOVERY (Fix 21, muse branch) ───────────────
+  'recovery_email_sent_title': 'Check Your Email',
+  'recovery_email_sent_message': 'We sent you a password reset email. Please open it and tap the link — the app will open and you can set a new password.',
+  'reset_password_title': 'Set a New Password',
+  'reset_password_guide': 'Set a new password from the link in your email. It updates your ordering password at once, so your orders can go through again.',
+  'reset_password_button': 'Set New Password',
+  'reset_password_success': 'Your password has been reset. You can order now.',
+  'reset_password_invalid': 'This reset link is invalid or has expired (links work for 1 hour). Please request a new email.',
+  'reset_password_failed': 'Password could not be reset. Please try again.',
+  'reset_password_resend': 'Send the email again',
+  'reset_password_resent': 'Email sent again. Please check your inbox.',
+  'reset_password_firebase_note': 'Your ordering password is updated, but your login password could not be updated this time. You can sync it later from Change Password.',
+
   // ── PROFILE ───────────────────────────────────────────
   'profile':            'Profile',
   'my_profile':         'My Profile',
@@ -652,6 +665,8 @@ const Map<String, String> enUs = {
 
 'faq_q11': 'My order is not going through. What should I do?',
 'faq_a11': 'Open the drawer and tap "Change Password". Set a new password — it updates both your login and ordering passwords at once. Then try placing your order again.',
+'faq_q12': 'I signed in with Google and my order is not going through. What should I do?',
+'faq_a12': 'When you signed in with Google, the app sent a password reset email to you. Open that email and tap the link — the app will open and you can set a new password. After that, try placing your order again.',
 
 
 // ── RATE US ──────────────────────────────────────────────

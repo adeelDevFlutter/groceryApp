@@ -340,6 +340,91 @@ class AuthController extends GetxController {
   }
 
   // ─────────────────────────────────────────────────────────────
+  // PASSWORD RECOVERY — Fix 21 (muse branch)
+  // ─────────────────────────────────────────────────────────────
+  /// Recovery email dobara bhejo (reset screen se "dobara bhejein").
+  /// Kabhi throw NAHI karta.
+  Future<bool> resendAppwriteRecoveryEmail(String email) =>
+      AppwriteAuthService.sendRecoveryEmail(email);
+
+  /// Email wale link se aaye userId/secret se Appwrite password
+  /// lagao (reset screen se call hota hai), aur Firebase ka
+  /// password bhi usi naye par sync karo taaki dono ek rahein.
+  ///
+  /// - Appwrite pehle (AppwriteAuthService.completeRecovery):
+  ///   password badalta hai, save hota hai, session ban jata hai.
+  /// - Phir Firebase (sirf email/password users): updatePassword
+  ///   best-effort hai — `requires-recent-login` aaye to Firebase
+  ///   purana hi rehta hai, lekin Appwrite session phir bhi chalta
+  ///   hai (save hue Appwrite password se agli login par bhi), aur
+  ///   natija `firebaseSynced: false` batata hai taaki screen user
+  ///   ko bata sake. Google users ke liye Firebase step hota hi
+  ///   nahi (un ka Firebase password hai hi nahi).
+  /// - Dono sync ho jayein to Remember Me credentials bhi naye
+  ///   password par update karo.
+  /// Kabhi throw NAHI karta — har natija result mein hai.
+  Future<RecoveryCompletion> completeAppwriteRecovery({
+    required String userId,
+    required String secret,
+    required String newPassword,
+  }) async {
+    final email = _user?.email;
+    final result = await AppwriteAuthService.completeRecovery(
+      userId: userId,
+      secret: secret,
+      newPassword: newPassword,
+      email: email,
+    );
+    if (!result.ok) return result;
+
+    final user = _user;
+    if (user == null || email == null) {
+      return const RecoveryCompletion(
+        ok: true,
+        invalidLink: false,
+        firebaseSynced: true,
+      );
+    }
+
+    final hasPasswordProvider = user.providerData.any(
+      (info) => info.providerId == 'password',
+    );
+    if (!hasPasswordProvider) {
+      // Google user — Firebase password hota hi nahi.
+      return const RecoveryCompletion(
+        ok: true,
+        invalidLink: false,
+        firebaseSynced: true,
+      );
+    }
+
+    try {
+      await user.updatePassword(newPassword);
+      final saved = CredentialsStorage.getSaved();
+      if (saved != null && saved['email'] == email) {
+        await CredentialsStorage.save(
+          email: email,
+          password: newPassword,
+        );
+      }
+      return const RecoveryCompletion(
+        ok: true,
+        invalidLink: false,
+        firebaseSynced: true,
+      );
+    } catch (e) {
+      debugPrint(
+        '⚠️ Recovery: Firebase password sync nahi hua: $e',
+      );
+      return const RecoveryCompletion(
+        ok: true,
+        invalidLink: false,
+        firebaseSynced: false,
+      );
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────
   // DELETE ACCOUNT
   // ─────────────────────────────────────────────────────────────
   Future<void> deleteAccount() async {
@@ -686,11 +771,22 @@ class AuthController extends GetxController {
       // FIX 15 (muse branch): Google user ke liye bhi Appwrite
       // session banao (device par random password se account
       // banta hai — AppwriteAuthService dekhein). Best-effort hai.
+      // FIX 21: account pehle se bana ho aur password is device
+      // par save na ho to recovery email bhej di jati hai — user
+      // ko batana zaroori hai, warna wo samjhega login ho gaya
+      // aur order karte waqt rok diya jayega.
       if (user.email != null && user.email!.isNotEmpty) {
-        await AppwriteAuthService.signInWithGoogle(
+        final appwriteResult =
+            await AppwriteAuthService.signInWithGoogle(
           email: user.email!,
           name: user.displayName,
         );
+        if (appwriteResult == GoogleAppwriteResult.recoverySent) {
+          WidgetHelpers.infoSnackbar(
+            'recovery_email_sent_title'.tr,
+            'recovery_email_sent_message'.tr,
+          );
+        }
       }
 
       _reloadProfile();
