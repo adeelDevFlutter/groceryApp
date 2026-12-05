@@ -12,6 +12,7 @@ import 'package:grocery_app/core/theme/app_bar_extension.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/data/models/order_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
+import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
 import 'package:grocery_app/data/reposetories/product_repository.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
 import 'package:grocery_app/widgets/appBackButton.dart';
@@ -374,52 +375,100 @@ class _OrderCardState extends State<_OrderCard> {
             ),
           ),
 
-          // ── ORDER ITEMS (unchanged) ──────────────────
+          // ── ORDER ITEMS ──────────────────────────────
+          //
+          // FIX 22 (muse branch): har item ki pehchan pehli
+          // nazar mein — saaf image, saaf naam, rate aur
+          // quantity. Pehle yahan raw Image.network tha (koi
+          // shimmer nahi, 404/khaali imageId par sirf 🛒 emoji)
+          // aur sirf subtotal dikhta tha — is liye Aadi ko
+          // image nazar hi nahi aati thi, khaas taur par purane
+          // orders mein jin ke items mein imageId save hi nahi
+          // hua tha. Ab: app ka standard AppNetworkImage
+          // (cart/product card wala hi — shimmer + retry),
+          // imageId pehle order ke saved data se, na mile to
+          // locally loaded product se (koi extra Appwrite
+          // query nahi, free tier), aur dono mein na ho to
+          // neutral placeholder (toota icon nahi).
           ...order.items.map((item) {
             final product = _findProduct(item.productId);
+
+            // Naam: pehle order ke saved data se (Urdu mode
+            // mein Urdu naam), phir live product se.
+            final savedName = item.displayName(isUrdu).trim();
+            final name = savedName.isNotEmpty
+                ? savedName
+                : (product?.displayName(isUrdu).trim().isNotEmpty ==
+                        true
+                    ? product!.displayName(isUrdu)
+                    : item.productName);
+
+            // Image: pehle order ke saved imageId se; purane
+            // orders mein imageId khaali ho to locally loaded
+            // product ki image — Appwrite par koi nayi query
+            // nahi lagti.
+            final imageId = item.imageId.trim().isNotEmpty
+                ? item.imageId.trim()
+                : (product?.imageId ?? '');
+
+            final unit = item.unit.trim();
 
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.network(
-                      AppwriteHelper.getImageUrl(item.imageId),
-                      width: 56,
-                      height: 56,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        width: 56,
-                        height: 56,
-                        color: AppColors.primary.withOpacity(0.1),
-                        child: const Center(
-                          child: Text(
-                            '🛒',
-                            style: TextStyle(fontSize: 24),
+                  imageId.isEmpty
+                      ? Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color:
+                                AppColors.primary.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
                           ),
+                          child: const Icon(
+                            Icons.image_outlined,
+                            color: Colors.grey,
+                            size: 26,
+                          ),
+                        )
+                      : AppNetworkImage(
+                          imageUrl:
+                              AppwriteHelper.getImageUrl(imageId),
+                          width: 56,
+                          height: 56,
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                      ),
-                    ),
-                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AppText(
-                          product?.displayName(isUrdu) ?? item.productName,
+                          name,
                           isBody: true,
                           fontWeight: FontWeight.w600,
                           color: theme.colorScheme.onSurface,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
+                        const SizedBox(height: 2),
                         AppText(
-                          'x${item.quantity}  ·  Rs ${item.subtotal.toStringAsFixed(0)}',
+                          'Rs ${item.price.toStringAsFixed(0)} × ${item.quantity}'
+                          '${unit.isNotEmpty ? '  ·  $unit' : ''}',
                           isCaption: true,
                           color: Colors.grey,
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(width: 8),
+                  AppText(
+                    'Rs ${item.subtotal.toStringAsFixed(0)}',
+                    isBody: true,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
                   ),
                 ],
               ),
