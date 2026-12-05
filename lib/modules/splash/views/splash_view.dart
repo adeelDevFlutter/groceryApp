@@ -734,24 +734,24 @@ class _SplashScreenState extends State<SplashView>
 
   void _setupAnimations() {
     _rotateCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1200));
+        vsync: this, duration: const Duration(milliseconds: 600));
     _rotateAnim = Tween<double>(begin: 0, end: 1.5 * 2 * pi).animate(
         CurvedAnimation(parent: _rotateCtrl, curve: Curves.easeInOut));
 
     _dropCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 700));
+        vsync: this, duration: const Duration(milliseconds: 400));
     _dropY = Tween<double>(begin: 0, end: 1).animate(
         CurvedAnimation(parent: _dropCtrl, curve: Curves.bounceOut));
     _dropX = Tween<double>(begin: 0, end: 1).animate(
         CurvedAnimation(parent: _dropCtrl, curve: Curves.easeOut));
 
     _rideCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 900));
+        vsync: this, duration: const Duration(milliseconds: 500));
     _rideX = Tween<double>(begin: 0, end: 1).animate(
         CurvedAnimation(parent: _rideCtrl, curve: Curves.easeIn));
 
     _smokeCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1000));
+        vsync: this, duration: const Duration(milliseconds: 500));
     _smokeOpacity = TweenSequence([
       TweenSequenceItem(tween: Tween<double>(begin: 0, end: 1), weight: 30),
       TweenSequenceItem(tween: Tween<double>(begin: 1, end: 0), weight: 70),
@@ -760,7 +760,7 @@ class _SplashScreenState extends State<SplashView>
         CurvedAnimation(parent: _smokeCtrl, curve: Curves.easeOut));
 
     _textCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 900));
+        vsync: this, duration: const Duration(milliseconds: 500));
     _textX = Tween<double>(begin: 1.5, end: 0).animate(
         CurvedAnimation(parent: _textCtrl, curve: Curves.elasticOut));
     _textOpacity = Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(
@@ -768,52 +768,43 @@ class _SplashScreenState extends State<SplashView>
         curve: const Interval(0, 0.4, curve: Curves.easeIn)));
 
     _taglineCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 600));
+        vsync: this, duration: const Duration(milliseconds: 300));
     _taglineOpacity = Tween<double>(begin: 0, end: 1).animate(
         CurvedAnimation(parent: _taglineCtrl, curve: Curves.easeIn));
   }
 
+  // FIX (muse branch): the old sequence awaited every animation
+  // one after another (300 + 1200 + 100 + 700 + 300 + 250 + 150
+  // + 700 + 200 ms) and then waited a fixed 1800 ms more —
+  // about 5-6 s on the splash screen. Now all animations run in
+  // parallel and the screen leaves after ~1.5 s total. No
+  // 1800 ms wait anymore.
   Future<void> _startSequence() async {
-    await Future.delayed(const Duration(milliseconds: 300));
-
-    await _rotateCtrl.forward();
-    await Future.delayed(const Duration(milliseconds: 100));
-
-    await _dropCtrl.forward();
-    await Future.delayed(const Duration(milliseconds: 300));
-
+    // All animations start together.
+    _rotateCtrl.forward();
+    _dropCtrl.forward();
     _rideCtrl.forward();
-    await Future.delayed(const Duration(milliseconds: 250));
-
     if (mounted) setState(() => _showSmoke = true);
     _smokeCtrl.forward();
-    await Future.delayed(const Duration(milliseconds: 150));
-
     if (mounted) setState(() => _showText = true);
     _textCtrl.forward();
-
-    await Future.delayed(const Duration(milliseconds: 700));
-    if (mounted) setState(() => _showBike = false);
-
-    await Future.delayed(const Duration(milliseconds: 200));
     _taglineCtrl.forward();
 
-    // await Future.delayed(const Duration(milliseconds: 1800));
-    // final route = AppEntryService.getInitialRoute();
-    // Get.offAllNamed(route);
+    // Total splash time ~1.5 s (longest animation is 600 ms).
+    await Future.delayed(const Duration(milliseconds: 1500));
+    if (!mounted) return;
+    setState(() => _showBike = false);
 
+    final language = Get.find<LanguageController>();
 
-    await Future.delayed(const Duration(milliseconds: 1800));
+    if (!language.hasSelectedLanguage) {
+      await LanguageDialog.show();
+    }
 
-final language = Get.find<LanguageController>();
+    if (!mounted) return;
+    final route = AppEntryService.getInitialRoute();
 
-if (!language.hasSelectedLanguage) {
-  await LanguageDialog.show();
-}
-
-final route = AppEntryService.getInitialRoute();
-
-Get.offAllNamed(route);
+    Get.offAllNamed(route);
   }
 
   @override

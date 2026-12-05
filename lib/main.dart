@@ -170,23 +170,28 @@ void main() async {
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  await Hive.initFlutter();
+  // FIX (muse branch): the three independent inits below used to
+  // run one after another before the first frame. They now run in
+  // parallel — Firebase, Hive and GetStorage do not depend on
+  // each other — so the app reaches runApp (and the splash
+  // screen) sooner. LocalDbService / ProductRepository still
+  // init before runApp on purpose: controllers need them the
+  // moment the home route loads.
+  await Future.wait([
+    Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    ),
+    Hive.initFlutter(),
+    GetStorage.init(),
+  ]);
 
   Hive.registerAdapter(ProductModelAdapter());
  
   
 
-  // ─────────────────────────────────────────────
-  // 4. GetStorage
-  //
-  // IMPORTANT:
-  // LanguageController uses GetStorage()
-  // therefore we initialize the DEFAULT box.
-  // ─────────────────────────────────────────────
-  await GetStorage.init();
+  // GetStorage was already initialised above (in the parallel
+  // Future.wait), so the default box is ready here.
+  // LanguageController uses GetStorage() and is created below.
 Get.put(
   ThemeController(),
   permanent: true,
