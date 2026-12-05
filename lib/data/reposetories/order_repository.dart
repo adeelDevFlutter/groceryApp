@@ -6,6 +6,38 @@ import 'package:grocery_app/core/services/appwrite_service.dart';
 import 'package:grocery_app/data/models/cart_model.dart';
 import 'package:grocery_app/data/models/order_model.dart';
 
+// ============================================================
+// ORDERS — SECURITY NOTES (zaroor padhein, merge se pehle)
+// ============================================================
+// 1. Har order sirf us user ka hota hai jisne order kiya ho:
+//    document permissions `read("user:<firebaseUid>")` /
+//    `write("user:<firebaseUid>")` lagti hain. `read("any")` /
+//    `write("any")` wapas MAT lao — us se koi bhi shakhs kisi ka
+//    bhi order dekh / badal sakta tha.
+// 2. Ye permissions tabhi asal mein enforce hongi jab Appwrite
+//    console mein `orders` collection par **Document Security ON**
+//    ho. Admin ko console mein ja kar ye karna hoga (neeche #4).
+// 3. Aik aur zaroori baat: is file ki HTTP calls mein sirf
+//    `X-Appwrite-Project` header jata hai, Appwrite session nahi.
+//    Document Security ON hone ke baad user-scoped document ko
+//    sirf usi user ka authenticated request padh sakega, is liye
+//    agla step ye hai ke in calls ke saath Appwrite session bheja
+//    jaye (Appwrite SDK ka Databases client, ya session cookie).
+//    Jab tak ye na ho, user-scoped permissions likhi to jayengi
+//    lekin unauthenticated read par Appwrite 401 de sakta hai —
+//    ye is fix ki maloom limitation hai, agle step mein theek hogi.
+// 4. ADMIN: orders dekhne ke liye admin ko app ka "any" istemal
+//    nahi karna — Appwrite console se ya API key wale server call
+//    se orders parhe jayenge. Console mein `orders` collection ki
+//    permissions mein admin role / API key ko read dena hoga.
+// 5. GUEST: guest checkout pehle se band hai — OrderController.
+//    placeOrder() mein `_user == null` ho to order nahi banta aur
+//    "Login Required" dikhaya jata hai. Is liye guest ke liye koi
+//    "any" permission nahi chahiye.
+// 6. Appwrite mein transaction nahi hota — stock decrement
+//    best-effort hai (decrementProductStock dekhein).
+// ============================================================
+
 class OrderRepository {
   Map<String, String> get _headers => {
     'X-Appwrite-Project': AppwriteService.projectId,
@@ -33,6 +65,11 @@ class OrderRepository {
       items.map((e) => {
         'productId':   e.product.id,
         'productName': e.product.name,
+        // Urdu naam + unit bhi bhejo taaki order history mein
+        // Urdu naam/unit dikhe (OrderItemModel.toMap mein ye
+        // fields maujood hain, pehle yahan nahi bheje jate the).
+        'productNameUr': e.product.nameUr,
+        'unit':          e.product.unit,
         'imageId':     e.product.imageId,
         'price':       e.product.price,
         'quantity':    e.quantity,
@@ -48,12 +85,15 @@ class OrderRepository {
     'totalAmount': totalAmount,
     'status':      'pending',
     'address':     address,
-    'note':        note,  
+    'note':        note,
     'items':       itemsJson,
   },
+  // Sirf order karne wala user — koi aur is order ko dekh ya
+  // badal nahi sakta. userId yahan Firebase UID hai (OrderController
+  // _user!.uid bhejta hai). "any" wapas mat lao.
   'permissions': [
-    'read("any")',   // ✅ valid
-    'write("any")',  // ✅ valid — covers create + update + delete
+    'read("user:$userId")',
+    'write("user:$userId")',
   ],
 });
 
@@ -69,51 +109,17 @@ class OrderRepository {
     return null;
   }
 
-// Future<List<OrderModel>> getOrdersByUser(String userId) async {
-//   // Try Appwrite 1.9.5 JSON array format
-//   final baseUrl =
-//     '${AppwriteService.endpoint}'
-//     '/databases/${AppwriteConstants.databaseId}'
-//     '/collections/${AppwriteConstants.ordersCollectionId}'
-//     '/documents';
-
-// final uri = Uri.parse(baseUrl).replace(
-//   queryParameters: {
-//     'queries[]': 'equal("userId","$userId")',
-//   },
-// );
-
-// print(uri.toString());
-
-// final request = http.Request('GET', uri);
-// request.headers.addAll(_headers);
-
-
-//   final streamedResponse = await request.send();
-//   final response = await http.Response.fromStream(streamedResponse);
-
-//   print('Get orders ${response.statusCode}: ${response.body}');
-
-//   if (response.statusCode == 200) {
-//     final json = jsonDecode(response.body) as Map<String, dynamic>;
-//     final docs = json['documents'] as List<dynamic>;
-//     final orders = docs
-//         .map((d) => OrderModel.fromMap(
-//               d as Map<String, dynamic>,
-//               d['\$id'] as String,
-//             ))
-//         .toList();
-//     orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-//     return orders;
-//   }
-
-//   // If still failing, fall back to fetching all and filtering client-side
-//   print('Query failed, falling back to client-side filter');
-//   return await _getAllOrdersAndFilter(userId);
-// }
-
-
-Future<List<OrderModel>> getOrdersByUser(String userId) async {
+/// Sirf is user ke apne orders — Appwrite par hi filter hota hai
+/// (userId + orderDesc $createdAt), saare orders download karke
+/// phone par filter karne wala tareeqa DELETE kar diya gaya hai.
+///
+/// Pagination: pehla page limit 20, agle pages ke liye offset =
+/// pehle se load hue orders ki tadad (OrderController.loadMoreOrders).
+Future<List<OrderModel>> getOrdersByUser(
+  String userId, {
+  int limit = 20,
+  int offset = 0,
+}) async {
   // ✅ Correct Appwrite 1.9.x format
   final uri = Uri.parse(
     '${AppwriteService.endpoint}'
@@ -124,11 +130,12 @@ Future<List<OrderModel>> getOrdersByUser(String userId) async {
     'queries[]': [
       jsonEncode({'method': 'equal',    'attribute': 'userId',      'values': [userId]}),
       jsonEncode({'method': 'orderDesc','attribute': '\$createdAt'}),
-      jsonEncode({'method': 'limit',    'values': [50]}),
+      jsonEncode({'method': 'limit',    'values': [limit]}),
+      jsonEncode({'method': 'offset',   'values': [offset]}),
     ],
   });
 
-  print('📦 Fetching orders for $userId');
+  print('📦 Fetching orders for $userId (limit $limit, offset $offset)');
 
   final response = await http.get(uri, headers: _headers);
   print('Orders status: ${response.statusCode}');
@@ -145,41 +152,10 @@ Future<List<OrderModel>> getOrdersByUser(String userId) async {
   return [];
 }
 
-// DELETE _getAllOrdersAndFilter entirely — security risk
-
-// Fallback — fetch all orders and filter by userId in Dart
-Future<List<OrderModel>> _getAllOrdersAndFilter(String userId) async {
-  final rawUrl =
-      '${AppwriteService.endpoint}'
-      '/databases/${AppwriteConstants.databaseId}'
-      '/collections/${AppwriteConstants.ordersCollectionId}'
-      '/documents';
-
-  final request = http.Request('GET', Uri.parse(Uri.encodeFull(rawUrl)));
-  request.headers.addAll(_headers);
-
-  final streamedResponse = await request.send();
-  final response = await http.Response.fromStream(streamedResponse);
-
-  print('Fallback orders ${response.statusCode}');
-
-  if (response.statusCode == 200) {
-    final json = jsonDecode(response.body) as Map<String, dynamic>;
-    final docs = json['documents'] as List<dynamic>;
-
-    final orders = docs
-        .where((d) => (d as Map<String, dynamic>)['userId'] == userId)
-        .map((d) => OrderModel.fromMap(
-              d as Map<String, dynamic>,
-              d['\$id'] as String,
-            ))
-        .toList();
-
-    orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-
-    print('Fallback found ${orders.length} orders for $userId');
-    return orders;
-  }
-  return [];
-}
+// NOTE: _getAllOrdersAndFilter() DELETE kar diya gaya hai.
+// Wo method saare orders download karke client-side filter karta
+// tha — code mein khud likha tha "security risk — delete".
+// Ab getOrdersByUser() hi istemal hota hai, jo Appwrite par hi
+// userId se filter karta hai, is liye koi caller purana method
+// istemal nahi karta.
 }
