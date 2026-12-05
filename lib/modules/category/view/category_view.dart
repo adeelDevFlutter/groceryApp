@@ -641,6 +641,19 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
   int _offset = 0;
   static const int _pageSize = ProductRepository.pageSize;
 
+  // Scroll controller for the product grid. Needed so we can
+  // tell whether the list can scroll at all: a 10-item list is
+  // shorter than the screen on many phones, so no scroll
+  // notification ever fires and the next page would never load
+  // (the old bug).
+  final ScrollController _scrollCtrl = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -686,6 +699,7 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
         _offset = products.length;
         _isOffline = products.isEmpty && !ctrl.isOnline;
       });
+      _maybeLoadMoreIfNoScroll();
     } catch (e) {
       debugPrint('❌ Category load error: $e');
       setState(() {
@@ -727,7 +741,25 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
       });
     } finally {
       setState(() => _isLoadingMore = false);
+      _maybeLoadMoreIfNoScroll();
     }
+  }
+
+  // If the loaded list is shorter than the screen, there is no
+  // scroll at all, so the scroll listener can never fire. In
+  // that case load the next page right away. This stops by
+  // itself: _loadMore sets _hasMore = false when a page comes
+  // back short or empty.
+  void _maybeLoadMoreIfNoScroll() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _isLoadingMore || !_hasMore || !ctrl.isOnline) {
+        return;
+      }
+      if (!_scrollCtrl.hasClients) return;
+      if (_scrollCtrl.position.maxScrollExtent <= 0) {
+        _loadMore();
+      }
+    });
   }
 
   void _openBrandFilter() {
@@ -961,15 +993,25 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
               child: NotificationListener<ScrollNotification>(
                 onNotification: (scrollInfo) {
                   if (!_isLoadingMore && ctrl.isOnline) {
-                    final threshold =
-                        scrollInfo.metrics.extentTotal * 0.8;
-                    if (scrollInfo.metrics.pixels >= threshold) {
+                    // FIX (muse branch): the old threshold used
+                    // extentTotal * 0.8. extentTotal is the
+                    // whole content height, so for a short
+                    // 10-item list the scroll position can never
+                    // reach it and the next page never loads.
+                    // maxScrollExtent is the furthest the list
+                    // can actually scroll to — load 200 px
+                    // before reaching it.
+                    final maxScroll =
+                        scrollInfo.metrics.maxScrollExtent;
+                    if (maxScroll > 0 &&
+                        scrollInfo.metrics.pixels >= maxScroll - 200) {
                       _loadMore();
                     }
                   }
                   return false;
                 },
                 child: GridView.builder(
+                  controller: _scrollCtrl,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                   physics: const BouncingScrollPhysics(),

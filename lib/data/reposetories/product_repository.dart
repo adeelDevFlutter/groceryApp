@@ -2085,12 +2085,16 @@ class ProductRepository {
   // CATEGORY - EXISTING METHOD
   // ============================================================
 
-  /// Existing category method kept for compatibility.
+  /// Category first page (pageSize = 10, kept on purpose —
+  /// Aadi wants 10-by-10 loading).
   ///
-  /// This intentionally returns only the first 10 products.
-  ///
-  /// For infinite scrolling/category pagination, use:
-  /// getCategoryProductsPage()
+  /// FIX (muse branch): the old version queried the wrong
+  /// Appwrite attribute ('categoryId' — no such attribute
+  /// exists, the real one is 'category'), so the remote call
+  /// always returned empty and only the 10-item Hive cache was
+  /// shown. It now delegates to getCategoryProductsPage(),
+  /// which uses the correct attribute and the same
+  /// pageSize/offset paging as the category page.
   Future<List<ProductModel>> getByCategory(
     String categoryId,
   ) async {
@@ -2098,35 +2102,12 @@ class ProductRepository {
       return [];
     }
 
-    try {
-      final uri = _buildUri(
-        queries: [
-          jsonEncode({
-            'method': 'equal',
-            'attribute': 'categoryId',
-            'values': [categoryId],
-          }),
-          jsonEncode({
-            'method': 'limit',
-            'values': [pageSize],
-          }),
-        ],
-      );
+    // First page, correct attribute, same paging as the
+    // category page (pageSize = 10, offset 0).
+    final remote = await getCategoryProductsPage(categoryId, 0);
 
-      final response = await http.get(
-        uri,
-        headers: _headers,
-      );
-
-      final remote = _parse(response);
-
-      if (remote.isNotEmpty) {
-        return remote;
-      }
-    } catch (e) {
-      debugPrint(
-        '⚠️ getByCategory error: $e',
-      );
+    if (remote.isNotEmpty) {
+      return remote;
     }
 
     // Preserve your existing offline behavior.
@@ -2135,6 +2116,7 @@ class ProductRepository {
         .where(
           (p) => p.categoryId == categoryId,
         )
+        .take(pageSize)
         .toList();
   }
 
