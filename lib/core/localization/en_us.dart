@@ -209,6 +209,26 @@ const Map<String, String> enUs = {
   'confirm_password_required': 'Please confirm your password',
   'passwords_do_not_match': 'Passwords do not match',
 
+  // ── CHANGE PASSWORD (Fix 18, muse branch) ──────────────────
+  'change_password': 'Change Password',
+  'change_password_guide': 'Your new password is set in both places at once — login and ordering. If your order is not going through, change your password here and try ordering again.',
+  'change_password_new': 'New Password',
+  'change_password_confirm': 'Confirm New Password',
+  'change_password_hint_new': 'At least 8 characters',
+  'change_password_required': 'Please enter a password',
+  'change_password_min_length': 'Password must be at least 8 characters',
+  'change_password_mismatch': 'Passwords do not match',
+  'change_password_button': 'Change Password',
+  'change_password_success': 'Password changed in both places. You can order now.',
+  'change_password_partial': 'Login password changed, but the ordering password could not be changed. Please try again with your old password, or contact support.',
+  'change_password_failed': 'Password could not be changed. Please try again.',
+  'change_password_reauth_title': 'Please Confirm It’s You',
+  'change_password_reauth_message': 'For security, please enter your current password once, then your new password will be set.',
+  'change_password_old_title': 'Old Password Needed',
+  'change_password_old_message': 'The ordering password could not be updated without your old password. Please enter your old password once.',
+  'change_password_old_label': 'Old Password',
+  'change_password_not_logged_in': 'Please log in first to change your password.',
+
   // ── PROFILE ───────────────────────────────────────────
   'profile':            'Profile',
   'my_profile':         'My Profile',
@@ -626,6 +646,9 @@ const Map<String, String> enUs = {
 
 'faq_q10': 'How do I contact customer support?',
 'faq_a10': 'You can reach us via email at groceryGhar.team@gmail.com or call us at +92 333 1727772. We are available 7 days a week.',
+
+'faq_q11': 'My order is not going through. What should I do?',
+'faq_a11': 'Open the drawer and tap "Change Password". Set a new password — it updates both your login and ordering passwords at once. Then try placing your order again.',
 
 
 // ── RATE US ──────────────────────────────────────────────

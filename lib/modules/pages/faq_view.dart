@@ -52,6 +52,10 @@ class FaqsView extends StatelessWidget {
       'q': 'faq_q10'.tr,
       'a': 'faq_a10'.tr,
     },
+    {
+      'q': 'faq_q11'.tr,
+      'a': 'faq_a11'.tr,
+    },
   ];
 
   @override
