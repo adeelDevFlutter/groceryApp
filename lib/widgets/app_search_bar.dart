@@ -1,4 +1,9 @@
-//search display twice because of initial and final results 
+// FIX (muse branch, search Fix 1): search fires ONCE per pause in
+// typing — only the 300ms-debounced controller listener below calls
+// widget.onChanged. The TextField's own onChanged used to fire
+// immediately on every keystroke AND the listener fired again after
+// the debounce, so every letter searched twice (double Appwrite
+// reads). Do NOT re-add onChanged to the TextField.
 import 'dart:async';
 import 'dart:math';
 
@@ -44,6 +49,11 @@ class _AppSearchBarState extends State<AppSearchBar>
   Timer? _debounceTimer;
   double _soundLevel = 0.0;
 
+  // Last text already sent to widget.onChanged. The debounced
+  // listener and the clear button can both fire for the same text;
+  // this stops the same query from searching twice.
+  String _lastFiredText = '';
+
   @override
   void initState() {
     super.initState();
@@ -61,11 +71,21 @@ class _AppSearchBarState extends State<AppSearchBar>
 
   void _handleTextChange() {
     if (mounted) setState(() {});
-    
+
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 300), () {
-      widget.onChanged?.call(_controller.text);
+      _fireChanged(_controller.text);
     });
+  }
+
+  /// Single place that reports a search query to the parent.
+  /// Fires only when the text actually changed, so the debounced
+  /// listener, the clear button and voice input can never cause
+  /// the same search to run twice.
+  void _fireChanged(String text) {
+    if (text == _lastFiredText) return;
+    _lastFiredText = text;
+    widget.onChanged?.call(text);
   }
 
   Future<void> _initSpeech() async {
@@ -189,10 +209,10 @@ class _AppSearchBarState extends State<AppSearchBar>
               TextPosition(offset: _controller.text.length),
             );
 
-            _debounceTimer?.cancel();
-            _debounceTimer = Timer(const Duration(milliseconds: 500), () {
-              widget.onChanged?.call(recognizedWords);
-            });
+            // No direct onChanged call here: setting
+            // _controller.text fires the listener above, which
+            // reports the words once after the 300ms debounce.
+            // Calling onChanged here too would search twice.
           }
 
           if (result.finalResult) {
@@ -267,7 +287,10 @@ class _AppSearchBarState extends State<AppSearchBar>
             controller: _controller,
             readOnly: widget.readOnly,
             onTap: widget.onTap,
-            onChanged: widget.onChanged,
+            // FIX (muse branch, search Fix 1): NO onChanged here.
+            // The debounced controller listener above is the only
+            // path that reports text changes — otherwise every
+            // keystroke searched twice (immediately + after 300ms).
             decoration: InputDecoration(
               hintText: _isListening ? 'Listening...' : widget.hintText,
               filled: true,
@@ -293,7 +316,10 @@ class _AppSearchBarState extends State<AppSearchBar>
                     GestureDetector(
                       onTap: () {
                         _controller.clear();
-                        widget.onChanged?.call('');
+                        // The listener will also fire for the
+                        // cleared text, but _fireChanged dedupes
+                        // it, so the empty search runs once.
+                        _fireChanged('');
                       },
                       child: const Icon(Icons.close_rounded),
                     ),
