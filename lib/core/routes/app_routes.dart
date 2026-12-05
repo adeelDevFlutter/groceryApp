@@ -14,6 +14,7 @@ static const productView = '/product-view';
 static const cart = '/cart';
 static const editProfile = '/edit-profile';
 static const changePassword = '/change-password';
+static const resetPassword = '/reset-password';
 static const rateUs = '/rate-us';
 static const about   = '/about';
 static const terms   = '/terms';

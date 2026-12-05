@@ -14,6 +14,7 @@ import 'package:grocery_app/core/routes/app_pages.dart';
 import 'package:grocery_app/core/routes/app_routes.dart';
 
 import 'package:grocery_app/core/services/appwrite_auth_service.dart';
+import 'package:grocery_app/core/services/appwrite_recovery_link_service.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/core/services/guest_mode_service.dart';
@@ -154,6 +155,11 @@ Future<void> _initBackgroundServices() async {
     // save hai), taaki order history bina dobara login ke dikhe.
     // Anonymous session ho to restoreSession() null deta hai.
     await AppwriteAuthService.restoreSession();
+
+    // FIX 21 (muse branch): password recovery deep link suno —
+    // email wale link par click karne se app khul kar reset
+    // password screen par le jati hai.
+    await AppwriteRecoveryLinkService.init();
   } catch (e) {
     debugPrint(
       '❌ Background initialization error: $e',

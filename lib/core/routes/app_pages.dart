@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/auth/bindings/auth_binding.dart';
 import 'package:grocery_app/modules/auth/views/login_view.dart';
+import 'package:grocery_app/modules/auth/views/reset_password_view.dart';
 import 'package:grocery_app/modules/auth/views/signup_view.dart';
 import 'package:grocery_app/modules/cart/binding/cart_binding.dart';
 import 'package:grocery_app/modules/cart/views/cart_view.dart';
@@ -116,6 +117,7 @@ GetPage(name: AppRoutes.allProducts,      page: () => const AllProductsView()),
 GetPage(name: AppRoutes.allCategories,    page: () => const AllCategoriesView()),
 GetPage(name: AppRoutes.editProfile, page: () => const EditProfileView()),
 GetPage(name: AppRoutes.changePassword, page: () => const ChangePasswordView()),
+GetPage(name: AppRoutes.resetPassword, page: () => const ResetPasswordView()),
 GetPage(name: AppRoutes.contactUs, page: () => const ContactUsView(),),
 
 
