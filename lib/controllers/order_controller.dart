@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
 import 'package:grocery_app/core/constants/widgetHelpers.dart';
+import 'package:grocery_app/core/services/appwrite_auth_service.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/data/models/cart_model.dart';
 import 'package:grocery_app/data/models/order_model.dart';
@@ -47,7 +48,25 @@ Future<void> loadOrders() async {
   update();
 
   try {
-    final result = await _repo.getOrdersByUser(_user!.uid);
+    // FIX 15 (muse branch): orders Appwrite user ID se aate hain
+    // (Firebase UID se NAHI — Appwrite `user:` permission sirf
+    // apni ID se match karta hai). Session na ho (purana login,
+    // logout ke baad) to pehle restore / Remember Me se dobara
+    // banane ki koshish karo; na bane to history khali dikhao,
+    // crash ya 401 loop nahi.
+    final appwriteUserId =
+        await AppwriteAuthService.ensureSessionForCurrentUser(
+      firebaseEmail: _user?.email,
+    );
+    if (appwriteUserId == null) {
+      orders = [];
+      hasMoreOrders = false;
+      isLoading = false;
+      update();
+      return;
+    }
+
+    final result = await _repo.getOrdersByUser(appwriteUserId);
     result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     orders = result;
     // Poora page (20) mila to agla page ho sakta hai.
@@ -73,8 +92,14 @@ Future<void> loadMoreOrders() async {
   update();
 
   try {
+    final appwriteUserId =
+        await AppwriteAuthService.ensureSessionForCurrentUser(
+      firebaseEmail: _user?.email,
+    );
+    if (appwriteUserId == null) return;
+
     final result = await _repo.getOrdersByUser(
-      _user!.uid,
+      appwriteUserId,
       offset: orders.length,
     );
     result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -123,6 +148,23 @@ Future<bool> placeOrder({
     Get.snackbar(
       'Login Required',
       'Please login to place an order',
+    );
+    return false;
+  }
+
+  // FIX 15 (muse branch): order banane se pehle Appwrite session
+  // tayyar karo. Session na ho to order 401 par fail hone ki
+  // bajaye user ko saaf wajah batao — ek dafa logout karke
+  // dobara login karne se session ban jata hai.
+  final appwriteUserId =
+      await AppwriteAuthService.ensureSessionForCurrentUser(
+    firebaseEmail: _user!.email,
+  );
+  if (appwriteUserId == null) {
+    WidgetHelpers.errorSnackbar(
+      'Order nahi ban saka',
+      'Appwrite session nahi bana — ek dafa logout karke dobara '
+      'login karein, phir order karein.',
     );
     return false;
   }
@@ -191,8 +233,11 @@ Future<bool> placeOrder({
     // ─────────────────────────────────────────────
     // EXISTING repository order creation
     // ─────────────────────────────────────────────
+    // userId yahan Appwrite user ID hai (upar ensure kiya gaya),
+    // Firebase UID nahi — Appwrite `user:` permission sirf apni
+    // ID se match karta hai.
     final order = await _repo.placeOrder(
-      userId: _user!.uid,
+      userId: appwriteUserId,
       userEmail: userData['email'] ?? '',
       phone: whatsapp,
       items: items,

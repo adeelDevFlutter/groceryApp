@@ -1,5 +1,4 @@
-import 'dart:convert';
-
+import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -9,13 +8,12 @@ import 'package:grocery_app/controllers/profile_controllers.dart';
 import 'package:grocery_app/core/constants/appwrite_constants.dart';
 import 'package:grocery_app/core/constants/widgetHelpers.dart';
 import 'package:grocery_app/core/routes/app_routes.dart';
+import 'package:grocery_app/core/services/appwrite_auth_service.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
 import 'package:grocery_app/core/services/credentials_storage.dart';
 import 'package:grocery_app/core/services/guest_mode_service.dart';
 import 'package:grocery_app/core/services/notification_service.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
-
-import 'package:http/http.dart' as http;
 
 class AuthController extends GetxController {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -32,11 +30,6 @@ class AuthController extends GetxController {
   bool isGoogleLoading = false;
 
   User? get _user => _auth.currentUser;
-
-  Map<String, String> get _appwriteHeaders => {
-        'X-Appwrite-Project': AppwriteService.projectId,
-        'Content-Type': 'application/json',
-      };
 
   // ─────────────────────────────────────────────────────────────
   // RELOAD PROFILE
@@ -72,6 +65,16 @@ class AuthController extends GetxController {
       } else {
         await CredentialsStorage.clear();
       }
+
+      // FIX 15 (muse branch): Firebase login ke saath Appwrite
+      // session bhi banao, taaki order user: permission ke saath
+      // ban sake. Best-effort hai — Appwrite session na ban sake
+      // to Firebase login phir bhi chalta hai (order us waqt
+      // saaf message ke saath rok diya jata hai).
+      await AppwriteAuthService.signInWithEmail(
+        email: email,
+        password: password,
+      );
 
       _reloadProfile();
 
@@ -122,6 +125,16 @@ class AuthController extends GetxController {
         'createdAt': FieldValue.serverTimestamp(),
       });
 
+      // FIX 15 (muse branch): usi email/password se Appwrite
+      // account bhi banao, taaki login par session ban sake.
+      // Best-effort hai — na ban sake to Firebase signup phir
+      // bhi kamyab rehta hai.
+      await AppwriteAuthService.createAccount(
+        email: email,
+        password: password,
+        name: name,
+      );
+
       WidgetHelpers.successSnackbar(
         'auth_success'.tr,
         'auth_account_created'.tr,
@@ -149,6 +162,11 @@ class AuthController extends GetxController {
   // ─────────────────────────────────────────────────────────────
   Future<void> logout() async {
      await NotificationService.unsubscribeRestock();
+    // FIX 15 (muse branch): Appwrite session bhi khatm karo, taaki
+    // isi phone par agla user pehle user ke session se uske orders
+    // na dekh sake. Guest browsing ke liye anonymous session wapas
+    // ban jata hai.
+    await AppwriteAuthService.signOut();
     await _auth.signOut();
 
     if (Get.isRegistered<ProfileController>()) {
@@ -170,13 +188,24 @@ class AuthController extends GetxController {
     try {
       final uid = _user!.uid;
 
-      // Delete Appwrite orders
-      await _deleteAppwriteOrders(uid);
+      // Delete Appwrite orders — Appwrite user ID se (orders ab
+      // usi ID par hain, Firebase UID par nahi). Session na ho to
+      // kuch delete nahi hota, lekin account delete phir bhi
+      // chalta hai.
+      final appwriteUserId = AppwriteAuthService.currentUserId;
+      if (appwriteUserId != null) {
+        await _deleteAppwriteOrders(appwriteUserId);
+      }
 
       // Delete Firestore user
       await _firestore.collection('users').doc(uid).delete();
 
       debugPrint('✅ Firestore user document deleted');
+
+      // FIX 15 (muse branch): Appwrite account bhi delete karo
+      // (orders delete karne KE BAAD — delete ke liye session
+      // chahiye hota hai). Best-effort hai.
+      await AppwriteAuthService.deleteAccount();
 
       // Delete Firebase Auth account
       await _user!.delete();
@@ -230,81 +259,57 @@ class AuthController extends GetxController {
   }
 
   // ─────────────────────────────────────────────────────────────
-  // DELETE ALL APPWRITE ORDERS
+  // DELETE ALL APPWRITE ORDERS (SDK session ke saath)
   // ─────────────────────────────────────────────────────────────
-  Future<void> _deleteAppwriteOrders(String userId) async {
+  // Pehle ye method raw HTTP se SAARE orders download karke phone
+  // par filter karta tha (security risk). Ab SDK se sirf is user
+  // ke orders mangwaye jate hain (userId filter Appwrite par hi
+  // lagta hai) aur aik-aik karke delete kiye jate hain.
+  // `appwriteUserId` Appwrite user ID hai — Firebase UID nahi.
+  Future<void> _deleteAppwriteOrders(String appwriteUserId) async {
     try {
-      // Step 1 — Fetch all orders for this user
-      final rawUrl =
-          '${AppwriteService.endpoint}'
-          '/databases/${AppwriteConstants.databaseId}'
-          '/collections/${AppwriteConstants.ordersCollectionId}'
-          '/documents';
+      var offset = 0;
 
-      final request = http.Request(
-        'GET',
-        Uri.parse(rawUrl),
-      );
+      while (true) {
+        final response =
+            await AppwriteService.databases.listDocuments(
+          databaseId: AppwriteConstants.databaseId,
+          collectionId: AppwriteConstants.ordersCollectionId,
+          queries: [
+            Query.equal('userId', [appwriteUserId]),
+            Query.limit(100),
+            Query.offset(offset),
+          ],
+        );
 
-      request.headers.addAll(_appwriteHeaders);
+        if (response.documents.isEmpty) break;
 
-      final streamed = await request.send();
-
-      final response = await http.Response.fromStream(
-        streamed,
-      );
-
-      if (response.statusCode != 200) {
         debugPrint(
-          '❌ Failed to fetch orders: ${response.statusCode}',
-        );
-        return;
-      }
-
-      final json =
-          jsonDecode(response.body) as Map<String, dynamic>;
-
-      final docs = (json['documents'] as List)
-          .where(
-            (d) =>
-                (d as Map<String, dynamic>)['userId'] ==
-                userId,
-          )
-          .toList();
-
-      debugPrint(
-        '🗑️ Deleting ${docs.length} orders for user $userId',
-      );
-
-      // Step 2 — Delete each order
-      for (final doc in docs) {
-        final docId = doc['\$id'] as String;
-
-        final deleteUrl =
-            '${AppwriteService.endpoint}'
-            '/databases/${AppwriteConstants.databaseId}'
-            '/collections/${AppwriteConstants.ordersCollectionId}'
-            '/documents/$docId';
-
-        final deleteResponse = await http.delete(
-          Uri.parse(deleteUrl),
-          headers: _appwriteHeaders,
+          '🗑️ Deleting ${response.documents.length} orders '
+          'for user $appwriteUserId',
         );
 
-        if (deleteResponse.statusCode == 204) {
-          debugPrint(
-            '✅ Deleted order $docId',
-          );
-        } else {
-          debugPrint(
-            '❌ Failed to delete order $docId: '
-            '${deleteResponse.statusCode}',
-          );
+        for (final doc in response.documents) {
+          try {
+            await AppwriteService.databases.deleteDocument(
+              databaseId: AppwriteConstants.databaseId,
+              collectionId: AppwriteConstants.ordersCollectionId,
+              documentId: doc.$id,
+            );
+            debugPrint('✅ Deleted order ${doc.$id}');
+          } catch (e) {
+            debugPrint(
+              '❌ Failed to delete order ${doc.$id}: $e',
+            );
+          }
         }
+
+        if (response.documents.length < 100) break;
+        offset += response.documents.length;
       }
 
       debugPrint(
-        '✅ All Appwrite orders deleted for $userId',
+        '✅ All Appwrite orders deleted for $appwriteUserId',
       );
     } catch (e) {
       debugPrint(
@@ -513,6 +518,16 @@ class AuthController extends GetxController {
           'createdAt':
               FieldValue.serverTimestamp(),
         });
+      }
+
+      // FIX 15 (muse branch): Google user ke liye bhi Appwrite
+      // session banao (device par random password se account
+      // banta hai — AppwriteAuthService dekhein). Best-effort hai.
+      if (user.email != null && user.email!.isNotEmpty) {
+        await AppwriteAuthService.signInWithGoogle(
+          email: user.email!,
+          name: user.displayName,
+        );
       }
 
       _reloadProfile();
