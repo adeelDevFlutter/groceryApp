@@ -54,6 +54,7 @@
 
 
 // lib/controllers/favourate_controller.dart
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:grocery_app/controllers/profile_controllers.dart';
@@ -61,6 +62,7 @@ import 'package:grocery_app/core/services/guest_mode_service.dart';
 import 'package:grocery_app/core/services/local_db_service.dart';
 import 'package:grocery_app/core/services/notification_service.dart';
 import 'package:grocery_app/data/models/product_model.dart';
+import 'package:grocery_app/data/reposetories/product_repository.dart';
 
 class FavouritesController extends GetxController {
   final LocalDbService _local;
@@ -75,6 +77,12 @@ class FavouritesController extends GetxController {
     super.onInit();
     _loadFromHive();
     _resubscribeFavourites();
+    // Fallback restock check — a few seconds after startup, so
+    // it never blocks the first frame.
+    Future.delayed(
+      const Duration(seconds: 3),
+      checkRestockForFavourites,
+    );
   }
 
   /// If notifications are on, (re)subscribe to every
@@ -105,6 +113,56 @@ class FavouritesController extends GetxController {
       await NotificationService.subscribeRestockProduct(productId);
     } catch (e) {
       print('⚠️ Restock subscribe failed: $e');
+    }
+  }
+
+  /// Fallback restock check (Dec 2026): the push alert depends
+  /// on the admin panel sending to the product's topic. If that
+  /// send ever fails — or the admin never sends — the user still
+  /// finds out. On startup, every favourite that was out of
+  /// stock is checked against fresh Appwrite data, and any that
+  /// are back in stock get a loud in-app alert. Same rule as the
+  /// push alert: only when notifications are on.
+  Future<void> checkRestockForFavourites() async {
+    try {
+      final outOfStock =
+          favourites.where((p) => p.stock <= 0).toList();
+      if (outOfStock.isEmpty) return;
+      if (!Get.isRegistered<ProductRepository>()) return;
+
+      final fresh = await Get.find<ProductRepository>()
+          .getProductsByIds(outOfStock.map((p) => p.id).toList());
+      if (fresh.isEmpty) return;
+
+      final backInStock = fresh.where((p) => p.stock > 0).toList();
+      if (backInStock.isEmpty) return;
+
+      // Update the stored favourites so this alert fires once.
+      for (final f in backInStock) {
+        final i = favourites.indexWhere((p) => p.id == f.id);
+        if (i != -1) favourites[i] = f;
+      }
+      await _local.saveFavourites(favourites);
+      update();
+
+      // Same rule as the push alert: only if notifications on.
+      if (Get.isRegistered<ProfileController>() &&
+          !Get.find<ProfileController>().notificationsEnabled) {
+        return;
+      }
+
+      Get.snackbar(
+        '🔔 Back in Stock!',
+        '${backInStock.map((p) => p.name).join(', ')} '
+        '${backInStock.length == 1 ? 'is' : 'are'} '
+        'back in stock. Order now!',
+        snackPosition: SnackPosition.TOP,
+        backgroundColor: const Color(0xFF4CAF50),
+        colorText: Colors.white,
+        duration: const Duration(seconds: 5),
+      );
+    } catch (e) {
+      print('⚠️ Restock check failed: $e');
     }
   }
 
