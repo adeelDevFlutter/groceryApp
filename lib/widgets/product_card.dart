@@ -275,7 +275,8 @@ Expanded(
             Container(
               width: 36, height: 36,
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                // FIX 27: safed "+" icon par gehra green (5.2:1).
+                color: AppColors.primaryButton,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(Icons.add, color: Colors.white, size: 20),

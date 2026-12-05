@@ -504,12 +504,18 @@ _sectionContent(
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.wifi_off, color: Colors.white, size: 16),
+            // FIX 27: orange par safed text/icon 2.16:1 tha —
+            // gehra text/icon (AppColors.textOnOrange, ~6.7:1).
+            const Icon(
+              Icons.wifi_off,
+              color: AppColors.textOnOrange,
+              size: 16,
+            ),
             const SizedBox(width: 8),
             AppText(
               'offline_cached'.tr,
               isCaption: true,
-              color: Colors.white,
+              color: AppColors.textOnOrange,
               fontWeight: FontWeight.w600,
             ),
           ],

@@ -26,6 +26,16 @@ class AppTheme {
       labelLarge: AppTextStyles.button,
     ),
 
+    // FIX 27: default button bhi gehre green par safed text
+    // (~5.2:1) — koi button bina style ke primary green par
+    // safed text na dikhaye.
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primaryButton,
+        foregroundColor: Colors.white,
+      ),
+    ),
+
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -72,6 +82,16 @@ class AppTheme {
       bodyMedium: AppTextStyles.body,
       bodySmall: AppTextStyles.caption,
       labelLarge: AppTextStyles.button,
+    ),
+
+    // FIX 27: default button bhi gehre green par safed text
+    // (~5.2:1) — koi button bina style ke primary green par
+    // safed text na dikhaye.
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primaryButton,
+        foregroundColor: Colors.white,
+      ),
     ),
 
     appBarTheme: const AppBarTheme(

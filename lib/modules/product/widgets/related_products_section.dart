@@ -227,7 +227,7 @@ class _RelatedCard extends StatelessWidget {
                               '✅ ${'added'.tr}!',
                               '${product.displayName(isUrdu)} ${'added_to_cart'.tr}',
                               snackPosition: SnackPosition.TOP,
-                              backgroundColor: AppColors.primary,
+                              backgroundColor: AppColors.primaryButton,
                               colorText: Colors.white,
                               margin: const EdgeInsets.all(16),
                               borderRadius: 12,

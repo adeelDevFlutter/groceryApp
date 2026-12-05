@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:grocery_app/core/theme/app_colors.dart';
 
 // FIX 26 (muse branch): Poppins asal mein lagao — pehle ye styles
 // plain TextStyle the (koi fontFamily nahi), is liye screen par
@@ -46,7 +47,10 @@ class AppTextStyles {
   static TextStyle get caption => GoogleFonts.poppins(
         fontSize: 12,
         fontWeight: FontWeight.w500,
-        color: Colors.grey,
+        // FIX 27: pehle Colors.grey (white par 2.68:1) — ab
+        // captionLight 0xFF616161 (~5.9:1). Dark mode mein
+        // AppText caption ko captionDark se override karta hai.
+        color: AppColors.captionLight,
         fontFamilyFallback: urduFallback,
       );
 

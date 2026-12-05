@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:grocery_app/core/constants/app_colors.dart';
+import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/shared/widgets/app_text_style.dart';
 
 class AppText extends StatelessWidget {
@@ -77,6 +77,17 @@ class AppText extends StatelessWidget {
       decoration: decoration,
     ));
 
+    // FIX 27: caption ka rang theme ke hisab se — light mode
+    // mein captionLight (0xFF616161), dark mode mein captionDark
+    // (0xFFBDBDBD). Sirf tab jab caller ne khud color na diya ho.
+    final effectiveStyle = (isCaption && color == null)
+        ? mergedStyle.copyWith(
+            color: theme.brightness == Brightness.dark
+                ? AppColors.captionDark
+                : AppColors.captionLight,
+          )
+        : mergedStyle;
+
     // FIX 26: Urdu text ho to Noto Nastaliq Urdu lagao (Google
     // Fonts — pehli dafa download hokar cache, phir offline).
     // Nastaliq ki line height zyada hoti hai (1.9), warna text
@@ -84,14 +95,14 @@ class AppText extends StatelessWidget {
     // Roman Urdu / English par Poppins hi rehta hai.
     final displayStyle = _arabicScript.hasMatch(text)
         ? GoogleFonts.notoNastaliqUrdu(
-            fontSize: mergedStyle.fontSize,
-            fontWeight: mergedStyle.fontWeight,
-            color: mergedStyle.color,
+            fontSize: effectiveStyle.fontSize,
+            fontWeight: effectiveStyle.fontWeight,
+            color: effectiveStyle.color,
             height: height ?? 1.9,
-            letterSpacing: mergedStyle.letterSpacing,
-            decoration: mergedStyle.decoration,
+            letterSpacing: effectiveStyle.letterSpacing,
+            decoration: effectiveStyle.decoration,
           )
-        : mergedStyle;
+        : effectiveStyle;
 
     return Text(
       text,

@@ -261,7 +261,7 @@ class _CylinderOrderSheetState extends State<CylinderOrderSheet> {
                   child: ElevatedButton(
                     onPressed: _addToCart,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: AppColors.primaryButton,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(

@@ -174,7 +174,7 @@ class _OrdersViewState extends State<OrdersView> {
           const SizedBox(height: 24),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
+              backgroundColor: AppColors.primaryButton,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),

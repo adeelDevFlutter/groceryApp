@@ -229,7 +229,7 @@ class AppDrawer extends StatelessWidget {
             color: Colors.white,
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
+            backgroundColor: AppColors.primaryButton,
             foregroundColor: Colors.white,
             elevation: 0,
             padding: const EdgeInsets.symmetric(

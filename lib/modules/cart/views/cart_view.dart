@@ -162,7 +162,7 @@ class CartView extends StatelessWidget {
                       Get.offAllNamed(AppRoutes.login);
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: AppColors.primaryButton,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),

@@ -268,7 +268,7 @@ class _FavouritesViewState extends State<FavouritesView>
                     Get.offAllNamed(AppRoutes.login);
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: AppColors.primaryButton,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),

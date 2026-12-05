@@ -16,6 +16,24 @@ static const error = Color(0xFFE53935);
   static const primaryLight   = Color(0xFF81C784);
   static const primarySurface = Color(0xFFE8F5E9);
 
+  // ── FIX 27 (muse branch): CONTRAST ────────────────────
+  // Safed text on primary green (0xFF4CAF50) sirf 2.78:1 tha
+  // (WCAG 4.5:1 chahiye) — buttons/snackbar par safed text
+  // halka parta tha. Is liye safed text wali jagah par
+  // primaryButton (primaryDark 0xFF2E7D32, ~5.2:1) use karo;
+  // `primary` brand green icons/accents ke liye waisa hi hai.
+  static const primaryButton = Color(0xFF2E7D32);
+
+  // Offline banner (orange 0xFFFF9800) par safed text 2.16:1
+  // tha — banner par gehra text use karo (~6.7:1).
+  static const textOnOrange = Color(0xFF1A1A2E);
+
+  // Caption grey (0xFF9E9E9E) white par 2.68:1 tha — halka,
+  // parhna mushkil. Light mode mein 0xFF616161 (~5.9:1),
+  // dark mode mein 0xFFBDBDBD (dark card par ~8.9:1).
+  static const captionLight = Color(0xFF616161);
+  static const captionDark = Color(0xFFBDBDBD);
+
   // ── Accent ──────────────────────────────────────────
   static const orange         = Color(0xFFFF7043);
   static const orangeSurface  = Color(0xFFFFF3E0);
@@ -56,7 +74,8 @@ static const error = Color(0xFFE53935);
   // Text colors
   static const Color textPrimary = Color(0xFF1A1A2E);
   static const Color textSecondary = Color(0xFF6B7280);
-  static const Color textLight = Color(0xFF9CA3AF);
+  // FIX 27: pehle 0xFF9CA3AF tha (white par ~2.5:1) — gehara karo.
+  static const Color textLight = Color(0xFF6B7280);
   
   // Background colors
   static const Color backgroundLight = Color(0xFFF2F5F0);
