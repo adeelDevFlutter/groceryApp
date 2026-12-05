@@ -7,6 +7,9 @@ const Map<String, String> urPk = {
   // ── HOME ──────────────────────────────────────────────
   'home':               'ہوم',
   'search_hint':        'تازہ مصنوعات تلاش کریں...',
+  // FIX (muse branch, search start rule): shown when a 1-2 letter
+  // query finds nothing in the cache — Appwrite needs 3+ letters.
+  'search_min_chars':   'مزید نتائج کے لیے کم از کم 3 حروف لکھیں',
   'popular_products':   'مقبول مصنوعات',
   'all_products':       'تمام مصنوعات',
   'see_all':            'سب دیکھیں',

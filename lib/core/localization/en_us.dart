@@ -7,6 +7,9 @@ const Map<String, String> enUs = {
   // ── HOME ──────────────────────────────────────────────
   'home':               'Home',
   'search_hint':        'Search fresh products...',
+  // FIX (muse branch, search start rule): shown when a 1-2 letter
+  // query finds nothing in the cache — Appwrite needs 3+ letters.
+  'search_min_chars':   'Type at least 3 letters for more results',
   'popular_products':   'Popular Products',
   'all_products':       'All Products',
   'see_all':            'See All',

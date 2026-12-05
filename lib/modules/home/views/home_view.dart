@@ -44,6 +44,12 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   List<ProductModel> _searchResults = [];
   bool _isSearching = false;
   bool _searchLoading = false;
+
+  // FIX (muse branch, search Fix 2): every search gets a new id.
+  // A slow earlier search must never overwrite a newer search's
+  // results (race condition). _clearSearch also bumps this id so
+  // an in-flight search cannot repopulate cleared results.
+  int _homeSearchRequestId = 0;
   bool _servicesExpanded = false;
 
   @override
@@ -108,9 +114,30 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   Future<void> _onSearchChanged(String query) async {
     final q = query.trim();
 
+    // Every call gets a new id; only the latest search may update
+    // the UI. The 300ms debounce already happened in AppSearchBar
+    // (Fix 1), so no second debounce timer is added here.
+    final requestId = ++_homeSearchRequestId;
+
     if (q.isEmpty) {
+      if (!mounted) return;
       setState(() {
         _isSearching = false;
+        _searchResults = [];
+        _searchLoading = false;
+      });
+      return;
+    }
+
+    // FIX (muse branch, search start rule): search starts at 2
+    // letters. 1 letter searches nothing — no cache search, no
+    // Appwrite call. The results section still shows so the UI
+    // can display the "type 3 letters" hint (see
+    // _buildSearchResults).
+    if (q.length < 2) {
+      if (!mounted) return;
+      setState(() {
+        _isSearching = true;
         _searchResults = [];
         _searchLoading = false;
       });
@@ -132,8 +159,13 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
         final lower = q.toLowerCase();
         results = _productCtrl.allProducts.where((p) =>
             p.name.toLowerCase().contains(lower) ||
-            p.description.toLowerCase().contains(lower)).toList();
+            p.nameUr.contains(q) ||
+            p.description.toLowerCase().contains(lower) ||
+            p.descriptionUr.contains(q)).toList();
       }
+
+      // Stale result from an older search — discard it.
+      if (requestId != _homeSearchRequestId || !mounted) return;
 
       final lower = q.toLowerCase();
       results.sort((a, b) {
@@ -151,11 +183,16 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
         _searchLoading = false;
       });
     } catch (e) {
+      // Stale error from an older search — ignore it too.
+      if (requestId != _homeSearchRequestId || !mounted) return;
       setState(() => _searchLoading = false);
     }
   }
 
   void _clearSearch() {
+    // Invalidate any in-flight search so its late result cannot
+    // repopulate the results after the user cleared the field.
+    _homeSearchRequestId++;
     _searchTextCtrl.clear();
     setState(() {
       _isSearching = false;
@@ -414,12 +451,24 @@ _sectionContent(
                   children: [
                     const Text('😔', style: TextStyle(fontSize: 48)),
                     const SizedBox(height: 12),
-                    AppText(
-                      'No products found for "${_searchTextCtrl.text.trim()}"',
-                      isBody: true,
-                      color: Colors.grey,
-                      textAlign: TextAlign.center,
-                    ),
+                    // FIX (muse branch, search start rule): for a
+                    // 1-2 letter query the cache may simply have
+                    // nothing — show a light hint, not an error.
+                    // Appwrite is only queried at 3+ letters.
+                    if (_searchTextCtrl.text.trim().length < 3)
+                      AppText(
+                        'search_min_chars'.tr,
+                        isBody: true,
+                        color: Colors.grey,
+                        textAlign: TextAlign.center,
+                      )
+                    else
+                      AppText(
+                        'No products found for "${_searchTextCtrl.text.trim()}"',
+                        isBody: true,
+                        color: Colors.grey,
+                        textAlign: TextAlign.center,
+                      ),
                   ],
                 ),
               ),
