@@ -177,6 +177,169 @@ class AuthController extends GetxController {
   }
 
   // ─────────────────────────────────────────────────────────────
+  // CHANGE PASSWORD — Fix 18 (muse branch)
+  // ─────────────────────────────────────────────────────────────
+  /// Dono passwords ko ek saath ek hi naye password par badalta hai
+  /// (Change Password screen se call hota hai), taaki Firebase se
+  /// "forgot password" reset ke baad Appwrite ka password purana
+  /// reh kar order na roke.
+  ///
+  /// Tarteeb (jaan boojh kar):
+  /// 1) Firebase pehle. `requires-recent-login` aaye to kuch bhi
+  ///    change kiye baghair ruko — Appwrite ko chhedo hi mat, taaki
+  ///    dono ka password alag na ho jaye. Purana password mile to
+  ///    usi se dobara authenticate kar ke retry karo.
+  /// 2) Phir Appwrite (AppwriteAuthService.changePassword).
+  /// 3) Appwrite na badla to Firebase ko wapas purane password par
+  ///    lao (rollback) — sirf tab jab purana password maloom ho
+  ///    (user ne diya ho ya Remember Me se save ho). Is se dono
+  ///    sync rehte hain (dono purane), user dobara koshish kar
+  ///    sakta hai. Rollback na ho sake to natija `partial` batata
+  ///    hai — khamoshi se aadha kaam nahi chhoda jata.
+  /// 4) Dono badal jayein to Remember Me wale save hue credentials
+  ///    bhi naye password par update karo, warna agli dafa
+  ///    auto-login / Appwrite session purane password se banega.
+  ///
+  /// Google se login karne walon ka Firebase mein koi password
+  /// nahi hota — un ke liye Firebase wala step skip hota hai
+  /// (`firebaseSkipped`), sirf Appwrite ka (random) password
+  /// badalta hai. User logout NAHI hota, session waisa hi rehta
+  /// hai. Kabhi throw NAHI karta — har natija result mein hai.
+  Future<PasswordChangeResult> changePassword({
+    required String newPassword,
+    String? oldPassword,
+  }) async {
+    final user = _user;
+    if (user == null || user.email == null) {
+      return const PasswordChangeResult(
+        firebaseChanged: false,
+        appwriteChanged: false,
+        needsReauth: true,
+        needsOldPassword: false,
+      );
+    }
+
+    final email = user.email!;
+    final hasPasswordProvider = user.providerData.any(
+      (info) => info.providerId == 'password',
+    );
+    final oldPw =
+        oldPassword?.trim().isNotEmpty == true ? oldPassword!.trim() : null;
+
+    // ── 1) Firebase ──
+    bool firebaseOk = false;
+    bool firebaseSkipped = false;
+    if (!hasPasswordProvider) {
+      // Google (ya kisi aur) se login — Firebase mein badalne ke
+      // liye koi password hi nahi hai.
+      firebaseSkipped = true;
+    } else {
+      try {
+        await user.updatePassword(newPassword);
+        firebaseOk = true;
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'requires-recent-login' && oldPw != null) {
+          try {
+            final cred = EmailAuthProvider.credential(
+              email: email,
+              password: oldPw,
+            );
+            await user.reauthenticateWithCredential(cred);
+            await user.updatePassword(newPassword);
+            firebaseOk = true;
+          } on FirebaseAuthException catch (e2) {
+            debugPrint(
+              '❌ Firebase password re-auth ke baad bhi nahi badla: '
+              '${e2.code}',
+            );
+            return const PasswordChangeResult(
+              firebaseChanged: false,
+              appwriteChanged: false,
+              needsReauth: true,
+              needsOldPassword: false,
+            );
+          }
+        } else if (e.code == 'requires-recent-login') {
+          return const PasswordChangeResult(
+            firebaseChanged: false,
+            appwriteChanged: false,
+            needsReauth: true,
+            needsOldPassword: false,
+          );
+        } else {
+          debugPrint(
+            '❌ Firebase password nahi badla: ${e.code} ${e.message}',
+          );
+          return const PasswordChangeResult(
+            firebaseChanged: false,
+            appwriteChanged: false,
+            needsReauth: false,
+            needsOldPassword: false,
+          );
+        }
+      } catch (e) {
+        debugPrint('❌ Firebase change-password error: $e');
+        return const PasswordChangeResult(
+          firebaseChanged: false,
+          appwriteChanged: false,
+          needsReauth: false,
+          needsOldPassword: false,
+        );
+      }
+    }
+
+    // ── 2) Appwrite ──
+    final appwriteResult = await AppwriteAuthService.changePassword(
+      newPassword: newPassword,
+      oldPassword: oldPw,
+    );
+    final appwriteOk =
+        appwriteResult == AppwritePasswordChange.changed;
+
+    // ── 3) Rollback: Appwrite na badla to Firebase bhi wapas ──
+    if (!appwriteOk && firebaseOk) {
+      final rollbackOld = oldPw ??
+          CredentialsStorage.getSaved()?['password'];
+      if (rollbackOld != null &&
+          rollbackOld.isNotEmpty &&
+          rollbackOld != newPassword) {
+        try {
+          await user.updatePassword(rollbackOld);
+          firebaseOk = false;
+          debugPrint(
+            '↩️ Firebase password wapas purane par kar diya '
+            '(Appwrite sync nahi hua)',
+          );
+        } catch (e) {
+          // Rollback na ho saka — natija `partial` batayega ke
+          // Firebase naya hai aur Appwrite purana hai.
+          debugPrint('❌ Firebase rollback nahi ho saka: $e');
+        }
+      }
+    }
+
+    // ── 4) Remember Me credentials naye password par ──
+    if (firebaseOk && appwriteOk) {
+      final saved = CredentialsStorage.getSaved();
+      if (saved != null && saved['email'] == email) {
+        await CredentialsStorage.save(
+          email: email,
+          password: newPassword,
+        );
+      }
+    }
+
+    return PasswordChangeResult(
+      firebaseChanged: firebaseOk,
+      firebaseSkipped: firebaseSkipped,
+      appwriteChanged: appwriteOk,
+      needsReauth: false,
+      needsOldPassword:
+          appwriteResult == AppwritePasswordChange.needsOldPassword,
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────
   // DELETE ACCOUNT
   // ─────────────────────────────────────────────────────────────
   Future<void> deleteAccount() async {
@@ -634,4 +797,43 @@ class AuthController extends GetxController {
       'auth_facebook_not_implemented'.tr,
     );
   }
+}
+
+/// Change Password ka natija (Fix 18) — screen isi se faisla
+/// karti hai ke success dikhaye, purana password mange, ya dobara
+/// login karwaye.
+class PasswordChangeResult {
+  /// Firebase ka password badal gaya.
+  final bool firebaseChanged;
+
+  /// Firebase mein badalne ke liye password hi nahi tha (Google se
+  /// login) — ye fail nahi, skip hai.
+  final bool firebaseSkipped;
+
+  /// Appwrite ka password badal gaya.
+  final bool appwriteChanged;
+
+  /// Firebase ne dobara login manga (`requires-recent-login`) —
+  /// user ko ek dafa dobara login karwana hoga.
+  final bool needsReauth;
+
+  /// Appwrite ko purana password chahiye — user se purana password
+  /// mang kar dobara try karo.
+  final bool needsOldPassword;
+
+  const PasswordChangeResult({
+    required this.firebaseChanged,
+    this.firebaseSkipped = false,
+    required this.appwriteChanged,
+    required this.needsReauth,
+    required this.needsOldPassword,
+  });
+
+  /// Dono (jo lagoo hon) badal gaye — order ab chalna chahiye.
+  bool get success =>
+      (firebaseChanged || firebaseSkipped) && appwriteChanged;
+
+  /// Aik badla, doosra nahi — user ko saaf batana zaroori hai.
+  bool get partial =>
+      (firebaseChanged || firebaseSkipped) != appwriteChanged;
 }

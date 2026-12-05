@@ -37,6 +37,10 @@
 //   (naya phone / logout ke baad) tabhi banega jab purana Appwrite
 //   password yaad ho. Zaroorat pare to admin Appwrite console
 //   (Auth -> Users) se us user ka password reset kar sakta hai.
+//   FIX 18 (muse branch): is ke liye app mein Change Password screen
+//   hai — wahan se dono ka password ek saath ek hi naya password par
+//   badal jata hai (AuthController.changePassword dekhein), taaki
+//   dobara ye masla na ho.
 
 import 'dart:convert';
 import 'dart:math';
@@ -46,6 +50,22 @@ import 'package:flutter/foundation.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
 import 'package:grocery_app/core/services/credentials_storage.dart';
+
+/// Appwrite password change ka natija (Fix 18).
+enum AppwritePasswordChange {
+  /// Dono — password badal gaya.
+  changed,
+
+  /// Server ne purana password manga (ya purana ghalat tha) —
+  /// caller user se purana password mang kar dobara try kare.
+  needsOldPassword,
+
+  /// Koi Appwrite session nahi — pehle dobara login karna hoga.
+  noSession,
+
+  /// Koi aur wajah se fail (network waghera).
+  failed,
+}
 
 class AppwriteAuthService {
   static final _box = GetStorage('appwrite_auth');
@@ -240,6 +260,107 @@ class AppwriteAuthService {
       debugPrint('❌ Appwrite create-account error: $e');
       return false;
     }
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // CHANGE PASSWORD — Fix 18 (muse branch)
+  // ─────────────────────────────────────────────────────────────
+  /// Dono passwords ko ek saath sync rakhne ke liye (Change Password
+  /// screen se call hota hai). Sirf Appwrite wala hissa badalta hai —
+  /// Firebase wala hissa AuthController.changePassword mein hai.
+  ///
+  /// Tarteeb:
+  /// 1) Purana password mile (user ne diya ho, Remember Me se save
+  ///    ho, ya Google wale random password se) to updatePassword
+  ///    purane ke saath — ye sab se pakka rasta hai.
+  /// 2) Purana na mile to bina purane ke try karo — OAuth se bane
+  ///    Appwrite accounts ke liye purana password optional hota hai.
+  /// 3) Server phir bhi purana mange (email/password wale accounts
+  ///    ke liye Appwrite purana password mangta hai) to
+  ///    `needsOldPassword` return karo — caller user se purana
+  ///    password ek dafa mang kar dobara try karta hai. Kabhi throw
+  ///    NAHI karta.
+  ///
+  /// NOTE: Appwrite ki recovery email (createRecovery) yahan istemal
+  /// NAHI ki — us ke liye aik hosted reset page chahiye hota hai
+  /// (email wale link par click kar ke naya password wahan lagta
+  /// hai), aur is app ka koi web reset page nahi hai. Jis user ko
+  /// purana Appwrite password bilkul yaad na ho, us ka password
+  /// admin Appwrite console (Auth -> Users) se reset kar sakta hai.
+  static Future<AppwritePasswordChange> changePassword({
+    required String newPassword,
+    String? oldPassword,
+  }) async {
+    try {
+      await AppwriteService.ensureReady();
+
+      final savedOld = oldPassword?.trim().isNotEmpty == true
+          ? oldPassword!.trim()
+          : _savedOldPassword();
+
+      if (savedOld != null && savedOld.isNotEmpty) {
+        try {
+          await AppwriteService.account.updatePassword(
+            password: newPassword,
+            oldPassword: savedOld,
+          );
+          _afterPasswordChanged(newPassword);
+          return AppwritePasswordChange.changed;
+        } on AppwriteException catch (e) {
+          if (e.code == 401) {
+            return AppwritePasswordChange.noSession;
+          }
+          // Ghalat purana password ya server ne mana kiya — neeche
+          // bina purane ke bhi try karo, phir caller ko batao.
+          debugPrint(
+            '⚠️ Appwrite password (purane ke saath) nahi badla: '
+            '${e.code} ${e.message}',
+          );
+        }
+      }
+
+      try {
+        await AppwriteService.account.updatePassword(
+          password: newPassword,
+        );
+        _afterPasswordChanged(newPassword);
+        return AppwritePasswordChange.changed;
+      } on AppwriteException catch (e) {
+        if (e.code == 401) {
+          return AppwritePasswordChange.noSession;
+        }
+        debugPrint(
+          '❌ Appwrite password nahi badla: ${e.code} ${e.message}',
+        );
+        return AppwritePasswordChange.needsOldPassword;
+      }
+    } catch (e) {
+      debugPrint('❌ Appwrite change-password error: $e');
+      return AppwritePasswordChange.failed;
+    }
+  }
+
+  /// Password badalne ke baad save hue purane passwords ko naye par
+  /// update karo, warna agli dafa session purane password se banega:
+  /// Google wale random password ko naya password bana do, aur
+  /// Remember Me wale ko AuthController update karta hai.
+  static void _afterPasswordChanged(String newPassword) {
+    if (_readGooglePassword() != null) {
+      _saveGooglePassword(newPassword);
+    }
+  }
+
+  /// Purana Appwrite password kahan se mile: Remember Me se save hua
+  /// Firebase password (dono sync hon to yehi purana Appwrite
+  /// password hai), ya Google wale ka device par save hua random
+  /// password. Kuch na mile to null.
+  static String? _savedOldPassword() {
+    final saved = CredentialsStorage.getSaved();
+    if (saved != null) {
+      final pw = saved['password'] ?? '';
+      if (pw.isNotEmpty) return pw;
+    }
+    return _readGooglePassword();
   }
 
   // ─────────────────────────────────────────────────────────────
