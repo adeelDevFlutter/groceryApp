@@ -203,6 +203,20 @@ class GroceryApp extends StatelessWidget {
 
             themeMode: themeController.flutterThemeMode,
 
+            // FIX 26: text scaler clamp — phone ki font size
+            // setting bari ho to bhi text 1.3x se zyada bara na
+            // ho, taaki fixed-height widgets (banner, search bar,
+            // category row) mein text overflow/clip na ho.
+            // 1.0x se chhota bhi nahi — chhota text parhne mein
+            // mushkil hota hai.
+            builder: (context, child) {
+              return MediaQuery.withClampedTextScaling(
+                minScaleFactor: 1.0,
+                maxScaleFactor: 1.3,
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
+
             initialRoute: AppRoutes.splash,
 
             getPages: AppPages.routes,

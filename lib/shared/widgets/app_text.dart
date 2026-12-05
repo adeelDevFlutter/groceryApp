@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/shared/widgets/app_text_style.dart';
 
@@ -38,6 +39,12 @@ class AppText extends StatelessWidget {
     this.isButton = false,
   });
 
+  // FIX 26: Urdu/Arabic script ki pehchan — in haroof par Noto
+  // Nastaliq Urdu font lagta hai (neeche build mein).
+  static final _arabicScript = RegExp(
+    r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]',
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -70,9 +77,25 @@ class AppText extends StatelessWidget {
       decoration: decoration,
     ));
 
+    // FIX 26: Urdu text ho to Noto Nastaliq Urdu lagao (Google
+    // Fonts — pehli dafa download hokar cache, phir offline).
+    // Nastaliq ki line height zyada hoti hai (1.9), warna text
+    // kat jata hai; caller ne height di ho to wahi rakho.
+    // Roman Urdu / English par Poppins hi rehta hai.
+    final displayStyle = _arabicScript.hasMatch(text)
+        ? GoogleFonts.notoNastaliqUrdu(
+            fontSize: mergedStyle.fontSize,
+            fontWeight: mergedStyle.fontWeight,
+            color: mergedStyle.color,
+            height: height ?? 1.9,
+            letterSpacing: mergedStyle.letterSpacing,
+            decoration: mergedStyle.decoration,
+          )
+        : mergedStyle;
+
     return Text(
       text,
-      style: mergedStyle,
+      style: displayStyle,
       textAlign: textAlign,
       maxLines: maxLines,
       overflow: overflow,
