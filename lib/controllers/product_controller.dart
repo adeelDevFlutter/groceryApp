@@ -896,6 +896,25 @@ bool get hasFilteredMore => _filteredHasMore;
     }
 
     // ----------------------------------------------------------
+    // SEARCH START RULE (muse branch): search starts at 2
+    // letters. A 1-letter query searches nothing — no cache
+    // search, no Appwrite call, 0 reads.
+    // ----------------------------------------------------------
+    if (trimmed.length < 2) {
+      _searchRequestId++;
+
+      isSearching = false;
+
+      searchResults = [];
+
+      isSearchLoading = false;
+
+      update();
+
+      return;
+    }
+
+    // ----------------------------------------------------------
     // SEARCH STATE
     // ----------------------------------------------------------
     isSearching = true;

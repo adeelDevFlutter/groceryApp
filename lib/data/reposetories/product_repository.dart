@@ -121,6 +121,15 @@ class ProductRepository {
   /// hundreds of products.
   static const int maxSearchResults = 50;
 
+  /// Minimum local-cache matches that answer a search on their
+  /// own, without spending Appwrite reads (cache-first, muse
+  /// branch search Fix 3). If the Hive cache already has this
+  /// many matches, the Appwrite queries are skipped entirely —
+  /// the user sees results instantly and the free tier is saved.
+  /// Fewer matches = cache miss, so Appwrite is still queried
+  /// and newly added products can be found.
+  static const int minCacheResultsForCacheOnly = 5;
+
   /// Number of featured products fetched per Appwrite request.
   static const int featuredPageSize = 10;
 
@@ -607,18 +616,30 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
   // ============================================================
   // SEARCH
   // ============================================================
-  /// Searches products without ever downloading the entire
-  /// 1,000-product catalog.
+  /// Searches products cache-first, without ever downloading the
+  /// entire 1,000-product catalog.
+  ///
+  /// Search start rule (muse branch): the Hive cache is searched
+  /// from 2 letters; Appwrite is only queried at 3+ letters.
+  /// 1-letter queries return nothing.
+  ///
+  /// Cache-first: if the local cache already has
+  /// minCacheResultsForCacheOnly (5) matches, Appwrite is NOT
+  /// queried at all — 0 reads for that search. On a cache miss
+  /// the Appwrite results are merged into the cache, so the
+  /// next time the same search is a cache hit.
   ///
   /// Search fields:
   /// - name
   /// - name_ur
+  /// - brand
+  /// - brand_ur
   /// - description
   /// - description_ur
   ///
-  /// Each field is limited to searchPageSize.
+  /// Each Appwrite field is limited to searchPageSize.
   ///
-  /// Maximum raw results:
+  /// Maximum raw Appwrite results:
   /// 20 x 4 = 80
   ///
   /// Maximum final unique results:
@@ -640,22 +661,33 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
       '🔍 Searching for: "$trimmed"',
     );
 
+    // FIX (muse branch, search start rule): search starts at 2
+    // letters. A 1-letter query searches nothing — no cache
+    // search, no Appwrite call, 0 reads.
+    if (trimmed.length < 2) {
+      return [];
+    }
+
     final unique = <String, ProductModel>{};
 
     // ==========================================================
-    // STEP 1 - LOCAL CACHE
+    // STEP 1 - LOCAL CACHE (cache-first)
     // ==========================================================
     final lower = trimmed.toLowerCase();
 
     // FIX (muse branch): search the FULL Hive cache, not the
     // 10-item first-page fallback — otherwise products beyond
     // the first page are invisible to search and to the agent.
+    // Brand is matched too, so "Dettol" finds products whose
+    // brand is Dettol even when the name does not say so.
     final localResults = _local
         .loadAllCachedProducts()
         .where(
           (p) =>
               p.name.toLowerCase().contains(lower) ||
               p.nameUr.contains(trimmed) ||
+              p.brand.toLowerCase().contains(lower) ||
+              p.brandUr.contains(trimmed) ||
               p.description.toLowerCase().contains(lower) ||
               p.descriptionUr.contains(trimmed),
         )
@@ -672,6 +704,20 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
     debugPrint(
       '📦 Local search results: ${localResults.length}',
     );
+
+    // FIX (muse branch, search Fix 3 — cache-first): if the
+    // local cache already answers the query well, do NOT spend
+    // Appwrite reads. The user sees results instantly and the
+    // free tier is saved. Appwrite is only queried below on a
+    // cache miss, so newly added products can still be found.
+    if (unique.length >= minCacheResultsForCacheOnly) {
+      debugPrint(
+        '📦 Cache hit (${unique.length} results) — '
+        'skipping Appwrite (0 reads).',
+      );
+
+      return unique.values.take(maxSearchResults).toList();
+    }
 
     // ==========================================================
     // STEP 2 - APPWRITE SEARCH
@@ -769,6 +815,17 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
     final results = unique.values
         .take(maxSearchResults)
         .toList();
+
+    // FIX (muse branch, search Fix 3 — cache-first): merge the
+    // Appwrite results into the Hive cache (capped at 500, see
+    // LocalDbService.mergeSearchResults) so the next time the
+    // same search is a cache hit and costs 0 reads. A cache
+    // failure must never break the search results themselves.
+    try {
+      await _local.mergeSearchResults(results);
+    } catch (e) {
+      debugPrint('⚠️ Could not merge search results into cache: $e');
+    }
 
     debugPrint(
       '✅ Final search results: ${results.length}',
