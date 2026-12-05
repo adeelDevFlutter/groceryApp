@@ -330,6 +330,9 @@ class LocalDbService extends GetxService {
   static const _favouriteBox = 'favourites';
   static const _metaBox      = 'meta';
   static const _maxCached    = 10; // strict limit, enforced on write
+  // Voice-agent/search cache cap (see mergeSearchResults below).
+  // UI pagination still uses _maxCached = 10 / pageSize = 10.
+  static const _agentCacheMax = 500;
   static const _cacheMaxAge  = Duration(hours: 6);
 
   late Box<ProductModel> _products;
@@ -355,6 +358,15 @@ class LocalDbService extends GetxService {
 
   List<ProductModel> loadProducts() =>
       _products.values.toList().reversed.take(_maxCached).toList();
+
+  /// Full cache, no 10-item cap — for the voice agent / search only.
+  ///
+  /// loadProducts() deliberately returns only the first page (10)
+  /// for the UI offline fallback. The agent searches the whole
+  /// cached catalogue, so it uses this. UI pagination
+  /// (pageSize = 10) is not affected.
+  List<ProductModel> loadAllCachedProducts() =>
+      _products.values.toList();
 
   int get productCount => _products.length;
 
@@ -399,4 +411,34 @@ class LocalDbService extends GetxService {
   _touchCache();
   print('✅ Cache: ${_products.length} products saved');
 }
+
+  /// Merges search results into the cache without wiping it.
+  ///
+  /// Unlike syncProducts()/cacheFirstPage() (full replace,
+  /// capped at 10), this only adds/updates by id. Capped at
+  /// _agentCacheMax so the box cannot grow without bound when
+  /// the catalogue grows to 3,000-4,000 products: only the most
+  /// recent 500 cached products are kept, oldest first out.
+  /// The full catalogue is NEVER held in memory — the agent
+  /// searches Appwrite (paged, max 100/query) on a cache miss
+  /// instead. Note: this does NOT touch the cache timestamp,
+  /// because a partial merge must not mark the whole cache
+  /// fresh — staleness is handled by the fresh price/stock
+  /// check at order-confirm time.
+  Future<void> mergeSearchResults(
+    List<ProductModel> products,
+  ) async {
+    if (products.isEmpty) return;
+
+    for (final p in products) {
+      await _products.put(p.id, p);
+    }
+
+    if (_products.length > _agentCacheMax) {
+      final keys = _products.keys.toList();
+      final toDelete =
+          keys.take(_products.length - _agentCacheMax);
+      await _products.deleteAll(toDelete);
+    }
+  }
 }

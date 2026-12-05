@@ -1562,7 +1562,9 @@ import 'package:grocery_app/controllers/cart_controller.dart';
 import 'package:grocery_app/controllers/order_controller.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/core/constants/delevery_constants.dart';
+import 'package:grocery_app/core/services/local_db_service.dart';
 import 'package:grocery_app/data/models/product_model.dart';
+import 'package:grocery_app/data/reposetories/product_repository.dart';
 
 // ════════════════════════════════════════════════════════════
 // ENUMS
@@ -2340,7 +2342,7 @@ class VoiceAgentService extends GetxService {
   }
 
   // ══════════════════════════════════════════════════════════
-  // SERVER-FIRST PRODUCT RESOLUTION
+  // CACHE-FIRST PRODUCT RESOLUTION (muse branch)
   // ══════════════════════════════════════════════════════════
 
   Future<AgentResponse> _resolveAndAddProducts(List<_Item> parsed) async {
@@ -2356,7 +2358,8 @@ class VoiceAgentService extends GetxService {
         continue;
       }
 
-      if (product.stock <= 0) {
+      // Available + in stock, otherwise do not add.
+      if (!product.isAvailable || product.stock <= 0) {
         noStock.add(product.name);
         continue;
       }
@@ -2367,6 +2370,10 @@ class VoiceAgentService extends GetxService {
 
     final buf = StringBuffer();
     if (added.isNotEmpty) {
+      // Confirm availability out loud: "haan, ye product
+      // available hai" — the user asked for this confirmation
+      // (muse branch).
+      buf.write('ہاں، یہ پروڈکٹ دستیاب ہے۔ ');
       buf.write('${added.join("، ")} کارٹ میں شامل کر دیا۔ ');
       buf.write('کل ${_cartCtrl.cartItems.length} اشیاء ہیں۔ ');
       buf.write('اور کچھ چاہیے؟ یا آرڈر دینا ہو تو بولیں، آرڈر دینا ہے۔');
@@ -2394,6 +2401,22 @@ class VoiceAgentService extends GetxService {
     );
   }
 
+  // Search order — cheapest first, so the Appwrite free tier
+  // (500K reads/month) is not spent on every spoken word:
+  //   1. Local Hive cache (FULL cache, not the 10-item first
+  //      page) — English name, Urdu name, aliases. Instant,
+  //      no reads, no network wait — this is what keeps the
+  //      agent FAST.
+  //   2. On a cache miss, Appwrite live search across name /
+  //      name_ur / description / description_ur (limit 20-50,
+  //      existing searchProducts). Results are merged into the
+  //      Hive cache, so the next time the same product is asked
+  //      for it is found in step 1.
+  //   3. In-memory loaded products (last resort).
+  // The full catalogue is NEVER loaded at once: at 3,000-4,000
+  // products the cache holds at most 500 recent products (see
+  // LocalDbService.mergeSearchResults) and Appwrite is queried
+  // paged (max 100 docs per query).
   Future<ProductModel?> _resolveProduct(String spoken) async {
     final s = spoken.toLowerCase().trim();
     if (s.isEmpty) return null;
@@ -2407,42 +2430,64 @@ class VoiceAgentService extends GetxService {
       }
     }
 
-    // 2. Server-first
+    // 2. Local Hive cache first — Urdu + English names.
+    try {
+      final cached = _repo.loadAllFromLocal();
+      final fromCache = _matchInList(cached, key, spoken);
+      if (fromCache != null) {
+        // A stale cache (older than 6 h) still answers
+        // instantly, but the price/stock is re-checked once
+        // at order-confirm time (see placeOrder), so an old
+        // rate is never charged.
+        return fromCache;
+      }
+    } catch (e) {
+      print('⚠️ Cache search failed for "$key": $e');
+    }
+
+    // 3. Cache miss → Appwrite live search (4 fields, limit 20-50).
     try {
       final results = await _productCtrl.searchFromAppwrite(key);
       if (results.isNotEmpty) {
-        for (final p in results) {
-          if (p.name.toLowerCase() == key ||
-              p.nameUr == spoken ||
-              p.nameUr.toLowerCase() == key) {
-            return p;
-          }
-        }
+        // Cache the results so the next ask is a cache hit.
+        await _localDb.mergeSearchResults(results);
+        final match = _matchInList(results, key, spoken);
+        if (match != null) return match;
         return results.first;
       }
     } catch (e) {
       print('⚠️ Server search failed for "$key": $e');
     }
 
-    // 3. Local cache
-    final products = _productCtrl.allProducts;
+    // 4. Last resort: in-memory loaded products.
+    return _matchInList(_productCtrl.allProducts, key, spoken);
+  }
+
+  /// Matches a spoken key against a product list — English name
+  /// and Urdu name, exact first, then contains, then alias
+  /// fuzzy. Shared by the cache step, the server step and the
+  /// in-memory fallback so all three rank matches the same way.
+  ProductModel? _matchInList(
+    List<ProductModel> products,
+    String key,
+    String spoken,
+  ) {
     for (final p in products) {
       if (p.name.toLowerCase() == key || p.nameUr == spoken) return p;
     }
     for (final p in products) {
-      if (p.name.toLowerCase().contains(key)) return p;
+      if (p.name.toLowerCase().contains(key) ||
+          p.nameUr.toLowerCase().contains(key)) {
+        return p;
+      }
     }
-
-    // 4. Alias fuzzy
     for (final entry in _aliases.entries) {
-      if (entry.value.any((a) => s.contains(a) || a.contains(s))) {
+      if (entry.value.any((a) => key.contains(a) || a.contains(key))) {
         for (final p in products) {
-          final pl = p.name.toLowerCase();
-          if (pl.contains(entry.key)) return p;
+          if (p.name.toLowerCase().contains(entry.key)) return p;
         }
       }
     }
-
     return null;
   }
 
@@ -2451,12 +2496,55 @@ class VoiceAgentService extends GetxService {
   // ══════════════════════════════════════════════════════════
 
   Future<bool> placeOrder() async {
+    orderBlockMessage = '';
     final cart = _cartCtrl.cartItems;
     if (cart.isEmpty ||
         _pendingAddress.isEmpty ||
         _pendingWhatsapp.isEmpty) {
       return false;
     }
+
+    // Fresh price/stock check (muse branch): ONE Appwrite query
+    // for the whole cart (getProductsByIds, max 100) just before
+    // placing the order, so a stale cached price is never
+    // charged and an out-of-stock item never gets ordered. If
+    // the server cannot be reached, the order still goes
+    // through with the cached prices — offline must not block
+    // ordering.
+    try {
+      final fresh = await _repo.getProductsByIds(
+        cart.map((i) => i.product.id).toList(),
+      );
+      if (fresh.isNotEmpty) {
+        final byId = {for (final p in fresh) p.id: p};
+        final problems = <String>[];
+        for (final item in List.of(cart)) {
+          final p = byId[item.product.id];
+          if (p == null) continue; // no fresh data: trust cache
+          if (!p.isAvailable || p.stock <= 0) {
+            problems.add('${p.displayName(false)} اسٹاک میں نہیں ہے');
+          } else if (p.stock < item.quantity) {
+            problems.add(
+                '${p.displayName(false)} صرف ${p.stock} دستیاب ہے');
+          } else if (p.price != item.product.price) {
+            // Price changed since it was added to the cart.
+            // Remove + re-add with the fresh price so the order
+            // charges the current rate (CartModel.product is final).
+            _cartCtrl.removeItem(item.product.id);
+            _cartCtrl.addToCart(product: p, quantity: item.quantity);
+          }
+        }
+        if (problems.isNotEmpty) {
+          orderBlockMessage =
+              '${problems.join("، ")}۔ براہ کرم کارٹ دیکھ کر دوبارہ کوشش کریں۔';
+          return false;
+        }
+      }
+    } catch (e) {
+      print('⚠️ Fresh price/stock check failed: $e');
+      // Offline / server error: proceed with cached prices.
+    }
+
     try {
       final success = await _orderCtrl.placeOrder(
         items: cart,
@@ -2719,6 +2807,14 @@ class VoiceAgentService extends GetxService {
   CartController get _cartCtrl => Get.find<CartController>();
   OrderController get _orderCtrl => Get.find<OrderController>();
   ProductController get _productCtrl => Get.find<ProductController>();
+  ProductRepository get _repo => Get.find<ProductRepository>();
+  LocalDbService get _localDb => Get.find<LocalDbService>();
+
+  /// Set by placeOrder() when the fresh price/stock check blocks
+  /// the order, so the chat view can tell the user why instead
+  /// of a generic "order nahi ho saka". Empty when the last
+  /// order went through (or was never attempted).
+  String orderBlockMessage = '';
 
   AgentResponse _res(AgentAction action, String msg) =>
       AgentResponse(action: action, message: msg, speak: true);

@@ -1954,6 +1954,15 @@ class ProductRepository {
 
   List<ProductModel> loadFromLocal() => _local.loadProducts();
 
+  /// Full Hive cache (no 10-item cap) — for the voice agent only.
+  ///
+  /// loadFromLocal() returns at most 10 products (the first-page
+  /// offline fallback). The agent needs to search everything the
+  /// phone has cached, so it uses this instead. UI pagination
+  /// still uses pageSize = 10.
+  List<ProductModel> loadAllFromLocal() =>
+      _local.loadAllCachedProducts();
+
   int get localCount => _local.productCount;
 
   // ============================================================
@@ -2118,6 +2127,71 @@ class ProductRepository {
         )
         .take(pageSize)
         .toList();
+  }
+
+  // ============================================================
+  // FETCH BY IDS (voice agent fresh check)
+  // ============================================================
+
+  /// Fetches a small set of products by their Appwrite document
+  /// ids in ONE query (equal on \$id, limit = ids.length,
+  /// max 100).
+  ///
+  /// The voice agent uses this once, just before placing an
+  /// order, to re-check price/stock for the whole cart. One
+  /// query for the whole cart — not one query per item — so the
+  /// Appwrite free tier (500K reads/month) is not wasted.
+  /// Returns [] on any error; callers must treat that as
+  /// "no fresh data", not as "products do not exist".
+  Future<List<ProductModel>> getProductsByIds(
+    List<String> ids,
+  ) async {
+    final clean =
+        ids.where((id) => id.trim().isNotEmpty).toSet().toList();
+
+    if (clean.isEmpty) {
+      return [];
+    }
+
+    // Appwrite returns at most 100 documents per query.
+    final limited = clean.take(100).toList();
+
+    try {
+      final uri = _buildUri(
+        queries: [
+          jsonEncode({
+            'method': 'equal',
+            'attribute': '\$id',
+            'values': limited,
+          }),
+          jsonEncode({
+            'method': 'limit',
+            'values': [limited.length],
+          }),
+        ],
+      );
+
+      final response = await http.get(
+        uri,
+        headers: _headers,
+      );
+
+      if (response.statusCode == 200) {
+        return _parse(response);
+      }
+
+      debugPrint(
+        '❌ getProductsByIds HTTP ${response.statusCode}',
+      );
+
+      return [];
+    } catch (e) {
+      debugPrint(
+        '❌ getProductsByIds error: $e',
+      );
+
+      return [];
+    }
   }
 
 
@@ -2384,8 +2458,11 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
 
     final lower = trimmed.toLowerCase();
 
+    // FIX (muse branch): search the FULL Hive cache, not the
+    // 10-item first-page fallback — otherwise products beyond
+    // the first page are invisible to search and to the agent.
     final localResults = _local
-        .loadProducts()
+        .loadAllCachedProducts()
         .where(
           (p) =>
               p.name.toLowerCase().contains(lower) ||

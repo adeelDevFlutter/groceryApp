@@ -1033,7 +1033,12 @@ class _VoiceAgentViewState extends State<VoiceAgentView>
       await Future.delayed(const Duration(seconds: 3));
       if (mounted) Navigator.pop(context);
     } else {
-      const msg = 'آرڈر نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔';
+      // placeOrder() sets orderBlockMessage when the fresh
+      // price/stock check blocks the order (muse branch), so
+      // the user hears the real reason, not a generic failure.
+      final msg = _agent.orderBlockMessage.isNotEmpty
+          ? _agent.orderBlockMessage
+          : 'آرڈر نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔';
       _addAgentMessage(msg, speak: false);
       await _agent.speak(msg);
       _scheduleAutoListen();
