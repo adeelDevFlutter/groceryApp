@@ -220,10 +220,12 @@ class VerticalProductCard extends StatelessWidget {
                   Positioned(
                     top: 8,
                     right: 8,
+                    // FIX 25: touch target 32 -> 40 (image par
+                    // Positioned hai, layout par koi asar nahi).
                     child: FavouriteButton(
                       product: product,
-                      size: 32,
-                      iconSize: 16,
+                      size: 40,
+                      iconSize: 20,
                       favColor: const Color(0xFFEF5350),
                       unfavColor: const Color(0xFFEF5350),
                     ),
@@ -267,13 +269,16 @@ Expanded(
                 color: AppColors.primary,
               ),
             ),
+            // FIX 25: touch target 28 -> 36 (card ki info
+            // section mein Flexible naam hai, is liye overflow
+            // nahi hoga — naam zaroorat par 1 line ho jata hai).
             Container(
-              width: 28, height: 28,
+              width: 36, height: 36,
               decoration: BoxDecoration(
                 color: AppColors.primary,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.add, color: Colors.white, size: 16),
+              child: const Icon(Icons.add, color: Colors.white, size: 20),
             ),
           ],
         ),

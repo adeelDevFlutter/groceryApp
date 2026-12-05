@@ -8,6 +8,7 @@ import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/helpers/category_localization.dart';
 import 'package:grocery_app/core/theme/app_bar_extension.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
+import 'package:grocery_app/core/theme/app_responsive.dart';
 import 'package:grocery_app/data/models/category_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/data/reposetories/product_repository.dart';
@@ -407,9 +408,10 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                   physics: const BouncingScrollPhysics(),
                   gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 0.75,
+                      SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: AppResponsive.gridColumns(context),
+                    childAspectRatio:
+                        AppResponsive.gridAspectRatio(context),
                     crossAxisSpacing: 14,
                     mainAxisSpacing: 14,
                   ),

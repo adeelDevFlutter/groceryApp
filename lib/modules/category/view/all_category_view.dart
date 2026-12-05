@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:grocery_app/core/theme/app_responsive.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/language_controller.dart';
@@ -112,9 +113,10 @@ class AllCategoriesView extends StatelessWidget {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 1.1,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: AppResponsive.gridColumns(context),
+              childAspectRatio:
+                  AppResponsive.categoryAspectRatio(context),
               crossAxisSpacing: 14,
               mainAxisSpacing: 14,
             ),

@@ -14,6 +14,7 @@ import 'package:grocery_app/core/helpers/navigation_helper.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/core/theme/app_bar_extension.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
+import 'package:grocery_app/core/theme/app_responsive.dart';
 import 'package:grocery_app/data/models/category_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/home/views/chat_agnet_view.dart';
@@ -477,9 +478,9 @@ _sectionContent(
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                childAspectRatio: 0.75,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: AppResponsive.gridColumns(context),
+                childAspectRatio: AppResponsive.gridAspectRatio(context),
                 crossAxisSpacing: 14,
                 mainAxisSpacing: 14,
               ),
@@ -642,9 +643,9 @@ _sectionContent(
           child: GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 0.75,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: AppResponsive.gridColumns(context),
+              childAspectRatio: AppResponsive.gridAspectRatio(context),
               crossAxisSpacing: 14,
               mainAxisSpacing: 14,
             ),

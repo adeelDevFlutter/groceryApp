@@ -7,6 +7,7 @@ import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/core/theme/app_bar_extension.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
+import 'package:grocery_app/core/theme/app_responsive.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
 import 'package:grocery_app/widgets/app_search_bar.dart';
@@ -307,9 +308,11 @@ class _AllProductsViewState extends State<AllProductsView> {
                                     ),
                                     childCount: products.length,
                                   ),
-                                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: 2,
-                                    childAspectRatio: 0.75,
+                                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount:
+                                        AppResponsive.gridColumns(context),
+                                    childAspectRatio: AppResponsive
+                                        .gridAspectRatio(context),
                                     crossAxisSpacing: 14,
                                     mainAxisSpacing: 14,
                                   ),

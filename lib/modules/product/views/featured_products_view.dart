@@ -5,6 +5,7 @@ import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/theme/app_bar_extension.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
+import 'package:grocery_app/core/theme/app_responsive.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
 import 'package:grocery_app/widgets/product_card.dart';
 
@@ -96,9 +97,10 @@ class FeaturedProductsView extends StatelessWidget {
                   child: GridView.builder(
                     padding: const EdgeInsets.all(16),
                     physics: const BouncingScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      childAspectRatio: 0.75,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: AppResponsive.gridColumns(context),
+                      childAspectRatio:
+                          AppResponsive.gridAspectRatio(context),
                       crossAxisSpacing: 14,
                       mainAxisSpacing: 14,
                     ),
