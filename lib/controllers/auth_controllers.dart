@@ -71,10 +71,23 @@ class AuthController extends GetxController {
       // ban sake. Best-effort hai — Appwrite session na ban sake
       // to Firebase login phir bhi chalta hai (order us waqt
       // saaf message ke saath rok diya jata hai).
-      await AppwriteAuthService.signInWithEmail(
+      // FIX 30: login ke waqt allowRecoveryEmail true hai — typed
+      // + save hue dono passwords fail hon aur Appwrite account
+      // pehle se bana ho to recovery email bhej di jati hai, aur
+      // user ko bataya jata hai (order-time calls se email NAHI
+      // bhejta, warna har order try par email jayegi).
+      final appwriteOk = await AppwriteAuthService.signInWithEmail(
         email: email,
         password: password,
+        allowRecoveryEmail: true,
       );
+      if (!appwriteOk &&
+          AppwriteAuthService.lastRecoveryEmailSent) {
+        WidgetHelpers.infoSnackbar(
+          'recovery_email_sent_title'.tr,
+          'recovery_email_sent_message'.tr,
+        );
+      }
 
       _reloadProfile();
 

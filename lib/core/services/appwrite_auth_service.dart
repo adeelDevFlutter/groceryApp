@@ -57,11 +57,36 @@
 //   par ek dafa dobara drop karke retry hota hai. Session delete
 //   karna sirf session khatm karta hai — account, orders ya koi
 //   data delete NAHI hota.
+// - FIX 30 (muse branch): Google users ke liye Appwrite Google
+//   OAuth2 session pehla rasta hai (signInWithGoogle mein) —
+//   password ka chakkar hi khatam: koi random password save nahi
+//   karna, koi recovery email nahi, reinstall / naya phone par bhi
+//   chalta hai. Appwrite OAuth mein user ko usi email se pehchanta
+//   hai, is liye purana account aur uski history waisi hi rehti
+//   hai. OAuth na ho sake (user ne cancel kiya, network, ya Google
+//   provider console mein enable nahi) to purana random-password +
+//   recovery flow FALLBACK ke tor par chalta hai — delete nahi hua.
+//   Trade-off: login par do Google prompts hote hain (Firebase +
+//   Appwrite) — ek dafa, phir session rehta hai.
+//   Email users ke liye AUTO-HEAL: login par typed (Firebase)
+//   password se session na bane lekin save hue Appwrite password
+//   se ban jaye to Appwrite password ko typed password par update
+//   kar diya jata hai, taaki dono phir sync ho jayein. Dono fail
+//   hon aur account pehle se bana ho to login ke waqt hi recovery
+//   email bhej di jati hai (order-time calls se NAHI — warna har
+//   order try par email jayegi).
+// - FIX 30 ANALYZE FIX: `_createEmailSession` ka return type
+//   `Session` hai — SDK 24.2.0 mein `Session` sirf
+//   `package:appwrite/models.dart` mein hota hai, `appwrite.dart`
+//   se export NAHI hota, is liye models.dart import zaroori hai
+//   (aur `OAuthProvider` ke liye `enums.dart`).
 
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:appwrite/appwrite.dart';
+import 'package:appwrite/enums.dart';
+import 'package:appwrite/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
@@ -140,6 +165,21 @@ class AppwriteAuthService {
 
   /// Recovery link: scheme://reset-password?userId=...&secret=...
   static String get recoveryUrl => '$recoveryScheme://reset-password';
+
+  /// Google OAuth2 session ke liye success/failure URLs (Fix 30).
+  /// Scheme wahi hai jo recovery link ka hai (AndroidManifest /
+  /// Info.plist mein pehle se registered). Hosts alag hain
+  /// (oauth-success / oauth-failure) taaki Android par har deep
+  /// link sirf ek activity ko mile (CallbackActivity ko OAuth,
+  /// MainActivity ko reset-password) — koi chooser dialog nahi.
+  static String get oauthSuccessUrl => '$recoveryScheme://oauth-success';
+  static String get oauthFailureUrl => '$recoveryScheme://oauth-failure';
+
+  /// Aakhri signInWithEmail call mein recovery email bheji gayi ya
+  /// nahi — AuthController login par user ko batane ke liye. Har
+  /// signInWithEmail call ke shuru mein false ho jata hai.
+  static bool _lastRecoveryEmailSent = false;
+  static bool get lastRecoveryEmailSent => _lastRecoveryEmailSent;
 
   // Sirf casual reading se bachne ke liye XOR obfuscation hai —
   // ye encryption NAHI hai (CredentialsStorage wala tareeqa).
@@ -260,10 +300,27 @@ class AppwriteAuthService {
   /// email session banata hai. Purane Firebase user ka Appwrite
   /// account na bana ho to account bana kar phir session banata hai.
   /// Kabhi throw NAHI karta — na ban sake to false.
+  ///
+  /// FIX 30 (auto-heal): user ne abhi Firebase mein typed password
+  /// se login kiya hai. Typed password se Appwrite session na bane
+  /// lekin save hue password se ban jaye to Appwrite password ko
+  /// typed password par update kar diya jata hai (session maujood
+  /// hai to updatePassword chalta hai) — taaki dono phir sync ho
+  /// jayein aur agli dafa typed password se hi session bane.
+  /// Ye Firebase password reset ke baad wala masla theek karta hai.
+  ///
+  /// `allowRecoveryEmail` sirf LOGIN ke waqt true karo: typed +
+  /// save hue dono passwords fail hon aur account pehle se bana ho
+  /// (409) to recovery email bhej di jati hai, aur
+  /// `lastRecoveryEmailSent` true ho jata hai taaki AuthController
+  /// user ko bata sake. Order-time calls (ensureSession) se ye
+  /// hamesha false rehta hai — warna har order try par email jayegi.
   static Future<bool> signInWithEmail({
     required String email,
     required String password,
+    bool allowRecoveryEmail = false,
   }) async {
+    _lastRecoveryEmailSent = false;
     try {
       await AppwriteService.ensureReady();
 
@@ -303,6 +360,41 @@ class AppwriteAuthService {
               debugPrint(
                 '✅ Appwrite session (saved password) ban gaya',
               );
+              // FIX 30 (auto-heal): Appwrite password ko typed
+              // (Firebase) password par update kar do — dobara ye
+              // masla na aaye. Best-effort hai.
+              await _healAppwritePassword(
+                newPassword: password,
+                oldPassword: savedAppwritePw,
+              );
+              return true;
+            } on AppwriteException catch (_) {
+              // Neeche Google wala save hua password try karo.
+            }
+          }
+          // FIX 30: Google login se save hua random password bhi
+          // try karo (user ne pehle Google se login kiya ho, ab
+          // email se kar raha ho — email wahi hai). Session bane
+          // to typed password par heal kar do.
+          final savedGooglePw = _readGooglePassword();
+          if (savedGooglePw != null &&
+              savedGooglePw.isNotEmpty &&
+              savedGooglePw != password &&
+              savedGooglePw != savedAppwritePw) {
+            try {
+              final googleSession = await _createEmailSession(
+                email: email,
+                password: savedGooglePw,
+              );
+              _cacheUserId(googleSession.userId);
+              debugPrint(
+                '✅ Appwrite session (Google saved password) '
+                'ban gaya',
+              );
+              await _healAppwritePassword(
+                newPassword: password,
+                oldPassword: savedGooglePw,
+              );
               return true;
             } on AppwriteException catch (_) {
               // Neeche account banane ki koshish karo.
@@ -333,6 +425,14 @@ class AppwriteAuthService {
               '❌ Appwrite account nahi ban saka: '
               '${e2.code} ${e2.message}',
             );
+            if (e2.code == 409 && allowRecoveryEmail) {
+              // FIX 30: typed + save hue dono passwords fail, aur
+              // account pehle se bana hua hai — password is device
+              // par maloom nahi. Login ke waqt hi recovery email
+              // bhej do (order-time calls se NAHI).
+              _lastRecoveryEmailSent =
+                  await sendRecoveryEmail(email);
+            }
           }
         } else {
           debugPrint(
@@ -348,6 +448,33 @@ class AppwriteAuthService {
     // dekhna band na ho.
     await _ensureAnonymousSession();
     return false;
+  }
+
+  /// FIX 30 (auto-heal): Appwrite password ko Firebase (typed)
+  /// password par update karo — sirf tab jab session maujood ho
+  /// (is liye isay sirf session banne ke baad call karo).
+  /// Best-effort hai: fail ho to kuch nahi bigarta (session waisa
+  /// hi chalta hai, agli login par save hua password phir try
+  /// hoga). Kabhi throw NAHI karta.
+  static Future<void> _healAppwritePassword({
+    required String newPassword,
+    required String oldPassword,
+  }) async {
+    if (newPassword.isEmpty || newPassword == oldPassword) return;
+    try {
+      await AppwriteService.account.updatePassword(
+        password: newPassword,
+        oldPassword: oldPassword,
+      );
+      // Save hue passwords bhi naye par — warna agli dafa session
+      // purane password se banega.
+      _afterPasswordChanged(newPassword);
+      debugPrint(
+        '✅ Appwrite password Firebase se sync ho gaya (auto-heal)',
+      );
+    } catch (e) {
+      debugPrint('⚠️ Appwrite auto-heal nahi ho saka: $e');
+    }
   }
 
   /// Firebase signup ke baad call karo — sirf Appwrite account
@@ -494,9 +621,103 @@ class AppwriteAuthService {
   }
 
   // ─────────────────────────────────────────────────────────────
-  // GOOGLE — password nahi hota, is liye device par random
-  // password se Appwrite account banta hai (upar LIMITS dekhein)
+  // GOOGLE — pehle OAuth2 session, phir purana random-password
+  // flow FALLBACK ke tor par (Fix 30, muse branch)
   // ─────────────────────────────────────────────────────────────
+  /// GOOGLE OAUTH2 (Fix 30) — password ka chakkar hi khatam.
+  ///
+  /// Appwrite ka Google OAuth2 flow (browser mein Google account
+  /// chuno) session banata hai — koi random password save nahi
+  /// karna, koi recovery email nahi, reinstall / naya phone par
+  /// bhi chalta hai. Appwrite OAuth mein user ko usi email se
+  /// pehchanta hai, is liye purana account aur uski history waisi
+  /// hi rehti hai (naya account nahi banta).
+  ///
+  /// Steps:
+  /// 1) Pehle current session (aam taur par anonymous) pakka
+  ///    delete + verify karo (Fix 28 helper) — warna naya OAuth
+  ///    session anonymous account se attach ho jata hai (SDK docs),
+  ///    ya 401 "session is active" aata hai.
+  /// 2) `createOAuth2Session(provider: google, success/failure
+  ///    URLs)` — SDK browser kholta hai, Google se login hota hai,
+  ///    phir Appwrite success URL par wapas aata hai (key+secret
+  ///    ke saath) aur SDK cookie jar mein session save kar leta
+  ///    hai. `await` karna zaroori hai — Future complete hone se
+  ///    pehle session tayyar nahi hota.
+  /// 3) `account.get()` se verify karo ke session bana aur email
+  ///    wahi hai jo Firebase Google login ki hai — ghalat user ke
+  ///    naam par order kabhi na bane.
+  ///
+  /// `true` = OAuth session ban gaya. `false` = OAuth nahi ho saka
+  /// (user ne browser mein cancel kiya, network, ya Google
+  /// provider Appwrite console mein enable nahi) — caller purana
+  /// random-password flow fallback ke tor par chalata hai. Web par
+  /// OAuth nahi aazmaya jata (custom scheme sirf mobile par
+  /// chalta hai) — seedha fallback. Kabhi throw NAHI karta.
+  ///
+  /// CONSOLE STEP (Aadi ke liye, zaroori — warna OAuth hamesha
+  /// fail hoga aur fallback chalta rahega):
+  /// 1) Google Cloud Console → OAuth client (Web application) →
+  ///    Authorized redirect URI ye dalni hai:
+  ///    https://fra.cloud.appwrite.io/v1/account/sessions/oauth2/callback/google/6a14bcf800093850cd34
+  ///    (Appwrite console mein Google provider kholne par yehi URI
+  ///    dikhti hai — wahan se copy kar lein).
+  /// 2) Appwrite console → Auth → Settings → OAuth2 Providers →
+  ///    Google → ON, aur Google wali client ID + secret dal kar
+  ///    Update karein.
+  static Future<bool> _tryOAuthGoogleSession({
+    required String email,
+  }) async {
+    // Web par custom-scheme OAuth nahi chalta — seedha fallback.
+    if (kIsWeb) return false;
+    try {
+      await AppwriteService.ensureReady();
+      // FIX 28 helper: pehle current session pakka delete + verify.
+      await _dropCurrentSession();
+      await AppwriteService.account.createOAuth2Session(
+        provider: OAuthProvider.google,
+        success: oauthSuccessUrl,
+        failure: oauthFailureUrl,
+      );
+      // Session bana ya nahi — account.get() se verify karo.
+      final user = await AppwriteService.account.get();
+      if (user.email.isEmpty) {
+        debugPrint(
+          '⚠️ Appwrite OAuth: session bana lekin email khali hai',
+        );
+        await _dropCurrentSession();
+        await _ensureAnonymousSession();
+        return false;
+      }
+      if (user.email.toLowerCase() != email.toLowerCase()) {
+        // Ghalat user ka session — safety: use khatam karo, taaki
+        // is user ke naam par order na bane.
+        debugPrint(
+          '⚠️ Appwrite OAuth: email match nahi hua (${user.email})',
+        );
+        await _dropCurrentSession();
+        await _ensureAnonymousSession();
+        return false;
+      }
+      _cacheUserId(user.$id);
+      debugPrint('✅ Appwrite OAuth session ban gaya: ${user.$id}');
+      return true;
+    } catch (e) {
+      // Cancel, network, ya provider console mein enable nahi —
+      // caller fallback chalata hai.
+      debugPrint('⚠️ Appwrite OAuth nahi ho saka: $e');
+      await _ensureAnonymousSession();
+      return false;
+    }
+  }
+
+  /// Firebase Google login ke baad call karo. Tarteeb (Fix 30):
+  /// 0) PEHLE OAuth2 session — password ka chakkar hi khatam.
+  /// 1) FALLBACK: is device par pehle save kiya gaya random
+  ///    password (purana flow — delete nahi hua).
+  /// 2) FALLBACK: naya random password se Appwrite account + session.
+  /// 3) FALLBACK: account pehle se bana ho (409) to recovery email.
+  /// Kabhi throw NAHI karta.
   static Future<GoogleAppwriteResult> signInWithGoogle({
     required String email,
     String? name,
@@ -505,12 +726,17 @@ class AppwriteAuthService {
     try {
       await AppwriteService.ensureReady();
 
-      // 1) Is device par pehle save kiya gaya random password.
+      // FIX 30, step 0: pehle OAuth2 — password ki zaroorat hi nahi.
+      if (await _tryOAuthGoogleSession(email: email)) {
+        return GoogleAppwriteResult.sessionOk;
+      }
+
+      // FALLBACK 1) Is device par pehle save kiya gaya random password.
       if (await _trySavedGooglePassword(email)) {
         return GoogleAppwriteResult.sessionOk;
       }
 
-      // 2) Naya random password se Appwrite account + session.
+      // FALLBACK 2) Naya random password se Appwrite account + session.
       final password = _randomPassword();
       try {
         // FIX 28: account banane se pehle current session (logout

@@ -32,12 +32,37 @@
                  par click karne se app khulti hai; link ko
                  app_links parh kar reset-password screen kholti hai.
                  launchMode singleTop pehle se hai, is liye khuli hui
-                 app mein bhi link mil jata hai. -->
+                 app mein bhi link mil jata hai.
+                 FIX 30: host="reset-password" is liye hai taaki
+                 OAuth links (oauth-success / oauth-failure) is
+                 filter se na milen — wo CallbackActivity ko milte
+                 hain, warna Android chooser dialog dikhata. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="appwrite-callback-6a14bcf800093850cd34" />
+                <data android:scheme="appwrite-callback-6a14bcf800093850cd34" android:host="reset-password" />
+            </intent-filter>
+        </activity>
+        <!-- FIX 30 (muse branch): Appwrite Google OAuth2
+             (flutter_web_auth_2) ka callback. Browser se wapas aate
+             waqt Appwrite success URL
+             (appwrite-callback-<project-id>://oauth-success?key=...
+             &secret=...) par redirect hota hai — ye activity use
+             pakar kar SDK ko deti hai, aur SDK session cookie save
+             kar leta hai. Hosts alag rakhe hain (oauth-success /
+             oauth-failure) taaki MainActivity ke app_links filter
+             (host reset-password) se koi chooser dialog na aaye —
+             har deep link sirf ek activity ko milta hai. -->
+        <activity
+            android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
+            android:exported="true">
+            <intent-filter android:label="flutter_web_auth_2">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="appwrite-callback-6a14bcf800093850cd34" android:host="oauth-success" />
+                <data android:scheme="appwrite-callback-6a14bcf800093850cd34" android:host="oauth-failure" />
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
