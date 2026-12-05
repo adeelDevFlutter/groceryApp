@@ -6,9 +6,17 @@ import 'package:grocery_app/core/theme/app_colors.dart';
 // plain TextStyle the (koi fontFamily nahi), is liye screen par
 // system font (Roboto) dikhta tha, jabke text_theme.dart mein
 // Poppins define tha. Ab har style GoogleFonts.poppins se banti
-// hai; Urdu ke liye fontFamilyFallback mein Noto Nastaliq Urdu /
-// Noto Naskh Arabic hain (Google Fonts — pehli dafa istemal par
-// download hokar cache hoti hain, phir offline bhi chalti hain).
+// hai (Poppins only).
+//
+// FIX 29: yahan se `fontFamilyFallback` hata diya — is project ki
+// Flutter / google_fonts version mein GoogleFonts.poppins par ye
+// named parameter maujood nahi hai (`flutter analyze` error tha).
+// Urdu font is liye yahan se NAHI gaya: AppText widget (Fix 26)
+// Urdu/Arabic haroof dekh kar fontFamily ko Noto Nastaliq Urdu
+// par switch karta hai — wo fallback parameter istemal nahi karta,
+// is liye wo waisa hi kaam karta rahega. Yahan se guzarne wale
+// Urdu text par system font fallback se Urdu glyphs dikhenge,
+// jo Fix 26 se pehle bhi aisa hi tha.
 //
 // NOTE: ye `static get` hain (const nahi) kyunke GoogleFonts
 // runtime par font load karta hai — ThemeData non-const hai, is
@@ -17,31 +25,22 @@ import 'package:grocery_app/core/theme/app_colors.dart';
 class AppTextStyles {
   const AppTextStyles._();
 
-  /// Urdu script ke liye fallback fonts.
-  static const List<String> urduFallback = [
-    'Noto Nastaliq Urdu',
-    'Noto Naskh Arabic',
-  ];
-
   static TextStyle get heading => GoogleFonts.poppins(
         fontSize: 22,
         fontWeight: FontWeight.bold,
         letterSpacing: -0.5,
-        fontFamilyFallback: urduFallback,
       );
 
   static TextStyle get title => GoogleFonts.poppins(
         fontSize: 18,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.3,
-        fontFamilyFallback: urduFallback,
       );
 
   static TextStyle get body => GoogleFonts.poppins(
         fontSize: 14,
         fontWeight: FontWeight.w500,
         height: 1.5,
-        fontFamilyFallback: urduFallback,
       );
 
   static TextStyle get caption => GoogleFonts.poppins(
@@ -51,26 +50,22 @@ class AppTextStyles {
         // captionLight 0xFF616161 (~5.9:1). Dark mode mein
         // AppText caption ko captionDark se override karta hai.
         color: AppColors.captionLight,
-        fontFamilyFallback: urduFallback,
       );
 
   static TextStyle get button => GoogleFonts.poppins(
         fontSize: 14,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.5,
-        fontFamilyFallback: urduFallback,
       );
 
   static TextStyle get small => GoogleFonts.poppins(
         fontSize: 11,
         fontWeight: FontWeight.w500,
-        fontFamilyFallback: urduFallback,
       );
 
   static TextStyle get large => GoogleFonts.poppins(
         fontSize: 26,
         fontWeight: FontWeight.w800,
         letterSpacing: -0.4,
-        fontFamilyFallback: urduFallback,
       );
 }
