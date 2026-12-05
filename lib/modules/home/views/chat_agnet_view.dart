@@ -813,6 +813,10 @@ class _VoiceAgentViewState extends State<VoiceAgentView>
   bool _processing = false;
   bool _useEnglishStt = false;
   bool _autoListenScheduled = false;
+  // Retries when auto-listen finds the agent still speaking
+  // (Bug 1): capped so a genuinely stuck TTS cannot retry
+  // forever — the user can always tap the mic button.
+  int _autoListenRetries = 0;
 
   late AnimationController _pulseCtrl;
   late Animation<double> _pulseAnim;
@@ -969,7 +973,13 @@ class _VoiceAgentViewState extends State<VoiceAgentView>
       _addAgentMessage(response.message, speak: false);
 
       if (response.speak) {
-        await _agent.speak(response.message);
+        // TTS must never block the conversation (Bug 1): even
+        // if speak() throws or times out, listening resumes.
+        try {
+          await _agent.speak(response.message);
+        } catch (_) {
+          debugPrint('⚠️ TTS failed, continuing to listen');
+        }
       }
 
       switch (response.action) {
@@ -991,7 +1001,11 @@ class _VoiceAgentViewState extends State<VoiceAgentView>
 
       const errMsg = 'معاف کیجیے، کوئی مسئلہ ہو گیا۔ دوبارہ کوشش کریں۔';
       _addAgentMessage(errMsg, speak: false);
-      await _agent.speak(errMsg);
+      try {
+        await _agent.speak(errMsg);
+      } catch (_) {
+        // TTS failed — listening must still resume (Bug 1).
+      }
       _scheduleAutoListen();
     }
   }
@@ -1004,7 +1018,22 @@ class _VoiceAgentViewState extends State<VoiceAgentView>
       _autoListenScheduled = false;
       if (!mounted) return;
       if (_isListening || _processing) return;
-      if (_agent.isSpeaking.value) return;
+      if (_agent.isSpeaking.value) {
+        // TTS abhi bol raha hai — sunna drop mat karo, thodi
+        // der baad dobara try karo (Bug 1: stuck isSpeaking
+        // pehle agent ko hamesha ke liye khamosh kar deta tha).
+        // Cap: 10 retries (~10s), uske baad user mic dabaye.
+        if (_autoListenRetries < 10) {
+          _autoListenRetries++;
+          Future.delayed(const Duration(seconds: 1), () {
+            if (mounted) _scheduleAutoListen();
+          });
+        } else {
+          _autoListenRetries = 0;
+        }
+        return;
+      }
+      _autoListenRetries = 0;
       _startListening();
     });
   }

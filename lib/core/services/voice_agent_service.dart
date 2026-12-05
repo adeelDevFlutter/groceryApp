@@ -1638,6 +1638,12 @@ class VoiceAgentService extends GetxService {
   bool _ttsRunning = false;
   Completer<void>? _speakCompleter;
 
+  // TTS language actually in use (Bug 1, live test 2026-12-06).
+  // 'ur-PK' is tried first; if the phone has no Urdu TTS voice
+  // installed, we fall back to 'en-US' and speak Roman Urdu so
+  // the English engine can still be understood.
+  String _ttsLang = 'ur-PK';
+
   // ══════════════════════════════════════════════════════════
   // INTENT PHRASES
   // ══════════════════════════════════════════════════════════
@@ -1879,7 +1885,32 @@ class VoiceAgentService extends GetxService {
 
   Future<void> _initTts() async {
     try {
-      await _tts.setLanguage('ur-PK');
+      // Which voices does this phone actually have? Many phones
+      // ship NO Urdu TTS voice at all — setting 'ur-PK' blindly
+      // made speak() fail silently and hang forever (Bug 1:
+      // the agent never spoke, and auto-listen never resumed
+      // because speak()'s while-loop never ended).
+      String lang = 'ur-PK';
+      try {
+        final langs = await _tts.getLanguages;
+        final available =
+            langs.map((l) => l.toString().toLowerCase()).toList();
+        final hasUrduPk =
+            available.any((l) => l == 'ur-pk' || l.startsWith('ur-pk'));
+        final hasUrdu = available.any((l) => l.startsWith('ur'));
+        if (!hasUrduPk && hasUrdu) {
+          lang = langs
+              .map((l) => l.toString())
+              .firstWhere((l) => l.toLowerCase().startsWith('ur'));
+        } else if (!hasUrduPk && !hasUrdu) {
+          lang = 'en-US';
+        }
+      } catch (_) {
+        // getLanguages failed — keep 'ur-PK'; the speak()
+        // watchdog below still guarantees we never hang.
+      }
+      _ttsLang = lang;
+      await _tts.setLanguage(lang);
       await _tts.setSpeechRate(0.42);
       await _tts.setVolume(1.0);
       await _tts.setPitch(1.05);
@@ -1889,8 +1920,7 @@ class VoiceAgentService extends GetxService {
       _tts.setCompletionHandler(() {
         isSpeaking.value = false;
         _ttsRunning = false;
-        _speakCompleter?.complete();
-        _speakCompleter = null;
+        _completeSpeak();
         _processQueue();
       });
 
@@ -1898,8 +1928,7 @@ class VoiceAgentService extends GetxService {
         print('TTS error: $msg');
         isSpeaking.value = false;
         _ttsRunning = false;
-        _speakCompleter?.complete();
-        _speakCompleter = null;
+        _completeSpeak();
         _processQueue();
       });
     } catch (e) {
@@ -1907,33 +1936,153 @@ class VoiceAgentService extends GetxService {
     }
   }
 
+  /// Completes the pending speak-waiter exactly once. Calling
+  /// Completer.complete() twice throws, and the completion and
+  /// error handlers can both fire for one sentence.
+  void _completeSpeak() {
+    if (_speakCompleter != null && !_speakCompleter!.isCompleted) {
+      _speakCompleter!.complete();
+    }
+    _speakCompleter = null;
+  }
+
+  // Common Urdu words in the agent's spoken messages, written
+  // in Roman Urdu. Used ONLY when the phone has no Urdu TTS
+  // voice and we fell back to 'en-US' — the English engine
+  // cannot read Urdu script, but it reads Roman Urdu fine.
+  // Product names are already English, digits stay digits.
+  static const Map<String, String> _romanUrdu = {
+    'ہاں': 'haan', 'یہ': 'yeh', 'پروڈکٹ': 'product',
+    'دستیاب': 'dastiyab', 'ہے': 'hai', 'کارٹ': 'cart',
+    'میں': 'mein', 'شامل': 'shamil', 'کر': 'kar',
+    'دیا': 'diya', 'کل': 'kul', 'اشیاء': 'ashya',
+    'ہیں': 'hain', 'اور': 'aur', 'کچھ': 'kuchh',
+    'چاہیے': 'chahiye', 'یا': 'ya', 'آرڈر': 'order',
+    'دینا': 'dena', 'ہو': 'ho', 'تو': 'to', 'بولیں': 'bolein',
+    'اسٹاک': 'stock', 'نہیں': 'nahi', 'براہ': 'barah-e',
+    'کرم': 'karam', 'دوبارہ': 'dobara', 'کوشش': 'koshish',
+    'کریں': 'karein', 'چکن': 'chicken', 'ایک': 'ek',
+    'کلو': 'kilo', 'مکھن': 'makhan', 'دو': 'do',
+    'پیکٹ': 'packet', 'شکریہ': 'shukriya', 'پتہ': 'pata',
+    'محفوظ': 'mehfooz', 'گیا': 'gaya', 'اب': 'ab',
+    'اپنا': 'apna', 'واٹس': 'whatsapp', 'ایپ': 'app',
+    'نمبر': 'number', 'ہندسے': 'hindse', 'الگ': 'alag',
+    'جیسے': 'jaise', 'صفر': 'zero', 'تین': 'teen',
+    'چار': 'chaar', 'پانچ': 'paanch', 'چھ': 'chhe',
+    'سات': 'saat', 'آپ': 'aap', 'کا': 'ka', 'کی': 'ki',
+    'معاف': 'maaf', 'کیجیے': 'keejiye', 'کوئی': 'koi',
+    'مسئلہ': 'masla', 'خدا': 'khuda', 'حافظ': 'hafiz',
+    'پھر': 'phir', 'ملتے': 'milte', 'ٹھیک': 'theek',
+    'خالی': 'khaali', 'پہلے': 'pehle', 'چیزیں': 'cheezein',
+    'مکمل': 'mukammal', 'گھر': 'ghar', 'مکان': 'makaan',
+    'گلی': 'gali', 'بہاولپور': 'bahawalpur', 'سلام': 'salam',
+    'علیکم': 'alaikum', 'گروسری': 'grocery', 'اسسٹنٹ': 'assistant',
+    'ہوں': 'hoon', 'جب': 'jab', 'بہت': 'bohat',
+    'اچھا': 'achha', 'جا': 'ja', 'رہا': 'raha',
+    'لمحہ': 'lamha', 'کامیابی': 'kamyabi', 'سے': 'se',
+    'ہم': 'hum', 'جلد': 'jald', 'رابطہ': 'rabta',
+    'گے': 'ge', 'قیمت': 'qeemat', 'روپے': 'rupees',
+    'ڈیلیوری': 'delivery', 'چارج': 'charge', 'سامان': 'samaan',
+    'تعداد': 'tadad', 'گئی': 'gayi', 'نکال': 'nikaal',
+    'کون': 'kon', 'سی': 'si', 'چیز': 'cheez',
+    'نام': 'naam', 'بتائیں': 'batayein', 'سمجھ': 'samajh',
+    'آیا': 'aaya', 'واضح': 'wazeh', 'طور': 'tor',
+    'پر': 'par', 'بدلو': 'badlo', 'نیا': 'naya',
+    'منسوخ': 'mansookh', 'صحیح': 'sahi', 'جی': 'ji',
+    'بالکل': 'bilkul', 'ضرور': 'zaroor', 
+    'ان': 'in', 'لیں': 'lein',
+    'دیں': 'dein', 'لگاؤ': 'lagao', 'بھیج': 'bhej',
+    'نہ': 'na', 'مت': 'mat', 'کرو': 'karo',
+    'ہندسہ': 'hindsa', 
+  };
+
+  /// Word-by-word Urdu-script → Roman Urdu, for the en-US
+  /// fallback only. Unknown words are left as-is.
+  String _toRomanUrdu(String text) {
+    final out = <String>[];
+    for (final raw in text.split(RegExp(r'\s+'))) {
+      if (raw.isEmpty) continue;
+      // Keep trailing punctuation (۔ . ، , ! ?) attached.
+      final m = RegExp(r'^(.*?)([۔\.,!\?،]*)$').firstMatch(raw);
+      final word = m?.group(1) ?? raw;
+      final punct = m?.group(2) ?? '';
+      out.add((_romanUrdu[word] ?? word) + punct);
+    }
+    return out.join(' ');
+  }
+
   Future<void> speak(String text) async {
     agentMessage.value = text;
 
-    final sentences = text
+    // en-US fallback: speak Roman Urdu, not Urdu script.
+    final say = _ttsLang == 'ur-PK' ? text : _toRomanUrdu(text);
+
+    final sentences = say
         .split(RegExp(r'[۔\.\n]'))
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
         .toList();
 
+    if (sentences.isEmpty) return;
+
     _ttsQueue.addAll(sentences);
     if (!_ttsRunning) _processQueue();
 
+    // Watchdog — NEVER hang (Bug 1). Each sentence gets at
+    // most 8 seconds; if the engine never fires its completion
+    // or error handler (no voice for the language, engine
+    // busy), stop the queue and return so the chat view can
+    // start listening again.
+    final deadline = DateTime.now().add(
+      Duration(seconds: sentences.length * 8 + 5),
+    );
     while (_ttsRunning || _ttsQueue.isNotEmpty) {
+      if (DateTime.now().isAfter(deadline)) {
+        await stopSpeaking();
+        break;
+      }
       await Future.delayed(const Duration(milliseconds: 100));
     }
   }
 
   void _processQueue() {
+    // Never start a second sentence while one is playing — a
+    // late completion handler must not overlap the next sentence.
+    if (_ttsRunning) return;
     if (_ttsQueue.isEmpty) {
       isSpeaking.value = false;
+      _ttsRunning = false;
       return;
     }
     final sentence = _ttsQueue.removeAt(0);
     _ttsRunning = true;
     isSpeaking.value = true;
     _speakCompleter = Completer<void>();
-    _tts.speak(sentence);
+    _speakSentence(sentence);
+  }
+
+  /// Speaks one queued sentence and moves on if the engine
+  /// refuses it. flutter_tts returns 1 on success; 0 means the
+  /// engine refused (e.g. no voice for the language) — in that
+  /// case no completion handler will ever fire, so we must not
+  /// wait for one.
+  Future<void> _speakSentence(String sentence) async {
+    try {
+      final result = await _tts.speak(sentence);
+      if (result != 1) {
+        print('TTS speak refused (result $result) for: $sentence');
+        _ttsRunning = false;
+        isSpeaking.value = false;
+        _completeSpeak();
+        _processQueue();
+      }
+    } catch (e) {
+      print('TTS speak error: $e');
+      _ttsRunning = false;
+      isSpeaking.value = false;
+      _completeSpeak();
+      _processQueue();
+    }
   }
 
   Future<void> stopSpeaking() async {
@@ -1941,8 +2090,7 @@ class VoiceAgentService extends GetxService {
     _ttsRunning = false;
     await _tts.stop();
     isSpeaking.value = false;
-    _speakCompleter?.complete();
-    _speakCompleter = null;
+    _completeSpeak();
   }
 
   Future<void> greet() async {
