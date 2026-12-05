@@ -161,6 +161,16 @@ class AppDrawer extends StatelessWidget {
 
         _tile(
           context,
+          icon: Icons.lock_reset_outlined,
+          title: 'change_password'.tr,
+          onTap: () {
+            Get.back();
+            Get.toNamed(AppRoutes.changePassword);
+          },
+        ),
+
+        _tile(
+          context,
           icon: Icons.delete_forever_outlined,
           title: 'delete_account'.tr,
           iconColor: AppColors.error,
