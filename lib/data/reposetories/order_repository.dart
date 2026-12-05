@@ -1,6 +1,6 @@
 // lib/data/repositories/order_repository.dart
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:appwrite/appwrite.dart';
 import 'package:grocery_app/core/constants/appwrite_constants.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
 import 'package:grocery_app/data/models/cart_model.dart';
@@ -10,40 +10,42 @@ import 'package:grocery_app/data/models/order_model.dart';
 // ORDERS — SECURITY NOTES (zaroor padhein, merge se pehle)
 // ============================================================
 // 1. Har order sirf us user ka hota hai jisne order kiya ho:
-//    document permissions `read("user:<firebaseUid>")` /
-//    `write("user:<firebaseUid>")` lagti hain. `read("any")` /
+//    document permissions `read("user:<Appwrite user ID>")` /
+//    `write("user:<Appwrite user ID>")` lagti hain. `read("any")` /
 //    `write("any")` wapas MAT lao — us se koi bhi shakhs kisi ka
 //    bhi order dekh / badal sakta tha.
-// 2. Ye permissions tabhi asal mein enforce hongi jab Appwrite
+// 2. `userId` yahan Appwrite user ID hai (AppwriteAuthService.
+//    currentUserId), Firebase UID NAHI. Appwrite `user:`
+//    permission sirf apni user ID se match karta hai, is liye
+//    Firebase UID bhejne par order 401 par fail hota tha.
+// 3. Is file ki calls Appwrite SDK ke `Databases` client se jati
+//    hain, raw HTTP se NAHI — SDK current session ka header khud
+//    bhejta hai. Raw HTTP mein sirf X-Appwrite-Project header
+//    jata tha, koi session nahi, is liye Appwrite request ko
+//    unauthenticated guest samajh kar user: permission par 401
+//    deta tha ("Permissions must be one of: (any, guests)").
+// 4. Ye permissions tabhi asal mein enforce hongi jab Appwrite
 //    console mein `orders` collection par **Document Security ON**
-//    ho. Admin ko console mein ja kar ye karna hoga (neeche #4).
-// 3. Aik aur zaroori baat: is file ki HTTP calls mein sirf
-//    `X-Appwrite-Project` header jata hai, Appwrite session nahi.
-//    Document Security ON hone ke baad user-scoped document ko
-//    sirf usi user ka authenticated request padh sakega, is liye
-//    agla step ye hai ke in calls ke saath Appwrite session bheja
-//    jaye (Appwrite SDK ka Databases client, ya session cookie).
-//    Jab tak ye na ho, user-scoped permissions likhi to jayengi
-//    lekin unauthenticated read par Appwrite 401 de sakta hai —
-//    ye is fix ki maloom limitation hai, agle step mein theek hogi.
-// 4. ADMIN: orders dekhne ke liye admin ko app ka "any" istemal
+//    ho. ORDER: pehle ye code merge + naya build, PHIR console
+//    mein Document Security ON karna — pehle ON kiya to purana
+//    build (bina session ke) fail hoga.
+// 5. ADMIN: orders dekhne ke liye admin ko app ka "any" istemal
 //    nahi karna — Appwrite console se ya API key wale server call
 //    se orders parhe jayenge. Console mein `orders` collection ki
 //    permissions mein admin role / API key ko read dena hoga.
-// 5. GUEST: guest checkout pehle se band hai — OrderController.
-//    placeOrder() mein `_user == null` ho to order nahi banta aur
-//    "Login Required" dikhaya jata hai. Is liye guest ke liye koi
-//    "any" permission nahi chahiye.
-// 6. Appwrite mein transaction nahi hota — stock decrement
+// 6. GUEST: guest checkout pehle se band hai — OrderController.
+//    placeOrder() mein Firebase user null ho to order nahi banta
+//    aur "Login Required" dikhaya jata hai. Is liye guest ke liye
+//    koi "any" permission nahi chahiye.
+// 7. PURANE ORDERS: jo orders pehle `read("any")` / `write("any")`
+//    se bane the, unki permissions khud-ba-khud theek NAHI hongi.
+//    Wo purane orders sab ko nazar aate rahenge jab tak admin
+//    console se unki permissions na badle ya wo delete na hon.
+// 8. Appwrite mein transaction nahi hota — stock decrement
 //    best-effort hai (decrementProductStock dekhein).
 // ============================================================
 
 class OrderRepository {
-  Map<String, String> get _headers => {
-    'X-Appwrite-Project': AppwriteService.projectId,
-    'Content-Type': 'application/json',
-  };
-
   Future<OrderModel?> placeOrder({
     required String userId,
     required String userEmail,
@@ -54,13 +56,12 @@ class OrderRepository {
     String? serviceDataJson,
     String note = '',
   }) async {
-    final uri = Uri.parse(
-      '${AppwriteService.endpoint}'
-      '/databases/${AppwriteConstants.databaseId}'
-      '/collections/${AppwriteConstants.ordersCollectionId}'
-      '/documents',
-    );
-
+    // NOTE: `serviceDataJson` pehle bhi bheja jata tha lekin data
+    // mein shamil NAHI hota tha (purana raw-HTTP code bhi isay
+    // ignore karta tha) — is liye yahan bhi waisa hi rakha hai,
+    // taaki `service_data` attribute ke honay ka andaza lagaye
+    // baghair koi order 400 par fail na ho. Alag fix mein pehle
+    // attribute check karke phir shamil karna chahiye.
     final itemsJson = jsonEncode(
       items.map((e) => {
         'productId':   e.product.id,
@@ -76,37 +77,41 @@ class OrderRepository {
       }).toList(),
     );
 
-    final body = jsonEncode({
-  'documentId': 'unique()',
-  'data': {
-    'userId':      userId,
-    'userEmail':   userEmail,
-    'phone':       phone,
-    'totalAmount': totalAmount,
-    'status':      'pending',
-    'address':     address,
-    'note':        note,
-    'items':       itemsJson,
-  },
-  // Sirf order karne wala user — koi aur is order ko dekh ya
-  // badal nahi sakta. userId yahan Firebase UID hai (OrderController
-  // _user!.uid bhejta hai). "any" wapas mat lao.
-  'permissions': [
-    'read("user:$userId")',
-    'write("user:$userId")',
-  ],
-});
+    try {
+      final doc = await AppwriteService.databases.createDocument(
+        databaseId: AppwriteConstants.databaseId,
+        collectionId: AppwriteConstants.ordersCollectionId,
+        documentId: ID.unique(),
+        data: {
+          'userId':      userId,
+          'userEmail':   userEmail,
+          'phone':       phone,
+          'totalAmount': totalAmount,
+          'status':      'pending',
+          'address':     address,
+          'note':        note,
+          'items':       itemsJson,
+        },
+        // Sirf order karne wala user — koi aur is order ko dekh ya
+        // badal nahi sakta. userId yahan Appwrite user ID hai
+        // (OrderController AppwriteAuthService se lata hai).
+        // "any" wapas mat lao.
+        permissions: [
+          Permission.read(Role.user(userId)),
+          Permission.write(Role.user(userId)),
+        ],
+      );
 
-    final response = await http.post(uri, headers: _headers, body: body);
-
-    print('Place order status: ${response.statusCode}');
-    print('Place order body: ${response.body}');
-
-    if (response.statusCode == 201) {
-      final json = jsonDecode(response.body) as Map<String, dynamic>;
-      return OrderModel.fromMap(json, json['\$id']);
+      print('Place order status: 201');
+      return OrderModel.fromMap(
+        {...doc.data, '\$createdAt': doc.$createdAt},
+        doc.$id,
+      );
+    } on AppwriteException catch (e) {
+      print('Place order status: ${e.code}');
+      print('Place order body: ${e.message}');
+      return null;
     }
-    return null;
   }
 
 /// Sirf is user ke apne orders — Appwrite par hi filter hota hai
@@ -120,36 +125,34 @@ Future<List<OrderModel>> getOrdersByUser(
   int limit = 20,
   int offset = 0,
 }) async {
-  // ✅ Correct Appwrite 1.9.x format
-  final uri = Uri.parse(
-    '${AppwriteService.endpoint}'
-    '/databases/${AppwriteConstants.databaseId}'
-    '/collections/${AppwriteConstants.ordersCollectionId}'
-    '/documents',
-  ).replace(queryParameters: {
-    'queries[]': [
-      jsonEncode({'method': 'equal',    'attribute': 'userId',      'values': [userId]}),
-      jsonEncode({'method': 'orderDesc','attribute': '\$createdAt'}),
-      jsonEncode({'method': 'limit',    'values': [limit]}),
-      jsonEncode({'method': 'offset',   'values': [offset]}),
-    ],
-  });
-
   print('📦 Fetching orders for $userId (limit $limit, offset $offset)');
 
-  final response = await http.get(uri, headers: _headers);
-  print('Orders status: ${response.statusCode}');
+  try {
+    final response = await AppwriteService.databases.listDocuments(
+      databaseId: AppwriteConstants.databaseId,
+      collectionId: AppwriteConstants.ordersCollectionId,
+      queries: [
+        Query.equal('userId', [userId]),
+        Query.orderDesc('\$createdAt'),
+        Query.limit(limit),
+        Query.offset(offset),
+      ],
+    );
 
-  if (response.statusCode == 200) {
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
-    final docs = body['documents'] as List;
-    return docs
-        .map((d) => OrderModel.fromMap(d, d['\$id']))
+    // SDK ke Document.data mein $createdAt nahi hota (wo Document
+    // ka alag field hai) — OrderModel.fromMap ko asal createdAt
+    // chahiye warna sab orders ka createdAt "abhi" ban jata aur
+    // history ki sorting kharab ho jati.
+    return response.documents
+        .map((d) => OrderModel.fromMap(
+              {...d.data, '\$createdAt': d.$createdAt},
+              d.$id,
+            ))
         .toList();
+  } on AppwriteException catch (e) {
+    print('❌ Orders error: ${e.code} ${e.message}');
+    return [];
   }
-
-  print('❌ Orders error: ${response.body}');
-  return [];
 }
 
 // NOTE: _getAllOrdersAndFilter() DELETE kar diya gaya hai.
@@ -167,27 +170,22 @@ Future<List<OrderModel>> getOrdersByUser(
 /// Mil na sake (network/server error) to null — caller phir
 /// local cached stock se check karega, order roke ga nahi.
 Future<int?> fetchProductStock(String productId) async {
-  final uri = Uri.parse(
-    '${AppwriteService.endpoint}'
-    '/databases/${AppwriteConstants.databaseId}'
-    '/collections/${AppwriteConstants.productsCollectionId}'
-    '/documents/$productId',
-  );
-
   try {
-    final response = await http.get(uri, headers: _headers);
-    if (response.statusCode == 200) {
-      final json = jsonDecode(response.body) as Map<String, dynamic>;
-      return (json['stock'] as num?)?.toInt();
-    }
-    print('❌ fetchProductStock $productId: ${response.statusCode}');
+    final doc = await AppwriteService.databases.getDocument(
+      databaseId: AppwriteConstants.databaseId,
+      collectionId: AppwriteConstants.productsCollectionId,
+      documentId: productId,
+    );
+    return (doc.data['stock'] as num?)?.toInt();
+  } on AppwriteException catch (e) {
+    print('❌ fetchProductStock $productId: ${e.code} ${e.message}');
   } catch (e) {
     print('❌ fetchProductStock error $productId: $e');
   }
   return null;
 }
 
-/// Fresh stock se quantity minus karke Appwrite mein PATCH karo.
+/// Fresh stock se quantity minus karke Appwrite mein update karo.
 /// Kamyabi par naya stock return karta hai, warna null.
 ///
 /// NOTE: Appwrite mein transaction nahi hota — do orders aik hi
@@ -205,24 +203,19 @@ Future<int?> decrementProductStock(
 
   final newStock = current - quantity;
 
-  final uri = Uri.parse(
-    '${AppwriteService.endpoint}'
-    '/databases/${AppwriteConstants.databaseId}'
-    '/collections/${AppwriteConstants.productsCollectionId}'
-    '/documents/$productId',
-  );
-
   try {
-    final response = await http.patch(
-      uri,
-      headers: _headers,
-      body: jsonEncode({'data': {'stock': newStock}}),
+    final doc = await AppwriteService.databases.updateDocument(
+      databaseId: AppwriteConstants.databaseId,
+      collectionId: AppwriteConstants.productsCollectionId,
+      documentId: productId,
+      data: {'stock': newStock},
     );
-    if (response.statusCode == 200) {
-      print('📦 Stock deducted: $productId $current → $newStock');
-      return newStock;
-    }
-    print('❌ decrementProductStock $productId: ${response.statusCode}');
+    print('📦 Stock deducted: $productId $current → $newStock');
+    return (doc.data['stock'] as num?)?.toInt() ?? newStock;
+  } on AppwriteException catch (e) {
+    print(
+      '❌ decrementProductStock $productId: ${e.code} ${e.message}',
+    );
   } catch (e) {
     print('❌ decrementProductStock error $productId: $e');
   }
