@@ -444,12 +444,21 @@ class AppwriteAuthService {
   /// Account delete karne par call karo (orders delete karne KE
   /// BAAD — delete ke liye session chahiye hota hai). Best-effort:
   /// na ho sake to bhi Firebase account delete hone se nahi rukta.
+  ///
+  /// NOTE (analyze fix): client SDK ke Account mein `delete()`
+  /// method hai hi nahi (appwrite 24.2.0) — Appwrite user account
+  /// sirf server-side Users API ya Appwrite console (Auth -> Users)
+  /// se delete hota hai. Is liye yahan sirf session delete karte
+  /// hain; Firebase account AuthController mein delete hota hai.
+  /// Appwrite account console se delete karna hoga.
   static Future<void> deleteAccount() async {
     try {
       await AppwriteService.ensureReady();
-      await AppwriteService.account.delete();
+      await AppwriteService.account.deleteSession(
+        sessionId: 'current',
+      );
     } catch (e) {
-      debugPrint('⚠️ Appwrite account delete nahi hua: $e');
+      debugPrint('⚠️ Appwrite session delete nahi hua: $e');
     }
     _cacheUserId(null);
     _box.remove(_keyGooglePassword);
