@@ -26,6 +26,19 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- FIX 21 (muse branch): Appwrite password recovery deep
+                 link. Email wale link
+                 (appwrite-callback-<project-id>://reset-password)
+                 par click karne se app khulti hai; link ko
+                 app_links parh kar reset-password screen kholti hai.
+                 launchMode singleTop pehle se hai, is liye khuli hui
+                 app mein bhi link mil jata hai. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="appwrite-callback-6a14bcf800093850cd34" />
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
