@@ -105,6 +105,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:grocery_app/controllers/favourate_controller.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
 import 'package:grocery_app/core/constants/widgetHelpers.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
@@ -124,7 +125,26 @@ class NotificationService {
   static final FirebaseMessaging _fcm =
       FirebaseMessaging.instance;
 
+  /// Legacy global restock topic. Kept only so old installs can
+  /// be unsubscribed from it (see unsubscribeRestock). New
+  /// restock notifications MUST use a per-product topic instead
+  /// — see restockTopicFor() — so only users who favourited
+  /// THAT product (and have notifications on) get the alert.
   static const String restockTopic = 'restock_alerts';
+
+  /// Per-product restock topic, e.g. 'restock_6a14c8ec...'.
+  /// The admin / backend must send a restock push to exactly
+  /// this topic when a product comes back in stock.
+  ///
+  /// LIMITATION (important): favourites live only in Hive on
+  /// the user's own phone. The server does NOT know who
+  /// favourited what, so the app can only subscribe this device
+  /// to the topics of its own favourites. The backend cannot
+  /// target "users who favourited product X" from the server
+  /// side — it can only publish to the product's topic, and
+  /// only subscribed devices receive it.
+  static String restockTopicFor(String productId) =>
+      'restock_$productId';
 
   static bool _initialized = false;
 
@@ -321,10 +341,77 @@ if (settings.authorizationStatus ==
   // SUBSCRIBE
   // ─────────────────────────────────────────────
 
+  /// Subscribes this device to the restock topics of the user's
+  /// favourite products only (plus unsubscribes the legacy
+  /// global topic, so an old install stops getting every
+  /// restock). Called when notifications are turned on.
   static Future<void> subscribeRestock() async {
+    // Migrate old installs off the global topic.
+    await unsubscribeFromTopic(restockTopic);
+
     try {
-      final allowed =
-          await hasPermission();
+      if (!Get.isRegistered<FavouritesController>()) {
+        debugPrint(
+          'ℹ️ subscribeRestock: no favourites controller yet',
+        );
+        return;
+      }
+
+      final favourites = Get.find<FavouritesController>().favourites;
+
+      for (final product in favourites) {
+        await subscribeRestockProduct(product.id);
+      }
+    } catch (e) {
+      debugPrint(
+        '❌ subscribeRestock: $e',
+      );
+    }
+  }
+
+  /// Subscribes to ONE product's restock topic.
+  /// Call when the user favourites a product (and notifications
+  /// are on — the caller checks that).
+  static Future<void> subscribeRestockProduct(
+    String productId,
+  ) async {
+    await _subscribeToTopic(restockTopicFor(productId));
+  }
+
+  /// Unsubscribes from ONE product's restock topic.
+  /// Call when the user un-favourites a product.
+  static Future<void> unsubscribeRestockProduct(
+    String productId,
+  ) async {
+    await unsubscribeFromTopic(restockTopicFor(productId));
+  }
+
+  /// Unsubscribes from every restock topic this device may hold:
+  /// the legacy global topic and every favourite product's
+  /// topic. Called when notifications are turned off, and on
+  /// logout. Same signature as before, so existing callers
+  /// (ProfileController, AuthController) need no change.
+  static Future<void> unsubscribeRestock() async {
+    await unsubscribeFromTopic(restockTopic);
+
+    try {
+      if (!Get.isRegistered<FavouritesController>()) return;
+
+      final favourites = Get.find<FavouritesController>().favourites;
+
+      for (final product in favourites) {
+        await unsubscribeFromTopic(restockTopicFor(product.id));
+      }
+    } catch (e) {
+      debugPrint(
+        '❌ unsubscribeRestock: $e',
+      );
+    }
+  }
+
+  static Future<void> _subscribeToTopic(String topic) async {
+    try {
+      final allowed = await hasPermission();
 
       if (!allowed) {
         debugPrint(
@@ -333,16 +420,28 @@ if (settings.authorizationStatus ==
         return;
       }
 
-      await _fcm.subscribeToTopic(
-        restockTopic,
-      );
+      await _fcm.subscribeToTopic(topic);
 
       debugPrint(
-        '✅ Subscribed to $restockTopic',
+        '✅ Subscribed to $topic',
       );
     } catch (e) {
       debugPrint(
-        '❌ subscribeRestock: $e',
+        '❌ subscribe to $topic: $e',
+      );
+    }
+  }
+
+  static Future<void> unsubscribeFromTopic(String topic) async {
+    try {
+      await _fcm.unsubscribeFromTopic(topic);
+
+      debugPrint(
+        '🔕 Unsubscribed from $topic',
+      );
+    } catch (e) {
+      debugPrint(
+        '❌ unsubscribe from $topic: $e',
       );
     }
   }
@@ -351,21 +450,9 @@ if (settings.authorizationStatus ==
   // UNSUBSCRIBE
   // ─────────────────────────────────────────────
 
-  static Future<void> unsubscribeRestock() async {
-    try {
-      await _fcm.unsubscribeFromTopic(
-        restockTopic,
-      );
-
-      debugPrint(
-        '🔕 Unsubscribed from $restockTopic',
-      );
-    } catch (e) {
-      debugPrint(
-        '❌ unsubscribeRestock: $e',
-      );
-    }
-  }
+  // NOTE: unsubscribeRestock() lives above, next to
+  // subscribeRestock(). It unsubscribes the legacy global topic
+  // AND every favourite product's topic.
 
   // ─────────────────────────────────────────────
   // FOREGROUND MESSAGE
