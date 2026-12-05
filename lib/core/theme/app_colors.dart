@@ -4,8 +4,6 @@ class AppColors {
   AppColors._();
 
 
- 
-
 static const primary = Color(0xFF4CAF50);
 static const secondary = Color(0xFFFF9800);
 
@@ -14,7 +12,6 @@ static const warning = Color(0xFFFFA000);
 static const error = Color(0xFFE53935);
 
   // ── Brand ───────────────────────────────────────────
-  // static const primary        = Color(0xFF4CAF50);
   static const primaryDark    = Color(0xFF2E7D32);
   static const primaryLight   = Color(0xFF81C784);
   static const primarySurface = Color(0xFFE8F5E9);
@@ -56,8 +53,6 @@ static const error = Color(0xFFE53935);
   static const shadowMedium = Color(0x1A000000); // black 10%
 
 
-
-  
   // Text colors
   static const Color textPrimary = Color(0xFF1A1A2E);
   static const Color textSecondary = Color(0xFF6B7280);

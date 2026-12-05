@@ -25,7 +25,6 @@ const Map<String, String> urPk = {
 'service_order_now': 'ابھی آرڈر کریں',
 
 
-
 // ── CONTACT US ───────────────────────────────
 'contact_us': 'ہم سے رابطہ کریں',
 'contact_how_can_we_help': 'ہم آپ کی کیسے مدد کر سکتے ہیں؟',
@@ -66,7 +65,6 @@ const Map<String, String> urPk = {
 'cylinder_added_cart': 'سِلنڈر ری فل کارٹ میں شامل کر دیا گیا',
 
 
-
 // ── PHOTOCOPY ORDER SHEET ──────────────────────────────
 'photocopy_title': 'فوٹو کاپی سروس',
 'photocopy_subtitle': 'اپ لوڈ کریں → ہم پرنٹ کریں → رائیڈر ڈیلیور کرے',
@@ -103,10 +101,6 @@ const Map<String, String> urPk = {
 'featured_items': 'خاص اشیاء',
 'no_featured_products': 'ابھی تک کوئی خاص مصنوعات نہیں',
 'no_featured_sub': 'جلد ہی ڈیلز کے لیے چیک کریں!',
-
-
-
-
 
 
   // ── CART ──────────────────────────────────────────────
@@ -750,7 +744,6 @@ const Map<String, String> urPk = {
 'sort_price_desc': 'قیمت: زیادہ–کم',
 
 
-
 // ── ONBOARDING ───────────────────────────────────────────
 'skip': 'چھوڑیں',
 'start_ordering': 'آرڈر شروع کریں  🛵',
@@ -769,8 +762,6 @@ const Map<String, String> urPk = {
 'onboarding_tag_3': 'ہمیشہ تیار',
 'onboarding_title_3': 'ایک کلک دور،\nجب بھی آپ کو ضرورت ہو',
 'onboarding_subtitle_3': 'گھر میں کوئی نہیں؟ غیر متوقع مہمان؟ مصروف دن؟ بس ایپ کھولیں اور سیکنڈوں میں آرڈر کریں۔ ہم مارکیٹ ریٹ پر ڈیلیوری کرتے ہیں — اور بہت سی اشیاء پر اس سے بھی کم۔ آپ کا باورچی خانہ، ہمیشہ ذخیرہ اندوز۔',
-
-
 
 
 };

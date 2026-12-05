@@ -1,24 +1,4 @@
-// // lib/core/services/appwrite_service.dart
-// import 'package:appwrite/appwrite.dart';
 
-// class AppwriteService {
-//   static const String endpoint = 'https://fra.cloud.appwrite.io/v1';
-//   static const String projectId = '6a14bcf800093850cd34';
-
-//   static late final Client client;
-//   static late final Databases databases;
-//   static late final Storage storage;
-
-//   // Call this once in main() before runApp()
-//   static void init() {
-//     client = Client()
-//       ..setEndpoint(endpoint)
-//       ..setProject(projectId);
-
-//     databases = Databases(client);
-//     storage = Storage(client);
-//   }
-// }
 
 // lib/core/services/appwrite_service.dart
 import 'package:appwrite/appwrite.dart';

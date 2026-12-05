@@ -353,7 +353,6 @@ const Map<String, String> enUs = {
 'greeting_night_message': "Plan tomorrow's grocery list with us.",
 
 
-
 // ── DIALOGS ─────────────────────────────────────────────
 // Exit Dialog
 'exit_app_title': 'Exit App?',
@@ -663,7 +662,6 @@ const Map<String, String> enUs = {
 'rate_chip_app_crashes': '📱 App Crashes',
 
 
-
 // ── EDIT PROFILE ─────────────────────────────────────────
 'edit_profile': 'Edit Profile',
 'edit_change_photo': 'Change Photo',
@@ -729,7 +727,6 @@ const Map<String, String> enUs = {
   "go_back": "Go back",
 
 
-
 // ── ALL PRODUCTS VIEW ────────────────────────────────────
 
 'search_all_products': 'Search all products...',
@@ -742,7 +739,6 @@ const Map<String, String> enUs = {
 'sort_name': 'Name A–Z',
 'sort_price_asc': 'Price: Low–High',
 'sort_price_desc': 'Price: High–Low',
-
 
 
 // ── ONBOARDING ───────────────────────────────────────────
@@ -763,8 +759,6 @@ const Map<String, String> enUs = {
 'onboarding_tag_3': 'ALWAYS READY',
 'onboarding_title_3': 'One Tap Away,\nAnytime You Need',
 'onboarding_subtitle_3': 'Nobody home? Unexpected guests? Busy day? Just open the app and order in seconds. We deliver at market rate — and even less on many items. Your kitchen, always stocked.',
-
-
 
 
 };

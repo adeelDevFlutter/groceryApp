@@ -1,30 +1,3 @@
-
-
-// import 'package:flutter/material.dart';
-
-// class AppTextStyles {
-//   static const heading = TextStyle(
-//     fontSize: 22,
-//     fontWeight: FontWeight.bold,
-//   );
-
-//   static const title = TextStyle(
-//     fontSize: 18,
-//     fontWeight: FontWeight.w700,
-//   );
-
-//   static const body = TextStyle(
-//     fontSize: 14,
-//   );
-
-//   static const caption = TextStyle(
-//     fontSize: 12,
-//   );
-// }
-
-
-
-// shared/widgets/app_text_style.dart
 import 'package:flutter/material.dart';
 
 class AppTextStyles {

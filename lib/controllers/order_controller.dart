@@ -1,150 +1,3 @@
-// import 'package:cloud_firestore/cloud_firestore.dart';
-// import 'package:firebase_auth/firebase_auth.dart';
-// import 'package:flutter/material.dart';
-// import 'package:get/get.dart';
-// import 'package:grocery_app/data/models/cart_model.dart';
-// import 'package:grocery_app/data/models/order_model.dart';
-// import 'package:grocery_app/data/reposetories/order_repository.dart';
-
-// class OrderController extends GetxController {
-//   final OrderRepository _repo = OrderRepository();
-
-//   List<OrderModel> orders = [];
-//   bool isLoading = false;
-//   bool isPlacing = false;
-
-//   User? get _user => FirebaseAuth.instance.currentUser;
-
-//   @override
-//   void onInit() {
-//     super.onInit();
-//     loadOrders();
-//   }
-
-//   Future<void> loadOrders() async {
-//     if (_user == null) {
-//       orders = [];
-//       update();
-//       return;
-//     }
-
-//     isLoading = true;
-//     update();
-
-//     final result = await _repo.getOrdersByUser(_user!.uid);
-//     result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-
-//     orders = result;
-//     isLoading = false;
-//     update();
-//   }
-
-//   // ✅ Fetch full user data from Firestore
-//   Future<Map<String, String>> _getUserData() async {
-//     try {
-//       final uid = _user?.uid;
-//       if (uid == null) return {'email': '', 'phone': ''};
-
-//       final doc = await FirebaseFirestore.instance
-//           .collection('users')
-//           .doc(uid)
-//           .get();
-
-//       if (!doc.exists) return {'email': '', 'phone': ''};
-
-//       final data = doc.data()!;
-//       return {
-//         'email': data['email'] ?? _user?.email ?? '',
-//         'phone': data['phone'] ?? '',   // ✅ comes from Firestore, not FirebaseAuth
-//         'name':  data['name']  ?? '',
-//       };
-//     } catch (e) {
-//       print('❌ _getUserData error: $e');
-//       return {'email': _user?.email ?? '', 'phone': ''};
-//     }
-//   }
-
-//   // ✅ Separate method to get phone only (used in checkout UI)
-//   Future<String> getUserPhone() async {
-//     final data = await _getUserData();
-//     return data['phone'] ?? '';
-//   }
-
-//   Future<bool> placeOrder({
-//     required List<CartModel> items,
-//     required double totalAmount,
-//     required String address,
-//   }) async {
-//     if (_user == null) {
-//       Get.snackbar('Login Required', 'Please login to place an order');
-//       return false;
-//     }
-
-//     isPlacing = true;
-//     update();
-
-//     // ✅ Fetch real email + phone from Firestore
-//     final userData = await _getUserData();
-//     final email    = userData['email']  ?? '';
-//     final phone    = userData['phone']  ?? '';
-
-//     print('📦 Placing order — email: $email | phone: $phone');
-
-//     final order = await _repo.placeOrder(
-//       userId:      _user!.uid,
-//       userEmail:   email,   // ✅ from Firestore
-//       phone:       phone,   // ✅ from Firestore
-//       items:       items,
-//       totalAmount: totalAmount,
-//       address:     address,
-//     );
-
-//     isPlacing = false;
-
-//     if (order != null) {
-//       orders.insert(0, order);
-//       update();
-//       Get.snackbar(
-//         '🎉 Order Placed!',
-//         'Your order #${order.id.substring(0, 8).toUpperCase()} is confirmed',
-//         snackPosition: SnackPosition.BOTTOM,
-//         backgroundColor: const Color(0xFF4CAF50),
-//         colorText: Colors.white,
-//         borderRadius: 16,
-//         margin: const EdgeInsets.all(16),
-//       );
-//       return true;
-//     }
-
-//     Get.snackbar('Error', 'Failed to place order. Try again.');
-//     return false;
-//   }
-
-//   String statusLabel(OrderStatus s) {
-//     switch (s) {
-//       case OrderStatus.pending:   return 'Pending';
-//       case OrderStatus.confirmed: return 'Confirmed';
-//       case OrderStatus.preparing: return 'Preparing';
-//       case OrderStatus.delivered: return 'Delivered';
-//       case OrderStatus.cancelled: return 'Cancelled';
-//     }
-//   }
-
-//   Color statusColor(OrderStatus s) {
-//     switch (s) {
-//       case OrderStatus.pending:   return const Color(0xFFFF9800);
-//       case OrderStatus.confirmed: return const Color(0xFF2196F3);
-//       case OrderStatus.preparing: return const Color(0xFF9C27B0);
-//       case OrderStatus.delivered: return const Color(0xFF4CAF50);
-//       case OrderStatus.cancelled: return const Color(0xFFF44336);
-//     }
-//   }
-// }
-
-
-
-// lib/controllers/order_controller.dart
-// lib/controllers/order_controller.dart
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -169,7 +22,6 @@ class OrderController extends GetxController {
   // Agle page ke orders bache hain ya nahi (pagination).
   bool hasMoreOrders = true;
 
-  // OrderController(OrderRepository orderRepository);
 
   User? get _user => FirebaseAuth.instance.currentUser;
 
@@ -179,16 +31,6 @@ class OrderController extends GetxController {
     loadOrders();
   }
 
-  // Future<void> loadOrders() async {
-  //   if (_user == null) { orders = []; update(); return; }
-  //   isLoading = true;
-  //   update();
-  //   final result = await _repo.getOrdersByUser(_user!.uid);
-  //   result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-  //   orders    = result;
-  //   isLoading = false;
-  //   update();
-  // }
 
 Future<void> loadOrders() async {
   if (_user == null) { orders = []; hasMoreOrders = false; update(); return; }
@@ -267,8 +109,6 @@ Future<void> loadMoreOrders() async {
   }
 
   // lib/controllers/order_controller.dart
-
-
 Future<bool> placeOrder({
   required List<CartModel> items,
   required double totalAmount,
@@ -314,7 +154,6 @@ Future<bool> placeOrder({
     // purana ho sakta hai). Stock kam ho to order roko aur saaf
     // wajah batao — order banta hi nahi.
     // Fresh stock mil na sake (network/server error) to local
-    // cached stock se check karo; tab bhi kam ho to roko.
     for (final item in items) {
       if (item.isService) continue;
 
@@ -391,7 +230,6 @@ Future<bool> placeOrder({
       // stock kam karo. decrementProductStock fresh stock dobara
       // parh kar minus karta hai — local cached stock se nahi.
       // NOTE: Appwrite mein transaction nahi hota, is liye ye
-      // best-effort hai; fail ho to order phir bhi bana rehta hai
       // aur warning log hoti hai (pehle jaisa behaviour).
       for (final cartItem in items) {
         try {

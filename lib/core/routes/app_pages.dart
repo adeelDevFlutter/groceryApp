@@ -74,20 +74,12 @@ GetPage(
       name: AppRoutes.navigation,
       page: () => NavigationView(),
       binding: NavigationBinding(),
-      // children: [
-      //   GetPage(
-      //     name: '/home',
-      //     page: () => const HomeView(),
-      //     binding: HomeBinding(),
-      //   ),
-      // ],
     ),
 
     GetPage(
       name: AppRoutes.productView,
       page: () => ProductView(
         product: Get.arguments['product'] as ProductModel,
-        // heroTag: Get.arguments['heroTag'] as String,
       ),
     ),
 
