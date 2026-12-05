@@ -1014,7 +1014,12 @@ class _VoiceAgentViewState extends State<VoiceAgentView>
     if (_autoListenScheduled) return;
     _autoListenScheduled = true;
 
-    Future.delayed(const Duration(milliseconds: 500), () {
+    // Fix 11 — 400 ms pause after the agent finishes speaking
+    // before the mic opens, so STT never hears the agent's own
+    // voice tail. speak() (awaitSpeakCompletion) already
+    // returns exactly when speech ends, so this is a real
+    // post-speech pause — not too early, not too late.
+    Future.delayed(const Duration(milliseconds: 400), () {
       _autoListenScheduled = false;
       if (!mounted) return;
       if (_isListening || _processing) return;

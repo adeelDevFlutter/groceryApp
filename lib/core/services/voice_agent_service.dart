@@ -1650,6 +1650,19 @@ class VoiceAgentService extends GetxService {
   bool _ttsRunning = false;
   Completer<void>? _speakCompleter;
 
+  // Fix 11 — TTS engine binding: on Android the TTS engine is
+  // bound asynchronously. Every call made before it is bound
+  // fails in logcat with "speak failed: not bound to TTS
+  // engine" / "stop failed: not bound to TTS engine" and the
+  // user hears nothing. Fix 8 checked the language once but
+  // never waited for the engine — Get.put() in main() runs very
+  // early, so the engine was usually still unbound. Nothing
+  // speaks or stops before _ttsReady is true.
+  bool _ttsReady = false;
+  bool _ttsInitRunning = false;
+  Future<void>? _ttsInitFuture;
+  int _ttsInitTries = 0;
+
   // TTS language actually in use (Bug 1, live test 2026-12-06).
   // 'ur-PK' is tried first; if the phone has no Urdu TTS voice
   // installed, we fall back to 'en-US' and speak Roman Urdu so
@@ -2072,8 +2085,56 @@ class VoiceAgentService extends GetxService {
     await _initTts();
   }
 
+  /// Waits until the TTS engine is bound, then configures it.
+  /// Concurrent callers share one init (Fix 11). Returns fast
+  /// when already ready.
   Future<void> _initTts() async {
+    if (_ttsReady) return;
+    if (_ttsInitRunning) {
+      await _ttsInitFuture;
+      return;
+    }
+    _ttsInitRunning = true;
+    _ttsInitFuture = _initTtsInner();
     try {
+      await _ttsInitFuture;
+    } finally {
+      _ttsInitRunning = false;
+    }
+  }
+
+  Future<void> _initTtsInner() async {
+    _ttsInitTries++;
+    try {
+      // Fix 11 — WAIT for the engine to bind. On Android the
+      // TTS service binds asynchronously; getEngines /
+      // getLanguages come back empty until it is bound, and any
+      // speak()/stop() before that fails with "not bound to TTS
+      // engine". Retry every 500 ms, up to ~5 s on the first
+      // tries (the engine usually binds in well under a second).
+      // Later tries do one quick probe only, so a dead engine
+      // never makes every speak() wait 5 seconds.
+      final maxRounds = _ttsInitTries <= 2 ? 10 : 1;
+      var bound = false;
+      for (var i = 0; i < maxRounds; i++) {
+        try {
+          final engines = await _tts.getEngines;
+          final langs = await _tts.getLanguages;
+          if (engines.isNotEmpty || langs.isNotEmpty) {
+            bound = true;
+            break;
+          }
+        } catch (_) {
+          // Engine not bound yet — retry below.
+        }
+        await Future.delayed(const Duration(milliseconds: 500));
+      }
+      if (!bound) {
+        print('TTS engine not bound after retries — '
+            'will retry on first speak');
+        return;
+      }
+
       // Which voices does this phone actually have? Many phones
       // ship NO Urdu TTS voice at all — setting 'ur-PK' blindly
       // made speak() fail silently and hang forever (Bug 1:
@@ -2100,9 +2161,16 @@ class VoiceAgentService extends GetxService {
       }
       _ttsLang = lang;
       await _tts.setLanguage(lang);
-      await _tts.setSpeechRate(0.42);
+      // Fix 11 — awaitSpeakCompletion makes _tts.speak() resolve
+      // exactly when the sentence finishes, so the chat view
+      // knows when to start listening — neither too early (STT
+      // hearing our own voice) nor too late.
+      await _tts.awaitSpeakCompletion(true);
+      // Fix 11 — conversational pacing, like a person talking:
+      // rate ~0.50, pitch 1.0, full volume.
+      await _tts.setSpeechRate(0.50);
       await _tts.setVolume(1.0);
-      await _tts.setPitch(1.05);
+      await _tts.setPitch(1.0);
 
       _tts.setStartHandler(() => isSpeaking.value = true);
 
@@ -2120,9 +2188,21 @@ class VoiceAgentService extends GetxService {
         _completeSpeak();
         _processQueue();
       });
+
+      _ttsReady = true;
     } catch (e) {
       print('TTS init error: $e');
     }
+  }
+
+  /// True when the engine is bound and configured. Called at
+  /// the start of every speak() — the engine can bind late, so
+  /// a speak that arrives before it is ready waits for it
+  /// instead of failing with "not bound to TTS engine".
+  Future<bool> _ensureTtsReady() async {
+    if (_ttsReady) return true;
+    await _initTts();
+    return _ttsReady;
   }
 
   /// Completes the pending speak-waiter exactly once. Calling
@@ -2214,6 +2294,16 @@ class VoiceAgentService extends GetxService {
 
     if (sentences.isEmpty) return;
 
+    // Fix 11: never queue speech before the engine is bound —
+    // queuing it anyway is what logged "speak failed: not bound
+    // to TTS engine" on every sentence. If the engine never
+    // binds, return quietly (text is still on screen) instead
+    // of hanging the conversation.
+    if (!await _ensureTtsReady()) {
+      print('TTS not ready — skipping speech');
+      return;
+    }
+
     _ttsQueue.addAll(sentences);
     if (!_ttsRunning) _processQueue();
 
@@ -2250,34 +2340,48 @@ class VoiceAgentService extends GetxService {
     _speakSentence(sentence);
   }
 
-  /// Speaks one queued sentence and moves on if the engine
-  /// refuses it. flutter_tts returns 1 on success; 0 means the
-  /// engine refused (e.g. no voice for the language) — in that
-  /// case no completion handler will ever fire, so we must not
-  /// wait for one.
+  /// Speaks one queued sentence. flutter_tts returns 1 on
+  /// success; 0 means the engine refused (e.g. no voice for the
+  /// language, or "not bound to TTS engine") — in that case no
+  /// completion handler will ever fire, so we must not wait for
+  /// one. Fix 11: on a refusal, wait 500 ms and retry up to 3
+  /// times (the engine may just be finishing its bind), then
+  /// drop the sentence and move on — never hang.
   Future<void> _speakSentence(String sentence) async {
-    try {
-      final result = await _tts.speak(sentence);
-      if (result != 1) {
-        print('TTS speak refused (result $result) for: $sentence');
-        _ttsRunning = false;
-        isSpeaking.value = false;
-        _completeSpeak();
-        _processQueue();
+    for (var attempt = 0; attempt < 3; attempt++) {
+      if (attempt > 0) {
+        await Future.delayed(const Duration(milliseconds: 500));
+        if (!await _ensureTtsReady()) break;
       }
-    } catch (e) {
-      print('TTS speak error: $e');
-      _ttsRunning = false;
-      isSpeaking.value = false;
-      _completeSpeak();
-      _processQueue();
+      try {
+        final result = await _tts.speak(sentence);
+        if (result == 1) return; // completion handler moves on.
+        print('TTS speak refused (result $result, '
+            'attempt $attempt) for: $sentence');
+      } catch (e) {
+        print('TTS speak error (attempt $attempt): $e');
+      }
     }
+    // All retries failed — drop this sentence, never hang.
+    _ttsRunning = false;
+    isSpeaking.value = false;
+    _completeSpeak();
+    _processQueue();
   }
 
   Future<void> stopSpeaking() async {
     _ttsQueue.clear();
     _ttsRunning = false;
-    await _tts.stop();
+    // Fix 11: never call _tts.stop() before the engine is
+    // bound — that is what logs "stop failed: not bound to TTS
+    // engine" on every stop. Clearing the queue is enough.
+    if (_ttsReady) {
+      try {
+        await _tts.stop();
+      } catch (_) {
+        // Engine went away — nothing left to stop.
+      }
+    }
     isSpeaking.value = false;
     _completeSpeak();
   }
