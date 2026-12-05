@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 enum OrderStatus {
   pending,
   confirmed,
@@ -50,13 +52,32 @@ class OrderItemModel {
   }
 
   factory OrderItemModel.fromMap(Map<String, dynamic> m) {
+    // FIX 24: price/quantity kabhi String mein bhi aa sakte hain
+    // (purane orders / alag format) — String ko bhi parse karo,
+    // warna item ki price 0 dikhegi.
+    double price = 0;
+    final rawPrice = m['price'];
+    if (rawPrice is num) {
+      price = rawPrice.toDouble();
+    } else if (rawPrice is String) {
+      price = double.tryParse(rawPrice) ?? 0;
+    }
+
+    int quantity = 1;
+    final rawQty = m['quantity'];
+    if (rawQty is num) {
+      quantity = rawQty.toInt();
+    } else if (rawQty is String) {
+      quantity = int.tryParse(rawQty) ?? 1;
+    }
+
     return OrderItemModel(
       productId: m['productId']?.toString() ?? '',
       productName: m['productName']?.toString() ?? '',
       productNameUr: m['productNameUr']?.toString() ?? '',
       imageId: m['imageId']?.toString() ?? '',
-      price: (m['price'] as num?)?.toDouble() ?? 0.0,
-      quantity: (m['quantity'] as num?)?.toInt() ?? 1,
+      price: price,
+      quantity: quantity,
       unit: m['unit']?.toString() ?? '',
     );
   }
@@ -172,20 +193,52 @@ class OrderModel {
           decodedItems = rawItems;
         }
 
+        // FIX 24: items Appwrite mein JSON string ki soorat mein
+        // save hota hai, lekin SDK/REST kabhi List, single Map,
+        // ya List ke andar JSON string bhi de sakta hai — teeno
+        // formats ko support karo, taaki kisi bhi format ka
+        // order history mein khaali (0 items / Rs 0) na dikhe.
+        if (decodedItems is Map) {
+          decodedItems = [decodedItems];
+        }
+
         if (decodedItems is List) {
-          items = decodedItems.map<OrderItemModel>((item) {
+          items = decodedItems.expand<OrderItemModel>((item) {
+            // List ke andar ek poora JSON array string bhi ho
+            // sakta hai (string[] attribute) — usko bhi decode.
             if (item is String) {
-              return OrderItemModel.fromMap(
-                jsonDecode(item) as Map<String, dynamic>,
-              );
+              final inner = jsonDecode(item);
+              if (inner is List) {
+                return inner.map<OrderItemModel>(
+                  (e) => OrderItemModel.fromMap(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                );
+              }
+              return [
+                OrderItemModel.fromMap(
+                  Map<String, dynamic>.from(inner as Map),
+                ),
+              ];
             }
 
-            return OrderItemModel.fromMap(
-              Map<String, dynamic>.from(item as Map),
-            );
+            return [
+              OrderItemModel.fromMap(
+                Map<String, dynamic>.from(item as Map),
+              ),
+            ];
           }).toList();
         }
-      } catch (_) {
+      } catch (e) {
+        // FIX 24: pehle yahan chup-chaap items = [] ho jata tha
+        // — order number dikhta tha, price/items zero. Ab log
+        // mein wajah + raw data likho taaki asal format pata
+        // chale aur dobara na ho.
+        final raw = rawItems.toString();
+        debugPrint(
+          '⚠️ Order $id items parse failed ($e). Raw: '
+          '${raw.length > 200 ? raw.substring(0, 200) : raw}',
+        );
         items = [];
       }
     }
@@ -217,14 +270,22 @@ class OrderModel {
     final rawServiceData =
         m['service_data']?.toString();
 
+    // FIX 24: totalAmount kabhi String mein bhi aa sakta hai.
+    double totalAmount = 0;
+    final rawTotal = m['totalAmount'];
+    if (rawTotal is num) {
+      totalAmount = rawTotal.toDouble();
+    } else if (rawTotal is String) {
+      totalAmount = double.tryParse(rawTotal) ?? 0;
+    }
+
     return OrderModel(
       id: id,
       userId: m['userId']?.toString() ?? '',
       userEmail: m['userEmail']?.toString() ?? '',
       phone: m['phone']?.toString() ?? '',
       items: items,
-      totalAmount:
-          (m['totalAmount'] as num?)?.toDouble() ?? 0.0,
+      totalAmount: totalAmount,
       status: status,
       address: m['address']?.toString() ?? '',
       note: m['note']?.toString() ?? '', 

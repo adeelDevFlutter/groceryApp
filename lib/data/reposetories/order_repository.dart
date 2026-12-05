@@ -143,12 +143,27 @@ Future<List<OrderModel>> getOrdersByUser(
     // ka alag field hai) — OrderModel.fromMap ko asal createdAt
     // chahiye warna sab orders ka createdAt "abhi" ban jata aur
     // history ki sorting kharab ho jati.
-    return response.documents
+    final orders = response.documents
         .map((d) => OrderModel.fromMap(
               {...d.data, '\$createdAt': d.$createdAt},
               d.$id,
             ))
         .toList();
+
+    // FIX 24: agar koi order parse hone ke baad bhi 0 items /
+    // Rs 0 dikhe to log mein likho — aage se wajah foran pata
+    // chalegi (pehle chup-chaap khaali dikhta tha).
+    for (final o in orders) {
+      if (o.items.isEmpty || o.totalAmount <= 0) {
+        print(
+          '⚠️ Order ${o.id} parsed empty: '
+          'items=${o.items.length}, total=${o.totalAmount}, '
+          'userId=${o.userId}',
+        );
+      }
+    }
+
+    return orders;
   } on AppwriteException catch (e) {
     print('❌ Orders error: ${e.code} ${e.message}');
     return [];

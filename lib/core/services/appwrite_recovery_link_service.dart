@@ -21,6 +21,7 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/core/routes/app_routes.dart';
 import 'package:grocery_app/core/services/appwrite_auth_service.dart';
@@ -33,14 +34,38 @@ class AppwriteRecoveryLinkService {
   static Future<void> init() async {
     if (_initialized) return;
     _initialized = true;
+
+    // FIX 24 (muse branch): app_links MissingPluginException
+    // dobara na aaye.
+    //
+    // WAJAH: phone par purana debug install rehta hai (hot
+    // restart / purani APK) jis mein naya plugin register hi
+    // nahi hota — `uriLinkStream.listen` EventChannel activate
+    // karte waqt MissingPluginException phenkta hai, jo sirf
+    // onError se nahi pakra jata (framework "Exception caught
+    // by services library" ke tor par dikhata hai).
+    //
+    // HAL: pehle getInitialLink() aazmao — ye MethodChannel
+    // call hai; plugin register na ho to ye foran
+    // MissingPluginException de deta hai aur try/catch use
+    // pakar leta hai. Us soorat mein stream subscribe hi mat
+    // karo (recovery link band, baaki app bilkul theek chalegi).
+    // Plugin maujood ho to hi listen karo — aur listen ko bhi
+    // apni try/catch mein rakho. Startup/ordering kabhi is
+    // wajah se nahi rukenge.
     try {
-      _subscription = _appLinks.uriLinkStream.listen(
-        _handleUri,
-        onError: (Object e) {
-          debugPrint('⚠️ Recovery link error: $e');
-        },
-      );
       final initialLink = await _appLinks.getInitialLink();
+      try {
+        _subscription = _appLinks.uriLinkStream.listen(
+          _handleUri,
+          onError: (Object e) {
+            debugPrint('⚠️ Recovery link error: $e');
+          },
+        );
+      } catch (e) {
+        debugPrint('⚠️ Recovery link stream error: $e');
+        return;
+      }
       if (initialLink != null) {
         // Cold start: pehle GetMaterialApp mount ho jaye, phir
         // navigate karo — foran navigate karne se route nahi banta.
@@ -49,6 +74,14 @@ class AppwriteRecoveryLinkService {
           () => _handleUri(initialLink),
         );
       }
+    } on MissingPluginException {
+      // Plugin is install mein register nahi — app ko phone se
+      // UNINSTALL karke dobara `flutter run` karein (sirf hot
+      // restart kaafi nahi). Baaki app par koi asar nahi.
+      debugPrint(
+        '⚠️ app_links plugin not registered in this install — '
+        'recovery links disabled. Reinstall the app.',
+      );
     } catch (e) {
       debugPrint('⚠️ Recovery link init error: $e');
     }
