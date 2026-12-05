@@ -2039,11 +2039,18 @@ class ProductRepository {
     }
 
     try {
+      // FIX (muse branch): stable order for pagination — same
+      // reason as _fetchRemote: without orderBy, a new product
+      // can shift pages and cause duplicates/missing items.
       final queries = [
         jsonEncode({
           'method': 'equal',
           'attribute': 'category',
           'values': [categoryId],
+        }),
+        jsonEncode({
+          'method': 'orderAsc',
+          'attribute': '\$createdAt',
         }),
         jsonEncode({
           'method': 'limit',
@@ -2846,8 +2853,16 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
   Future<List<ProductModel>> _fetchRemote({
     required int offset,
   }) async {
+    // FIX (muse branch): stable order for pagination. Without
+    // an orderBy, Appwrite returns pages in its default order,
+    // so a newly added product can shift pages and cause
+    // duplicates or missing items while scrolling.
     final uri = _buildUri(
       queries: [
+        jsonEncode({
+          'method': 'orderAsc',
+          'attribute': '\$createdAt',
+        }),
         jsonEncode({
           'method': 'limit',
           'values': [pageSize],
