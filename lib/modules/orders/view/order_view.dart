@@ -12,6 +12,7 @@ import 'package:grocery_app/core/theme/app_bar_extension.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/data/models/order_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
+import 'package:grocery_app/data/reposetories/product_repository.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
 import 'package:grocery_app/widgets/appBackButton.dart';
 
@@ -176,21 +177,107 @@ class _OrderCardState extends State<_OrderCard> {
       order.status == OrderStatus.cancelled;
 
   // ── Reorder logic ──────────────────────────────────────
+  //
+  // FIX (muse branch, Reorder bug): pehle _findProduct() sirf
+  // ProductController.allProducts (locally loaded, 10-by-10
+  // pagination) mein dhoondhta tha — jo product local list mein
+  // loaded nahi tha wo `null` milta tha aur _reorder() usko
+  // khamoshi se skip kar deta tha (sirf count badhta tha, naam
+  // nahi batata tha). Aadi ke test mein 5 items mein se 2 isi
+  // liye ghaib ho gaye thay.
+  //
+  // Ab: pehle local mein dhoondho, jo na mile unko Appwrite se
+  // EK hi query mein lao (getProductsByIds — poore order ke liye
+  // aik query, free tier ke liye). Jo phir bhi na mile ya stock 0
+  // ho, usko skip karo lekin NAAM ke saath batao — khamoshi se
+  // item ghayab karna band. Stock quantity se kam ho to jitna
+  // dastiyab hai utna add karo aur batao.
   Future<void> _reorder() async {
     if (_adding) return;
     setState(() => _adding = true);
 
     final cartCtrl = Get.find<CartController>();
+    final isUrdu = Get.find<LanguageController>().isUrdu.value;
 
     int added = 0;
-    int skipped = 0;
+
+    // Skipped / kam quantity wale items — NAAM ke saath, taaki
+    // user ko pata chale ke kya hua (sirf count nahi).
+    final List<String> skipped = [];
+    final List<String> partial = [];
+
+    // ── 1) Local list mein dhoondho ──
+    final Map<String, ProductModel> found = {};
+    final List<String> missingIds = [];
 
     for (final item in order.items) {
       final product = _findProduct(item.productId);
+      if (product != null) {
+        found[item.productId] = product;
+      } else {
+        missingIds.add(item.productId);
+      }
+    }
 
-      // Skip if product no longer exists or is out of stock
-      if (product == null || product.stock <= 0) {
-        skipped++;
+    // ── 2) Jo local mein nahi — Appwrite se fresh lao ──
+    // getProductsByIds: ek query mein saare missing ids, fresh
+    // price/stock ke saath. Na mile to [] — caller usko "nahi
+    // mila" samjhe, "product maujood nahi" nahi.
+    if (missingIds.isNotEmpty) {
+      try {
+        final fresh = await Get.find<ProductRepository>()
+            .getProductsByIds(missingIds);
+        for (final p in fresh) {
+          found[p.id] = p;
+        }
+      } catch (e) {
+        debugPrint('❌ Reorder fresh fetch error: $e');
+      }
+    }
+
+    // ── 3) Har item add karo, naam ke saath report karo ──
+    for (final item in order.items) {
+      // Naam hamesha order ke saved data se lo (ID se nahi) —
+      // product Appwrite se bhi na mile to bhi naam dikhe.
+      final name = item.displayName(isUrdu).trim().isNotEmpty
+          ? item.displayName(isUrdu)
+          : item.productId;
+
+      final product = found[item.productId];
+
+      // Product kahin bhi nahi mila (delete ho gaya / ID ghalat).
+      if (product == null) {
+        skipped.add('$name — ${'reorder_not_found'.tr}');
+        continue;
+      }
+
+      // Stock khatm ya product band.
+      if (!product.isAvailable || product.stock <= 0) {
+        skipped.add('$name — ${'reorder_out_of_stock'.tr}');
+        continue;
+      }
+
+      // Cart mein pehle se kitna hai — us se zyada add nahi ho
+      // sakta (CartController.addToCart stock se zyada par rok
+      // deta hai, is liye pehle se hisab karo).
+      final alreadyInCart = cartCtrl.cartItems
+          .where((e) => e.product.id == product.id)
+          .fold<int>(0, (sum, e) => sum + e.quantity);
+      final canAdd = product.stock - alreadyInCart;
+
+      if (canAdd <= 0) {
+        skipped.add('$name — ${'reorder_out_of_stock'.tr}');
+        continue;
+      }
+
+      // Stock chahiye se kam ho to jitna hai utna add karo aur
+      // batao — khamoshi se kam mat karo, skip bhi mat karo.
+      if (canAdd < item.quantity) {
+        cartCtrl.addToCart(product: product, quantity: canAdd);
+        added++;
+        partial.add(
+          '$name — ${'reorder_only_available'.tr.replaceFirst('{count}', '$canAdd')}',
+        );
         continue;
       }
 
@@ -200,18 +287,21 @@ class _OrderCardState extends State<_OrderCard> {
 
     setState(() => _adding = false);
 
+    // ── 4) User ko batao — naam ke saath, sirf count nahi ──
+    final notes = [...skipped, ...partial];
+
     if (added == 0) {
       WidgetHelpers.errorSnackbar(
         'error'.tr,
-        skipped > 0 ? 'items_unavailable'.tr : 'reorder_failed'.tr,
+        notes.isNotEmpty ? notes.join('\n') : 'reorder_failed'.tr,
       );
       return;
     }
 
     // Success — show message + jump to navigation shell
-    final msg = skipped > 0
-        ? '$added ${'items_added'.tr} • $skipped ${'unavailable'.tr}'
-        : '$added ${'items_added'.tr}';
+    final msg = notes.isEmpty
+        ? '$added ${'items_added'.tr}'
+        : '$added ${'items_added'.tr}\n${notes.join('\n')}';
 
     WidgetHelpers.successSnackbar('added_to_cart'.tr, msg);
 

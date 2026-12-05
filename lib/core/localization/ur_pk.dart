@@ -135,6 +135,9 @@ const Map<String, String> urPk = {
   'reorder': 'دوبارہ آرڈر کریں',
   'reorder_failed': 'دوبارہ آرڈر کرنے میں ناکام۔ براہ کرم دوبارہ کوشش کریں۔',
   'items_unavailable': 'کچھ اشیاء دستیاب نہیں ہیں۔ براہ کرم اپنا کارٹ جائزہ لیں۔',
+  'reorder_not_found': 'اب دستیاب نہیں ہے',
+  'reorder_out_of_stock': 'اسٹاک ختم ہے',
+  'reorder_only_available': 'صرف {count} دستیاب ہیں',
   'use_saved_address': 'محفوظ پتہ استعمال کریں',
 
   // ── CART CHECKOUT ────────────────────────────────────────

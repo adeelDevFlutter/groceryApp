@@ -138,6 +138,9 @@ const Map<String, String> enUs = {
   'reorder': 'Reorder',
   'reorder_failed': 'Failed to reorder. Please try again.',
   'items_unavailable': 'Some items are unavailable. Please review your cart.',
+  'reorder_not_found': 'not available anymore',
+  'reorder_out_of_stock': 'out of stock',
+  'reorder_only_available': 'only {count} available',
   'use_saved_address': 'Use saved address',
 
 
