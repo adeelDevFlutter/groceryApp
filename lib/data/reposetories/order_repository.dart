@@ -158,4 +158,74 @@ Future<List<OrderModel>> getOrdersByUser(
 // Ab getOrdersByUser() hi istemal hota hai, jo Appwrite par hi
 // userId se filter karta hai, is liye koi caller purana method
 // istemal nahi karta.
+
+// ============================================================
+// STOCK — order se pehle fresh check + order ke baad decrement
+// ============================================================
+
+/// Appwrite se product ka FRESH stock lao (local cache nahi).
+/// Mil na sake (network/server error) to null — caller phir
+/// local cached stock se check karega, order roke ga nahi.
+Future<int?> fetchProductStock(String productId) async {
+  final uri = Uri.parse(
+    '${AppwriteService.endpoint}'
+    '/databases/${AppwriteConstants.databaseId}'
+    '/collections/${AppwriteConstants.productsCollectionId}'
+    '/documents/$productId',
+  );
+
+  try {
+    final response = await http.get(uri, headers: _headers);
+    if (response.statusCode == 200) {
+      final json = jsonDecode(response.body) as Map<String, dynamic>;
+      return (json['stock'] as num?)?.toInt();
+    }
+    print('❌ fetchProductStock $productId: ${response.statusCode}');
+  } catch (e) {
+    print('❌ fetchProductStock error $productId: $e');
+  }
+  return null;
+}
+
+/// Fresh stock se quantity minus karke Appwrite mein PATCH karo.
+/// Kamyabi par naya stock return karta hai, warna null.
+///
+/// NOTE: Appwrite mein transaction nahi hota — do orders aik hi
+/// waqt par aayein to dono ko purana stock dikh sakta hai. Ye
+/// best-effort hai; poori tarah safe tareeqa Appwrite Function
+/// (server-side) hoga. Service products (cylinder/photocopy) ka
+/// stock nahi hota, caller unhein pehle hi skip karta hai.
+Future<int?> decrementProductStock(
+  String productId,
+  int quantity,
+) async {
+  final current = await fetchProductStock(productId);
+  if (current == null) return null;
+  if (current < quantity) return null;
+
+  final newStock = current - quantity;
+
+  final uri = Uri.parse(
+    '${AppwriteService.endpoint}'
+    '/databases/${AppwriteConstants.databaseId}'
+    '/collections/${AppwriteConstants.productsCollectionId}'
+    '/documents/$productId',
+  );
+
+  try {
+    final response = await http.patch(
+      uri,
+      headers: _headers,
+      body: jsonEncode({'data': {'stock': newStock}}),
+    );
+    if (response.statusCode == 200) {
+      print('📦 Stock deducted: $productId $current → $newStock');
+      return newStock;
+    }
+    print('❌ decrementProductStock $productId: ${response.statusCode}');
+  } catch (e) {
+    print('❌ decrementProductStock error $productId: $e');
+  }
+  return null;
+}
 }

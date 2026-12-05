@@ -153,15 +153,12 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
-import 'package:grocery_app/core/constants/appwrite_constants.dart';
 import 'package:grocery_app/core/constants/widgetHelpers.dart';
-import 'package:grocery_app/core/services/appwrite_service.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/data/models/cart_model.dart';
 import 'package:grocery_app/data/models/order_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/data/reposetories/order_repository.dart';
-import 'package:http/http.dart' as http;
 
 class OrderController extends GetxController {
   final OrderRepository _repo = OrderRepository();
@@ -169,6 +166,8 @@ class OrderController extends GetxController {
   List<OrderModel> orders = [];
   bool isLoading = false;
   bool isPlacing = false;
+  // Agle page ke orders bache hain ya nahi (pagination).
+  bool hasMoreOrders = true;
 
   // OrderController(OrderRepository orderRepository);
 
@@ -192,11 +191,12 @@ class OrderController extends GetxController {
   // }
 
 Future<void> loadOrders() async {
-  if (_user == null) { orders = []; update(); return; }
+  if (_user == null) { orders = []; hasMoreOrders = false; update(); return; }
 
   // ✅ Don't attempt network call offline
   if (!Get.find<ConnectivityService>().isOnline.value) {
     orders = [];
+    hasMoreOrders = false;
     update();
     return;
   }
@@ -208,9 +208,38 @@ Future<void> loadOrders() async {
     final result = await _repo.getOrdersByUser(_user!.uid);
     result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     orders = result;
+    // Poora page (20) mila to agla page ho sakta hai.
+    hasMoreOrders = result.length >= 20;
   } catch (e) {
     print('❌ loadOrders: $e');
     orders = [];
+    hasMoreOrders = false;
+  } finally {
+    isLoading = false;
+    update();
+  }
+}
+
+/// Agle 20 orders load karo (order history ki pagination).
+/// Orders view isay list ke end par scroll hone par call kar sakta hai.
+Future<void> loadMoreOrders() async {
+  if (_user == null || isLoading || !hasMoreOrders) return;
+
+  if (!Get.find<ConnectivityService>().isOnline.value) return;
+
+  isLoading = true;
+  update();
+
+  try {
+    final result = await _repo.getOrdersByUser(
+      _user!.uid,
+      offset: orders.length,
+    );
+    result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    orders.addAll(result);
+    hasMoreOrders = result.length >= 20;
+  } catch (e) {
+    print('❌ loadMoreOrders: $e');
   } finally {
     isLoading = false;
     update();
@@ -247,6 +276,9 @@ Future<bool> placeOrder({
   required String whatsapp,
   String note = '', 
 }) async {
+  // GUEST: guest user order nahi kar sakta — login zaroori hai.
+  // Isi liye orders ke liye koi "any" permission nahi chahiye:
+  // har order sirf logged-in user ke naam par banta hai.
   if (_user == null) {
     Get.snackbar(
       'Login Required',
@@ -272,6 +304,48 @@ Future<bool> placeOrder({
           item.toServiceJson(),
         );
         break;
+      }
+    }
+
+    // ─────────────────────────────────────────────
+    // FRESH STOCK CHECK — order banne se pehle
+    // ─────────────────────────────────────────────
+    // Har item ka Appwrite se fresh stock check karo (local cache
+    // purana ho sakta hai). Stock kam ho to order roko aur saaf
+    // wajah batao — order banta hi nahi.
+    // Fresh stock mil na sake (network/server error) to local
+    // cached stock se check karo; tab bhi kam ho to roko.
+    for (final item in items) {
+      if (item.isService) continue;
+
+      final freshStock =
+          await _repo.fetchProductStock(item.product.id);
+
+      // Fresh stock na mile to local cached stock se check karo.
+      // ProductController na mila to cart wale product ka stock lo.
+      int localStock = item.product.stock;
+      try {
+        localStock = Get.find<ProductController>()
+            .allProducts
+            .firstWhere(
+              (p) => p.id == item.product.id,
+              orElse: () => item.product,
+            )
+            .stock;
+      } catch (_) {}
+
+      final availableStock = freshStock ?? localStock;
+
+      if (availableStock < item.quantity) {
+        isPlacing = false;
+        update();
+        WidgetHelpers.errorSnackbar(
+          'Out of Stock',
+          '${item.product.displayName(false)} ka stock khatam hai '
+          '(bache: $availableStock, chahiye: ${item.quantity}). '
+          'Quantity kam karke dobara try karein.',
+        );
+        return false;
       }
     }
 
@@ -311,8 +385,14 @@ Future<bool> placeOrder({
   }
 
       // ─────────────────────────────────────────
-      // EXISTING STOCK DEDUCTION
+      // STOCK DEDUCTION (order ke baad)
       // ─────────────────────────────────────────
+      // Pehle se fresh check ho chuka hai (upar), ab Appwrite mein
+      // stock kam karo. decrementProductStock fresh stock dobara
+      // parh kar minus karta hai — local cached stock se nahi.
+      // NOTE: Appwrite mein transaction nahi hota, is liye ye
+      // best-effort hai; fail ho to order phir bhi bana rehta hai
+      // aur warning log hoti hai (pehle jaisa behaviour).
       for (final cartItem in items) {
         try {
           // Service products don't use normal stock
@@ -320,53 +400,70 @@ Future<bool> placeOrder({
             continue;
           }
 
-          final ctrl = Get.find<ProductController>();
-
-          final idx = ctrl.allProducts.indexWhere(
-            (p) => p.id == cartItem.product.id,
-          );
-
-          final currentStock = idx != -1
-              ? ctrl.allProducts[idx].stock
-              : cartItem.product.stock;
-
-          final newStock =
-              (currentStock - cartItem.quantity).clamp(0, 999999);
-
-          await _updateProductStock(
+          final newStock = await _repo.decrementProductStock(
             cartItem.product.id,
-            newStock,
+            cartItem.quantity,
           );
 
-          if (idx != -1) {
-            final p = ctrl.allProducts[idx];
+          // Appwrite update na ho sake to local model ko purane
+          // tareeqe se update karo (sirf screen par dikhane ke liye).
+          final localStock = newStock ??
+              (() {
+                try {
+                  final ctrl = Get.find<ProductController>();
+                  final idx = ctrl.allProducts.indexWhere(
+                    (p) => p.id == cartItem.product.id,
+                  );
+                  return (idx != -1
+                          ? ctrl.allProducts[idx].stock
+                          : cartItem.product.stock) -
+                      cartItem.quantity;
+                } catch (_) {
+                  return cartItem.product.stock - cartItem.quantity;
+                }
+              })().clamp(0, 999999);
 
-            ctrl.allProducts[idx] = ProductModel(
-              id: p.id,
-              name: p.name,
-              nameUr: p.nameUr,
-              price: p.price,
-              imageId: p.imageId,
-              categoryId: p.categoryId,
-              description: p.description,
-              descriptionUr: p.descriptionUr,
-              unit: p.unit,
-              isAvailable: p.isAvailable,
-              isFeatured: p.isFeatured,
-              stock: newStock,
+          try {
+            final ctrl = Get.find<ProductController>();
 
-              // IMPORTANT: preserve new fields
-              serviceType: p.serviceType,
-              cylinderSize: p.cylinderSize,
+            final idx = ctrl.allProducts.indexWhere(
+              (p) => p.id == cartItem.product.id,
             );
 
-            ctrl.update();
-          }
+            if (idx != -1) {
+              final p = ctrl.allProducts[idx];
 
-          print(
-            '📦 Stock deducted: ${cartItem.product.name} '
-            '$currentStock → $newStock',
-          );
+              ctrl.allProducts[idx] = ProductModel(
+                id: p.id,
+                name: p.name,
+                nameUr: p.nameUr,
+                price: p.price,
+                imageId: p.imageId,
+                categoryId: p.categoryId,
+                description: p.description,
+                descriptionUr: p.descriptionUr,
+                unit: p.unit,
+                isAvailable: p.isAvailable,
+                isFeatured: p.isFeatured,
+                stock: localStock,
+
+                // IMPORTANT: preserve new fields
+                serviceType: p.serviceType,
+                cylinderSize: p.cylinderSize,
+                brand: p.brand,
+                brandUr: p.brandUr,
+              );
+
+              ctrl.update();
+            }
+          } catch (_) {}
+
+          if (newStock == null) {
+            print(
+              '⚠️ Stock deduct failed (Appwrite): '
+              '${cartItem.product.id} — local stock $localStock rakha',
+            );
+          }
         } catch (e) {
           print(
             '⚠️ Stock deduct failed: '
@@ -395,24 +492,6 @@ Future<bool> placeOrder({
   );
 
   return false;
-}
-
-// Add this helper method to OrderController:
-Future<void> _updateProductStock(String productId, int stock) async {
-  final uri = Uri.parse(
-    '${AppwriteService.endpoint}'
-    '/databases/${AppwriteConstants.databaseId}'
-    '/collections/${AppwriteConstants.productsCollectionId}'
-    '/documents/$productId',
-  );
-  await http.patch(
-    uri,
-    headers: {
-      'X-Appwrite-Project': AppwriteService.projectId,
-      'Content-Type': 'application/json',
-    },
-    body: jsonEncode({'data': {'stock': stock}}),
-  );
 }
 
   String statusLabel(OrderStatus s) {
