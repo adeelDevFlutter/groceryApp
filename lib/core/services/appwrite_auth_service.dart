@@ -737,33 +737,47 @@ class AppwriteAuthService {
       }
 
       // FALLBACK 2) Naya random password se Appwrite account + session.
+      // FIX 32: pehle wala code create aur session dono ko ek hi
+      // try/catch mein pakarta tha, is liye 400 aane par pata hi
+      // nahi chalta tha ke create fail hua ya session. Asal wajah
+      // (live test + Appwrite issue #11908): OAuth se bana hua
+      // account pehle se maujood ho to account.create 409 ki
+      // bajaye generic 400 "There was an error processing your
+      // request" deta hai (account enumeration rokne ke liye), aur
+      // purana code 400 par seedha dead-end `failed` return karta
+      // tha. Ab 400 ko bhi 409 jaisa treat karo — pehle naye
+      // password se session try karo (create ho gaya ho lekin
+      // response na mila ho), phir recovery email bhej do. Naam
+      // kabhi khaali nahi bhejo (khaali naam bhi 400 de sakta
+      // hai) — displayName na ho to email ka pehla hissa naam hai.
+      // Create aur session alag-alag pakdo, taaki agli dafa log
+      // se foran pata chale ke kaun sa call fail hua.
       final password = _randomPassword();
+      final effectiveName = (name == null || name.trim().isEmpty)
+          ? email.split('@').first
+          : name.trim();
+      // FIX 28: account banane se pehle current session (logout
+      // ke baad bana anonymous session, ya purana email session)
+      // pakka delete karo — warna Appwrite 401 "Creation of a
+      // session is prohibited when a session is active" deta hai.
+      await _dropCurrentSession();
+
+      // -- Pehle account banao --
+      var created = false;
       try {
-        // FIX 28: account banane se pehle current session (logout
-        // ke baad bana anonymous session, ya purana email session)
-        // pakka delete karo — warna Appwrite 401 "Creation of a
-        // session is prohibited when a session is active" deta hai.
-        await _dropCurrentSession();
         await AppwriteService.account.create(
           userId: ID.unique(),
           email: email,
           password: password,
-          name: name ?? '',
+          name: effectiveName,
         );
-        _saveGooglePassword(password);
-        final session = await _createEmailSession(
-          email: email,
-          password: password,
-        );
-        _cacheUserId(session.userId);
-        debugPrint('✅ Google user ka Appwrite session ban gaya');
-        return GoogleAppwriteResult.sessionOk;
-      } on AppwriteException catch (e) {
+        created = true;
+      } on AppwriteException catch (createError) {
         debugPrint(
-          '❌ Google user ka Appwrite session nahi bana: '
-          '${e.code} ${e.message}',
+          '❌ Google Appwrite account nahi bana (create): '
+          '${createError.code} ${createError.message}',
         );
-        if (e.code == 409) {
+        if (createError.code == 409) {
           // FIX 21: account pehle se bana hua hai (doosra phone /
           // dobara install) aur is device par password save nahi —
           // khud-ba-khud recovery email bhej do. User email wale
@@ -774,6 +788,78 @@ class AppwriteAuthService {
           return sent
               ? GoogleAppwriteResult.recoverySent
               : GoogleAppwriteResult.failed;
+        }
+        if (createError.code == 400) {
+          // Naam ki validation bhi 400 de sakti hai — bina naam
+          // ke ek dafa dobara try karo.
+          try {
+            await AppwriteService.account.create(
+              userId: ID.unique(),
+              email: email,
+              password: password,
+            );
+            created = true;
+          } on AppwriteException catch (retryError) {
+            debugPrint(
+              '❌ Google Appwrite account dobara nahi bana '
+              '(create, bina naam): ${retryError.code} '
+              '${retryError.message}',
+            );
+            if (retryError.code == 409) {
+              final sent = await sendRecoveryEmail(email);
+              return sent
+                  ? GoogleAppwriteResult.recoverySent
+                  : GoogleAppwriteResult.failed;
+            }
+            // Neeche session probe + recovery (400 = account
+            // pehle se maujood ho sakta hai, OAuth wala case).
+          }
+        }
+      }
+
+      if (!created) {
+        // Create nahi hua — ho sakta hai account asal mein ban
+        // gaya ho lekin response na mila ho (network), ya account
+        // pehle se maujood ho (409 ya OAuth-wala generic 400).
+        // Pehle naye password se session try karo; na bane to
+        // recovery email — dead-end `failed` kabhi nahi.
+        if (await _trySessionWithPassword(email, password)) {
+          _saveGooglePassword(password);
+          debugPrint(
+            '✅ Google user ka Appwrite session ban gaya '
+            '(create fail ke baad session probe se)',
+          );
+          return GoogleAppwriteResult.sessionOk;
+        }
+        final sent = await sendRecoveryEmail(email);
+        return sent
+            ? GoogleAppwriteResult.recoverySent
+            : GoogleAppwriteResult.failed;
+      }
+
+      // -- Account ban gaya — session banao --
+      _saveGooglePassword(password);
+      try {
+        final session = await _createEmailSession(
+          email: email,
+          password: password,
+        );
+        _cacheUserId(session.userId);
+        debugPrint('✅ Google user ka Appwrite session ban gaya');
+        return GoogleAppwriteResult.sessionOk;
+      } on AppwriteException catch (sessionError) {
+        debugPrint(
+          '❌ Google Appwrite session nahi bana '
+          '(session, create ke baad): ${sessionError.code} '
+          '${sessionError.message}',
+        );
+        // Transient ho sakta hai — ek dafa dobara try karo.
+        if (await _trySessionWithPassword(email, password)) {
+          debugPrint(
+            '✅ Google user ka Appwrite session ban gaya '
+            '(dobara try par)',
+          );
+          return GoogleAppwriteResult.sessionOk;
         }
       }
     } catch (e) {
@@ -804,6 +890,26 @@ class AppwriteAuthService {
       return true;
     } on AppwriteException catch (_) {
       return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// FIX 32: kisi bhi password se seedha session banao (create ke
+  /// baad, ya create fail hone par — ho sakta hai account asal
+  /// mein ban gaya ho lekin response na mila ho). Kabhi throw
+  /// NAHI karta — caller sirf true/false dekhta hai.
+  static Future<bool> _trySessionWithPassword(
+    String email,
+    String password,
+  ) async {
+    try {
+      final session = await _createEmailSession(
+        email: email,
+        password: password,
+      );
+      _cacheUserId(session.userId);
+      return true;
     } catch (_) {
       return false;
     }
