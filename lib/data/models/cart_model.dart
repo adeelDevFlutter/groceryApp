@@ -1,27 +1,3 @@
-// import 'product_model.dart';
-
-// class CartModel {
-
-//   final ProductModel product;
-
-//   int quantity;
-
-//   CartModel({
-
-//     required this.product,
-//     required this.quantity,
-//   });
-
-//   double get totalPrice {
-
-//     return product.price * quantity;
-//   }
-// }
-
-
-
-// lib/data/models/cart_model.dart
-
 import 'product_model.dart';
 
 class CartModel {
@@ -88,54 +64,6 @@ class CylinderServiceData {
 /// =======================================================
 /// PHOTOCOPY SERVICE
 /// =======================================================
-
-// class PhotocopyServiceData {
-//   final String fileId;
-//   final String fileName;
-//   final String fileUrl;
-
-//   /// color | bw
-//   final String copyType;
-
-//   /// true = complete document
-//   /// false = specific page
-//   final bool isFullDoc;
-
-//   /// Required only when isFullDoc == false
-//   final int? pageNumber;
-
-//   /// Number of copies
-//   final int copies;
-
-//   const PhotocopyServiceData({
-//     required this.fileId,
-//     required this.fileName,
-//     required this.fileUrl,
-//     required this.copyType,
-//     required this.isFullDoc,
-//     this.pageNumber,
-//     required this.copies,
-//   });
-
-//   String get copyTypeLabel {
-//     return copyType == 'color'
-//         ? 'Color'
-//         : 'Black & White';
-//   }
-
-//   Map<String, dynamic> toJson() {
-//     return {
-//       'service': 'photocopy',
-//       'fileId': fileId,
-//       'fileName': fileName,
-//       'fileUrl': fileUrl,
-//       'copyType': copyType,
-//       'isFullDoc': isFullDoc,
-//       'pageNumber': pageNumber,
-//       'copies': copies,
-//     };
-//   }
-// }
 
 
 class PhotocopyServiceData {

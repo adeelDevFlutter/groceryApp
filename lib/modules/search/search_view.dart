@@ -286,33 +286,7 @@ class _SearchViewState extends State<SearchView>
                     ))
                 .toList(),
           ),
-          // const SizedBox(height: 28),
 
-          // // Browse categories
-          // const Text('Browse Categories',
-          //     style: TextStyle(
-          //         fontSize: 15,
-          //         fontWeight: FontWeight.w800,
-          //         color: Color(0xFF1A1A2E))),
-          // const SizedBox(height: 14),
-          // GridView.count(
-          //   crossAxisCount: 2,
-          //   shrinkWrap: true,
-          //   physics: const NeverScrollableScrollPhysics(),
-          //   crossAxisSpacing: 12,
-          //   mainAxisSpacing: 12,
-          //   childAspectRatio: 2.8,
-          //   children: const [
-          //     _CategoryCard(emoji: '🍎', name: 'Fruits',
-          //         color: Color(0xFFFFEBEE), textColor: Color(0xFFC62828)),
-          //     _CategoryCard(emoji: '🥦', name: 'Vegetables',
-          //         color: Color(0xFFE8F5E9), textColor: Color(0xFF388E3C)),
-          //     _CategoryCard(emoji: '🥩', name: 'Meat',
-          //         color: Color(0xFFFFEBEE), textColor: Color(0xFFB71C1C)),
-          //     _CategoryCard(emoji: '👶', name: 'Baby Items',
-          //         color: Color(0xFFF3E5F5), textColor: Color(0xFF6A1B9A)),
-          //   ],
-          // ),
         ],
       ),
     );

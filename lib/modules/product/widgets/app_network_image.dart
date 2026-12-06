@@ -25,36 +25,6 @@ class AppNetworkImage extends StatefulWidget {
 class _AppNetworkImageState extends State<AppNetworkImage> {
   int _retryKey = 0;
 
-  // @override
-  // Widget build(BuildContext context) {
-  //   Widget image = CachedNetworkImage(
-  //     key: ValueKey('${widget.imageUrl}_$_retryKey'),
-  //     imageUrl: widget.imageUrl,
-  //     width: widget.width,
-  //     height: widget.height,
-  //     fit: widget.fit,
-  //     // ── shown while downloading first time ────────────
-  //     placeholder: (_, __) => _Shimmer(
-  //       width: widget.width,
-  //       height: widget.height,
-  //     ),
-  //     // ── shown if download fails ────────────────────────
-  //     errorWidget: (_, __, ___) => _RetryWidget(
-  //       width: widget.width,
-  //       height: widget.height,
-  //       onRetry: () => setState(() => _retryKey++),
-  //     ),
-  //   );
-
-  //   if (widget.borderRadius != null) {
-  //     return ClipRRect(
-  //       borderRadius: widget.borderRadius!,
-  //       child: image,
-  //     );
-  //   }
-  //   return image;
-  // }
-
   @override
 Widget build(BuildContext context) {
   final bool isAsset = widget.imageUrl.startsWith('assets/');

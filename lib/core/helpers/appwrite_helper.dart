@@ -19,7 +19,6 @@ class AppwriteHelper {
   }
 
 
- 
   static const String _photocopyBucketId =
       'product_images';
 
@@ -68,5 +67,4 @@ class AppwriteHelper {
   }
 
 
-  
 }

@@ -7,6 +7,9 @@ const Map<String, String> enUs = {
   // ── HOME ──────────────────────────────────────────────
   'home':               'Home',
   'search_hint':        'Search fresh products...',
+  // FIX (muse branch, search start rule): shown when a 1-2 letter
+  // query finds nothing in the cache — Appwrite needs 3+ letters.
+  'search_min_chars':   'Type at least 3 letters for more results',
   'popular_products':   'Popular Products',
   'all_products':       'All Products',
   'see_all':            'See All',
@@ -135,6 +138,9 @@ const Map<String, String> enUs = {
   'reorder': 'Reorder',
   'reorder_failed': 'Failed to reorder. Please try again.',
   'items_unavailable': 'Some items are unavailable. Please review your cart.',
+  'reorder_not_found': 'not available anymore',
+  'reorder_out_of_stock': 'out of stock',
+  'reorder_only_available': 'only {count} available',
   'use_saved_address': 'Use saved address',
 
 
@@ -205,6 +211,39 @@ const Map<String, String> enUs = {
   'password_hint_signup': 'Min 8 characters with letters & numbers',
   'confirm_password_required': 'Please confirm your password',
   'passwords_do_not_match': 'Passwords do not match',
+
+  // ── CHANGE PASSWORD (Fix 18, muse branch) ──────────────────
+  'change_password': 'Change Password',
+  'change_password_guide': 'Your new password is set in both places at once — login and ordering. If your order is not going through, change your password here and try ordering again.',
+  'change_password_new': 'New Password',
+  'change_password_confirm': 'Confirm New Password',
+  'change_password_hint_new': 'At least 8 characters',
+  'change_password_required': 'Please enter a password',
+  'change_password_min_length': 'Password must be at least 8 characters',
+  'change_password_mismatch': 'Passwords do not match',
+  'change_password_button': 'Change Password',
+  'change_password_success': 'Password changed in both places. You can order now.',
+  'change_password_partial': 'Login password changed, but the ordering password could not be changed. Please try again with your old password, or contact support.',
+  'change_password_failed': 'Password could not be changed. Please try again.',
+  'change_password_reauth_title': 'Please Confirm It’s You',
+  'change_password_reauth_message': 'For security, please enter your current password once, then your new password will be set.',
+  'change_password_old_title': 'Old Password Needed',
+  'change_password_old_message': 'The ordering password could not be updated without your old password. Please enter your old password once.',
+  'change_password_old_label': 'Old Password',
+  'change_password_not_logged_in': 'Please log in first to change your password.',
+
+  // ── PASSWORD RECOVERY (Fix 21, muse branch) ───────────────
+  'recovery_email_sent_title': 'Check Your Email',
+  'recovery_email_sent_message': 'We sent you a password reset email. Please open it and tap the link — the app will open and you can set a new password.',
+  'reset_password_title': 'Set a New Password',
+  'reset_password_guide': 'Set a new password from the link in your email. It updates your ordering password at once, so your orders can go through again.',
+  'reset_password_button': 'Set New Password',
+  'reset_password_success': 'Your password has been reset. You can order now.',
+  'reset_password_invalid': 'This reset link is invalid or has expired (links work for 1 hour). Please request a new email.',
+  'reset_password_failed': 'Password could not be reset. Please try again.',
+  'reset_password_resend': 'Send the email again',
+  'reset_password_resent': 'Email sent again. Please check your inbox.',
+  'reset_password_firebase_note': 'Your ordering password is updated, but your login password could not be updated this time. You can sync it later from Change Password.',
 
   // ── PROFILE ───────────────────────────────────────────
   'profile':            'Profile',
@@ -351,7 +390,6 @@ const Map<String, String> enUs = {
 'greeting_afternoon_message': 'Time to restock your kitchen.',
 'greeting_evening_message': "What's for dinner tonight?",
 'greeting_night_message': "Plan tomorrow's grocery list with us.",
-
 
 
 // ── DIALOGS ─────────────────────────────────────────────
@@ -625,6 +663,11 @@ const Map<String, String> enUs = {
 'faq_q10': 'How do I contact customer support?',
 'faq_a10': 'You can reach us via email at groceryGhar.team@gmail.com or call us at +92 333 1727772. We are available 7 days a week.',
 
+'faq_q11': 'My order is not going through. What should I do?',
+'faq_a11': 'Open the drawer and tap "Change Password". Set a new password — it updates both your login and ordering passwords at once. Then try placing your order again.',
+'faq_q12': 'I signed in with Google and my order is not going through. What should I do?',
+'faq_a12': 'When you signed in with Google, the app sent a password reset email to you. Open that email and tap the link — the app will open and you can set a new password. After that, try placing your order again.',
+
 
 // ── RATE US ──────────────────────────────────────────────
 
@@ -661,7 +704,6 @@ const Map<String, String> enUs = {
 'rate_chip_expensive': '💸 Expensive',
 'rate_chip_needs_improvement': '🔧 Needs Improvement',
 'rate_chip_app_crashes': '📱 App Crashes',
-
 
 
 // ── EDIT PROFILE ─────────────────────────────────────────
@@ -729,7 +771,6 @@ const Map<String, String> enUs = {
   "go_back": "Go back",
 
 
-
 // ── ALL PRODUCTS VIEW ────────────────────────────────────
 
 'search_all_products': 'Search all products...',
@@ -742,7 +783,6 @@ const Map<String, String> enUs = {
 'sort_name': 'Name A–Z',
 'sort_price_asc': 'Price: Low–High',
 'sort_price_desc': 'Price: High–Low',
-
 
 
 // ── ONBOARDING ───────────────────────────────────────────
@@ -763,8 +803,6 @@ const Map<String, String> enUs = {
 'onboarding_tag_3': 'ALWAYS READY',
 'onboarding_title_3': 'One Tap Away,\nAnytime You Need',
 'onboarding_subtitle_3': 'Nobody home? Unexpected guests? Busy day? Just open the app and order in seconds. We deliver at market rate — and even less on many items. Your kitchen, always stocked.',
-
-
 
 
 };

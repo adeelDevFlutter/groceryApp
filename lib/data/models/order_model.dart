@@ -1,171 +1,6 @@
-// // lib/data/models/order_model.dart
-// import 'package:grocery_app/data/models/cart_model.dart';
-
-// enum OrderStatus { pending, confirmed, delivered, cancelled }
-
-// class OrderModel {
-//   final String id;
-//   final String userId;       // Firebase UID
-//   final List<CartModel> items;
-//   final double totalAmount;
-//   final OrderStatus status;
-//   final DateTime createdAt;
-//   final String address;
-
-//   OrderModel({
-//     required this.id,
-//     required this.userId,
-//     required this.items,
-//     required this.totalAmount,
-//     required this.status,
-//     required this.createdAt,
-//     required this.address,
-//   });
-
-//   // For saving to Appwrite — flatten items to JSON
-//   Map<String, dynamic> toMap() {
-//     return {
-//       'userId':      userId,
-//       'totalAmount': totalAmount,
-//       'status':      status.name,
-//       'address':     address,
-//       'items': items.map((e) => {
-//         'productId':   e.product.id,
-//         'productName': e.product.name,
-//         'imageId':     e.product.imageId,
-//         'price':       e.product.price,
-//         'quantity':    e.quantity,
-//       }).toList(),
-//     };
-//   }
-
-//   factory OrderModel.fromMap(Map<String, dynamic> map, String id) {
-//     return OrderModel(
-//       id:          id,
-//       userId:      map['userId'] ?? '',
-//       totalAmount: (map['totalAmount'] as num?)?.toDouble() ?? 0.0,
-//       status:      OrderStatus.values.firstWhere(
-//         (e) => e.name == map['status'],
-//         orElse: () => OrderStatus.pending,
-//       ),
-//       address:     map['address'] ?? '',
-//       createdAt:   DateTime.tryParse(map['\$createdAt'] ?? '') ?? DateTime.now(),
-//       items: [],   // loaded separately if needed
-//     );
-//   }
-// }
-
-
-// lib/data/models/order_model.dart
-// import 'dart:convert';
-
-// enum OrderStatus { pending, confirmed, preparing, delivered, cancelled }
-
-
-// class OrderItemModel {
-//   final String productId;
-//   final String productName;
-//   final String productNameUr;
-//   final String imageId;
-//   final double price;
-//   final int quantity;
-
-//   OrderItemModel({
-//     required this.productId,
-//     required this.productName,
-//     required this.productNameUr,
-//     required this.imageId,
-//     required this.price,
-//     required this.quantity,
-//   });
-//   double get subtotal => price * quantity;
-
-//   String displayName(bool isUrdu) {
-//     if (isUrdu && productNameUr.trim().isNotEmpty) {
-//       return productNameUr;
-//     }
-//     return productName;
-//   }
-
-//   Map<String, dynamic> toMap() => {
-//         'productId': productId,
-//         'productName': productName,
-//         'productNameUr': productNameUr,
-//         'imageId': imageId,
-//         'price': price,
-//         'quantity': quantity,
-//       };
-
-//   factory OrderItemModel.fromMap(Map<String, dynamic> m) {
-//     return OrderItemModel(
-//       productId: m['productId'] ?? '',
-//       productName: m['productName'] ?? '',
-//       productNameUr: m['productNameUr'] ?? '',
-//       imageId: m['imageId'] ?? '',
-//       price: (m['price'] as num?)?.toDouble() ?? 0,
-//       quantity: (m['quantity'] as num?)?.toInt() ?? 1,
-//     );
-//   }
-// }
-
-// class OrderModel {
-//   final String id;
-//   final String userId;
-//   final String userEmail;
-//   final String phone;
-//   final List<OrderItemModel> items;
-//   final double totalAmount;
-//   final OrderStatus status;
-//   final String address;
-//   final DateTime createdAt;
-
-//   OrderModel({
-//     required this.id,
-//     required this.userId,
-//     required this.userEmail,
-//     required this.phone,
-//     required this.items,
-//     required this.totalAmount,
-//     required this.status,
-//     required this.address,
-//     required this.createdAt,
-//   });
-
-//   int get totalItems => items.fold(0, (sum, i) => sum + i.quantity);
-
-//   factory OrderModel.fromMap(Map<String, dynamic> m, String id) {
-//     // items stored as JSON string in Appwrite
-//     List<OrderItemModel> items = [];
-//     final rawItems = m['items'];
-//     if (rawItems != null) {
-//       try {
-//         final decoded = jsonDecode(rawItems.toString()) as List;
-//         items = decoded
-//             .map((i) => OrderItemModel.fromMap(i as Map<String, dynamic>))
-//             .toList();
-//       } catch (_) {}
-//     }
-
-//     return OrderModel(
-//       id:          id,
-//       userId:      m['userId'] ?? '',
-//       userEmail:   m['userEmail'] ?? '',
-//       phone:       m['phone'] ?? '',
-//       totalAmount: (m['totalAmount'] as num?)?.toDouble() ?? 0.0,
-//       status: OrderStatus.values.firstWhere(
-//         (e) => e.name == (m['status'] ?? 'pending'),
-//         orElse: () => OrderStatus.pending,
-//       ),
-//       address:   m['address'] ?? '',
-//       createdAt: DateTime.tryParse(m['\$createdAt'] ?? '') ?? DateTime.now(),
-//       items:     items,
-//     );
-//   }
-// }
-
-
-
 import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 
 enum OrderStatus {
   pending,
@@ -217,13 +52,32 @@ class OrderItemModel {
   }
 
   factory OrderItemModel.fromMap(Map<String, dynamic> m) {
+    // FIX 24: price/quantity kabhi String mein bhi aa sakte hain
+    // (purane orders / alag format) — String ko bhi parse karo,
+    // warna item ki price 0 dikhegi.
+    double price = 0;
+    final rawPrice = m['price'];
+    if (rawPrice is num) {
+      price = rawPrice.toDouble();
+    } else if (rawPrice is String) {
+      price = double.tryParse(rawPrice) ?? 0;
+    }
+
+    int quantity = 1;
+    final rawQty = m['quantity'];
+    if (rawQty is num) {
+      quantity = rawQty.toInt();
+    } else if (rawQty is String) {
+      quantity = int.tryParse(rawQty) ?? 1;
+    }
+
     return OrderItemModel(
       productId: m['productId']?.toString() ?? '',
       productName: m['productName']?.toString() ?? '',
       productNameUr: m['productNameUr']?.toString() ?? '',
       imageId: m['imageId']?.toString() ?? '',
-      price: (m['price'] as num?)?.toDouble() ?? 0.0,
-      quantity: (m['quantity'] as num?)?.toInt() ?? 1,
+      price: price,
+      quantity: quantity,
       unit: m['unit']?.toString() ?? '',
     );
   }
@@ -273,7 +127,6 @@ class OrderModel {
   // ============================================================
   // CONVENIENCE GETTERS
   // ============================================================
-
   int get totalItems {
     return items.fold(
       0,
@@ -319,15 +172,21 @@ class OrderModel {
   // ============================================================
   // APPWRITE -> MODEL
   // ============================================================
-
   factory OrderModel.fromMap(
     Map<String, dynamic> m,
     String id,
   ) {
+    // FIX 34 (defense): SDK ka `Document.toMap()` attributes ko
+    // `data` key ke neeche deta hai — aisa map mile to unwrap kar
+    // lo. Asli stored document mein `data` naam ka attribute
+    // hota hi nahi, is liye flat map par iska koi asar nahi.
+    if (m['data'] is Map) {
+      m = Map<String, dynamic>.from(m['data'] as Map);
+    }
+
     // ----------------------------------------------------------
     // ITEMS
     // ----------------------------------------------------------
-
     List<OrderItemModel> items = [];
 
     final rawItems = m['items'];
@@ -342,20 +201,52 @@ class OrderModel {
           decodedItems = rawItems;
         }
 
+        // FIX 24: items Appwrite mein JSON string ki soorat mein
+        // save hota hai, lekin SDK/REST kabhi List, single Map,
+        // ya List ke andar JSON string bhi de sakta hai — teeno
+        // formats ko support karo, taaki kisi bhi format ka
+        // order history mein khaali (0 items / Rs 0) na dikhe.
+        if (decodedItems is Map) {
+          decodedItems = [decodedItems];
+        }
+
         if (decodedItems is List) {
-          items = decodedItems.map<OrderItemModel>((item) {
+          items = decodedItems.expand<OrderItemModel>((item) {
+            // List ke andar ek poora JSON array string bhi ho
+            // sakta hai (string[] attribute) — usko bhi decode.
             if (item is String) {
-              return OrderItemModel.fromMap(
-                jsonDecode(item) as Map<String, dynamic>,
-              );
+              final inner = jsonDecode(item);
+              if (inner is List) {
+                return inner.map<OrderItemModel>(
+                  (e) => OrderItemModel.fromMap(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                );
+              }
+              return [
+                OrderItemModel.fromMap(
+                  Map<String, dynamic>.from(inner as Map),
+                ),
+              ];
             }
 
-            return OrderItemModel.fromMap(
-              Map<String, dynamic>.from(item as Map),
-            );
+            return [
+              OrderItemModel.fromMap(
+                Map<String, dynamic>.from(item as Map),
+              ),
+            ];
           }).toList();
         }
-      } catch (_) {
+      } catch (e) {
+        // FIX 24: pehle yahan chup-chaap items = [] ho jata tha
+        // — order number dikhta tha, price/items zero. Ab log
+        // mein wajah + raw data likho taaki asal format pata
+        // chale aur dobara na ho.
+        final raw = rawItems.toString();
+        debugPrint(
+          '⚠️ Order $id items parse failed ($e). Raw: '
+          '${raw.length > 200 ? raw.substring(0, 200) : raw}',
+        );
         items = [];
       }
     }
@@ -363,7 +254,6 @@ class OrderModel {
     // ----------------------------------------------------------
     // STATUS
     // ----------------------------------------------------------
-
     final statusValue =
         m['status']?.toString().toLowerCase() ?? 'pending';
 
@@ -375,7 +265,6 @@ class OrderModel {
     // ----------------------------------------------------------
     // CREATED AT
     // ----------------------------------------------------------
-
     final createdAtValue =
         m['\$createdAt']?.toString();
 
@@ -386,9 +275,17 @@ class OrderModel {
     // ----------------------------------------------------------
     // SERVICE DATA
     // ----------------------------------------------------------
-
     final rawServiceData =
         m['service_data']?.toString();
+
+    // FIX 24: totalAmount kabhi String mein bhi aa sakta hai.
+    double totalAmount = 0;
+    final rawTotal = m['totalAmount'];
+    if (rawTotal is num) {
+      totalAmount = rawTotal.toDouble();
+    } else if (rawTotal is String) {
+      totalAmount = double.tryParse(rawTotal) ?? 0;
+    }
 
     return OrderModel(
       id: id,
@@ -396,8 +293,7 @@ class OrderModel {
       userEmail: m['userEmail']?.toString() ?? '',
       phone: m['phone']?.toString() ?? '',
       items: items,
-      totalAmount:
-          (m['totalAmount'] as num?)?.toDouble() ?? 0.0,
+      totalAmount: totalAmount,
       status: status,
       address: m['address']?.toString() ?? '',
       note: m['note']?.toString() ?? '', 
@@ -412,7 +308,6 @@ class OrderModel {
   // ============================================================
   // MODEL -> APPWRITE
   // ============================================================
-
   Map<String, dynamic> toMap() {
     return {
       'userId': userId,
