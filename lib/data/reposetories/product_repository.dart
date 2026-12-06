@@ -142,6 +142,38 @@ class ProductRepository {
   /// this can safely be reduced later.
   static const int maxFeaturedProducts = 10;
 
+  // ============================================================
+  // FIX 35 (muse branch): OUT-OF-STOCK SAB SE NEECHE
+  // ============================================================
+  /// Stable sort: in-stock pehle, out-of-stock aakhir mein.
+  ///
+  /// Har group ke andar pehle wali order barkarar rehti hai
+  /// (Appwrite se $createdAt order mein aayi hui), is liye
+  /// pagination (pageSize = 10) aur orderBy nahi toot-ta.
+  ///
+  /// CAVEAT: ye sort HAR PAGE ke andar hoti hai — page 1 ka
+  /// out-of-stock item page 1 ke aakhir mein rehta hai, page 2
+  /// ke in-stock items ke pehle. Poori catalogue par aik
+  /// global sort ke liye server-side orderBy('stock') chahiye
+  /// hota, jo maujooda $createdAt order badal deta — is liye
+  /// woh nahi kiya gaya.
+  static List<ProductModel> sortInStockFirst(
+    List<ProductModel> products,
+  ) {
+    final inStock = <ProductModel>[];
+    final outOfStock = <ProductModel>[];
+
+    for (final p in products) {
+      if (p.isOutOfStock) {
+        outOfStock.add(p);
+      } else {
+        inStock.add(p);
+      }
+    }
+
+    return [...inStock, ...outOfStock];
+  }
+
   /// Sorting page size for the NEW paginated sorting methods.
   static const int sortPageSize = 10;
 
@@ -158,7 +190,11 @@ class ProductRepository {
   // ============================================================
   // LOCAL
   // ============================================================
-  List<ProductModel> loadFromLocal() => _local.loadProducts();
+  /// FIX 35: offline/cache fallback bhi in-stock pehle dikhaye —
+  /// controller is ko home/category/featured lists mein seedha
+  /// dikhata hai, is liye sort yahin lagayi gayi hai.
+  List<ProductModel> loadFromLocal() =>
+      sortInStockFirst(_local.loadProducts());
 
   /// Full Hive cache (no 10-item cap) — for the voice agent only.
   ///
@@ -277,7 +313,9 @@ class ProductRepository {
       );
 
       if (response.statusCode == 200) {
-        final products = _parse(response);
+        // FIX 35: is page (10) ke andar in-stock pehle,
+        // out-of-stock aakhir mein.
+        final products = sortInStockFirst(_parse(response));
 
         debugPrint(
           '✅ Category page returned ${products.length} products',
@@ -329,13 +367,16 @@ class ProductRepository {
     }
 
     // Preserve your existing offline behavior.
-    return _local
-        .loadProducts()
-        .where(
-          (p) => p.categoryId == categoryId,
-        )
-        .take(pageSize)
-        .toList();
+    // FIX 35: in-stock pehle, out-of-stock aakhir mein.
+    return sortInStockFirst(
+      _local
+          .loadProducts()
+          .where(
+            (p) => p.categoryId == categoryId,
+          )
+          .take(pageSize)
+          .toList(),
+    );
   }
 
   // ============================================================
@@ -510,7 +551,9 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
     );
 
     final response = await http.get(uri, headers: _headers);
-    return _parse(response);
+    // FIX 35: is page (10) ke andar in-stock pehle,
+    // out-of-stock aakhir mein.
+    return sortInStockFirst(_parse(response));
   } catch (e) {
     debugPrint('❌ getCategoryProductsFiltered: $e');
     return [];
@@ -610,7 +653,10 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
       '🌟 Total featured products: ${allFeatured.length}',
     );
 
-    return allFeatured;
+    // FIX 35: featured list mein bhi in-stock pehle,
+    // out-of-stock aakhir mein (kul max 10 hain, is liye
+    // yahan sort poori list par hai).
+    return sortInStockFirst(allFeatured);
   }
 
   // ============================================================
@@ -716,7 +762,10 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
         'skipping Appwrite (0 reads).',
       );
 
-      return unique.values.take(maxSearchResults).toList();
+      // FIX 35: in-stock pehle, out-of-stock aakhir mein.
+      return sortInStockFirst(
+        unique.values.take(maxSearchResults).toList(),
+      );
     }
 
     // ==========================================================
@@ -730,7 +779,10 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
         'ℹ️ Search "$trimmed" is shorter than 3 characters.',
       );
 
-      return unique.values.take(maxSearchResults).toList();
+      // FIX 35: in-stock pehle, out-of-stock aakhir mein.
+      return sortInStockFirst(
+        unique.values.take(maxSearchResults).toList(),
+      );
     }
 
     final fields = <String>[
@@ -812,9 +864,10 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
     // With 1,000 products that could cause 1,000 database reads
     // from one search.
     // We intentionally do NOT do that anymore.
-    final results = unique.values
-        .take(maxSearchResults)
-        .toList();
+    // FIX 35: in-stock pehle, out-of-stock aakhir mein.
+    final results = sortInStockFirst(
+      unique.values.take(maxSearchResults).toList(),
+    );
 
     // FIX (muse branch, search Fix 3 — cache-first): merge the
     // Appwrite results into the Hive cache (capped at 500, see
@@ -838,6 +891,10 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
   // NEW: PAGINATED SORTING
   // ============================================================
   /// Server-side sorted page.
+  ///
+  /// NOTE (Fix 35): in methods mein in-stock-first sort NAHI
+  /// lagayi — user ne yahan khud name/price sort chuni hoti
+  /// hai, aur wohi order dikhna chahiye.
   ///
   /// This is the recommended method for your production app.
   ///
@@ -1107,7 +1164,9 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
       headers: _headers,
     );
 
-    return _parse(response);
+    // FIX 35: is page (10) ke andar in-stock pehle,
+    // out-of-stock aakhir mein.
+    return sortInStockFirst(_parse(response));
   }
 
   // ============================================================

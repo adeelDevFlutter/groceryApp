@@ -67,6 +67,10 @@ class ProductModel {
   bool get isRegularProduct =>
       serviceType == ServiceType.none;
 
+  /// FIX 35 (muse branch): out-of-stock = stock 0 ya us se kam.
+  /// Card badge aur repository sort dono isi ko use karte hain.
+  bool get isOutOfStock => stock <= 0;
+
   // ============================================================
   // LANGUAGE HELPERS
   // ============================================================

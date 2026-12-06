@@ -85,11 +85,23 @@ class ProductCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: AppNetworkImage(
-                imageUrl: AppwriteHelper.getImageUrl(product.imageId),
-                height: double.infinity,
-                width: double.infinity,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              child: Stack(
+                children: [
+                  AppNetworkImage(
+                    imageUrl: AppwriteHelper.getImageUrl(product.imageId),
+                    height: double.infinity,
+                    width: double.infinity,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                  ),
+                  // FIX 35 (muse branch): stock 0 ho to image
+                  // par "Out of Stock" badge dikhao.
+                  if (product.isOutOfStock)
+                    const Positioned(
+                      top: 10,
+                      left: 10,
+                      child: _OutOfStockBadge(),
+                    ),
+                ],
               ),
             ),
             Padding(
@@ -216,6 +228,14 @@ class VerticalProductCard extends StatelessWidget {
                     width: double.infinity,
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                   ),
+                  // FIX 35 (muse branch): stock 0 ho to image
+                  // par "Out of Stock" badge dikhao.
+                  if (product.isOutOfStock)
+                    const Positioned(
+                      top: 8,
+                      left: 8,
+                      child: _OutOfStockBadge(),
+                    ),
                   // Favourite button
                   Positioned(
                     top: 8,
@@ -288,6 +308,36 @@ Expanded(
   ),
 ),
           ],
+        ),
+      ),
+    );
+  }
+}
+// ─────────────────────────────────────────────
+//  FIX 35 (muse branch): OUT OF STOCK BADGE
+// ─────────────────────────────────────────────
+// Search view wali pill jaisi styling — AppColors.redSurface
+// background, AppColors.error text (naya rang nahi ghada).
+// Sirf tab dikhta hai jab product.isOutOfStock (stock <= 0) ho.
+// Text localized hai: 'out_of_stock_msg' -> "Out of Stock" /
+// "اسٹاک ختم ہو گیا". Add-to-cart button ko nahi chheda gaya.
+class _OutOfStockBadge extends StatelessWidget {
+  const _OutOfStockBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppColors.redSurface,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        'out_of_stock_msg'.tr,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: AppColors.error,
         ),
       ),
     );
