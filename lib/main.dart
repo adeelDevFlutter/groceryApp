@@ -203,20 +203,20 @@ class GroceryApp extends StatelessWidget {
 
             themeMode: themeController.flutterThemeMode,
 
-            // FIX 26: text scaler clamp — phone ki font size
-            // setting bari ho to bhi text 1.3x se zyada bara na
-            // ho, taaki fixed-height widgets (banner, search bar,
-            // category row) mein text overflow/clip na ho.
-            // 1.0x se chhota bhi nahi — chhota text parhne mein
-            // mushkil hota hai.
-            builder: (context, child) {
-              return MediaQuery.withClampedTextScaling(
-                minScaleFactor: 1.0,
-                maxScaleFactor: 1.3,
-                child: child ?? const SizedBox.shrink(),
-              );
-            },
-
+            // FIX 31 (muse branch): Fix 26 wala text scaler clamp
+            // HATA diya gaya — `MediaQuery.withClampedTextScaling`
+            // (min 1.0 / max 1.3) is Flutter version par app ko
+            // crash karata hai: `TextScaler.clamp` mein assertion
+            // `maxScale > minScale` fail hoti hai (Flutter issue
+            // #174828 — theek values par bhi, root builder mein
+            // clamp + BottomNavigationBar ke saath), phir
+            // navigation bar 99245 pixels overflow karta hai.
+            // Bari font setting se overflow ka masla baad mein
+            // kisi safe tareeqe se dekha jayega (per-widget
+            // Flexible/layout) — crash ke badle mein kabhi nahi.
+            // Is liye builder yahan bilkul nahi hai: GetMaterialApp
+            // ka default MediaQuery waisa hi chalta hai jaisa
+            // Fix 26 se pehle tha.
             initialRoute: AppRoutes.splash,
 
             getPages: AppPages.routes,
