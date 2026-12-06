@@ -737,22 +737,30 @@ class AppwriteAuthService {
       }
 
       // FALLBACK 2) Naya random password se Appwrite account + session.
-      // FIX 32: pehle wala code create aur session dono ko ek hi
+      // FIX 33: pehle wala code create aur session dono ko ek hi
       // try/catch mein pakarta tha, is liye 400 aane par pata hi
       // nahi chalta tha ke create fail hua ya session. Asal wajah
       // (live test + Appwrite issue #11908): OAuth se bana hua
       // account pehle se maujood ho to account.create 409 ki
       // bajaye generic 400 "There was an error processing your
-      // request" deta hai (account enumeration rokne ke liye), aur
-      // purana code 400 par seedha dead-end `failed` return karta
-      // tha. Ab 400 ko bhi 409 jaisa treat karo — pehle naye
-      // password se session try karo (create ho gaya ho lekin
-      // response na mila ho), phir recovery email bhej do. Naam
-      // kabhi khaali nahi bhejo (khaali naam bhi 400 de sakta
-      // hai) — displayName na ho to email ka pehla hissa naam hai.
-      // Create aur session alag-alag pakdo, taaki agli dafa log
-      // se foran pata chale ke kaun sa call fail hua.
-      final password = _randomPassword();
+      // request" deta hai (account enumeration rokne ke liye).
+      // UPDATE (Fix 33 — delete ke baad bhi 400 aaya, is liye ye
+      // theory poori nahi): Appwrite ke apne threads ke mutabiq
+      // user delete karne par uski OAuth identity foran delete
+      // nahi hoti — background mein delete hoti hai, waqt ki
+      // guarantee nahi ("invisible user") — aur jab tak identity
+      // maujood hai, account.create generic 400 deta hai, chahe
+      // user Users list mein nazar na aaye. Is liye 400 ka matlab
+      // sirf "account maujood hai" nahi — `type` dekho (neeche
+      // log mein): `general_bad_request` = identity/account
+      // maujood, `user_password_policy_violation` /
+      // `password_pwned` = password policy, `general_argument_invalid`
+      // = ghalat input. Naam kabhi khaali nahi bhejo (khaali naam
+      // bhi 400 de sakta hai) — displayName na ho to email ka
+      // pehla hissa naam hai. Create aur session alag-alag pakdo,
+      // taaki agli dafa log se foran pata chale ke kaun sa call
+      // fail hua.
+      var password = _randomPassword();
       final effectiveName = (name == null || name.trim().isEmpty)
           ? email.split('@').first
           : name.trim();
@@ -775,7 +783,15 @@ class AppwriteAuthService {
       } on AppwriteException catch (createError) {
         debugPrint(
           '❌ Google Appwrite account nahi bana (create): '
-          '${createError.code} ${createError.message}',
+          // FIX 33: `type` bhi log karo — code+message har 400
+          // par aik jaise hote hain. `general_bad_request` =
+          // OAuth identity/account maujood (delete ke baad bhi
+          // identity reh sakti hai), `user_password_policy_violation`
+          // / `password_pwned` = password policy, `general_argument_invalid`
+          // = ghalat input. Type ke baghair asal wajah ka pata
+          // hi nahi chalta.
+          '${createError.code} ${createError.type} '
+          '${createError.message}',
         );
         if (createError.code == 409) {
           // FIX 21: account pehle se bana hua hai (doosra phone /
@@ -790,19 +806,29 @@ class AppwriteAuthService {
               : GoogleAppwriteResult.failed;
         }
         if (createError.code == 400) {
-          // Naam ki validation bhi 400 de sakti hai — bina naam
-          // ke ek dafa dobara try karo.
+          // FIX 33: dobara koshish mein NAYA password banao —
+          // pehle wali koshish aur retry mein WAHI password tha,
+          // is liye agar 400 password policy ki wajah se aaya ho
+          // to retry ka koi faida hi nahi tha. Naya password
+          // `_randomPassword` se aata hai jo har character class
+          // ki guarantee deta hai. Naam bhi nahi bhejte (email
+          // wale kamyab raste ki tarah). Retry kamyab ho to aage
+          // session aur save isi naye password se honge — is liye
+          // `password` ko update kar do.
+          final retryPassword = _randomPassword();
           try {
             await AppwriteService.account.create(
               userId: ID.unique(),
               email: email,
-              password: password,
+              password: retryPassword,
             );
             created = true;
+            password = retryPassword;
           } on AppwriteException catch (retryError) {
             debugPrint(
               '❌ Google Appwrite account dobara nahi bana '
-              '(create, bina naam): ${retryError.code} '
+              '(create, bina naam, naya password): '
+              '${retryError.code} ${retryError.type} '
               '${retryError.message}',
             );
             if (retryError.code == 409) {
@@ -1196,14 +1222,33 @@ class AppwriteAuthService {
     }
   }
 
+  // FIX 33: pehle wala generator 32 random characters banata tha
+  // lekin is baat ki guarantee nahi thi ke usmein uppercase,
+  // lowercase, digit aur special character — chaaron — hon.
+  // Appwrite project mein password-strength policy (Auth >
+  // Policies > Passwords) on ho to aisa password 400 par reject
+  // ho jata hai. Ab har class se kam-az-kam ek character pakka
+  // hai, baaki random, phir shuffle — taaki password hamesha
+  // kisi bhi strength policy par poora utre. Sirf length ya
+  // charset par bharosa nahi.
   static String _randomPassword() {
-    const chars =
-        'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#%^*';
+    const lower = 'abcdefghijklmnopqrstuvwxyz';
+    const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const digits = '0123456789';
+    const special = '!@#%^*';
+    const all = lower + upper + digits + special;
     final rand = Random.secure();
-    return List.generate(
-      32,
-      (_) => chars[rand.nextInt(chars.length)],
-    ).join();
+    final chars = <String>[
+      lower[rand.nextInt(lower.length)],
+      upper[rand.nextInt(upper.length)],
+      digits[rand.nextInt(digits.length)],
+      special[rand.nextInt(special.length)],
+    ];
+    for (var i = chars.length; i < 32; i++) {
+      chars.add(all[rand.nextInt(all.length)]);
+    }
+    chars.shuffle(rand);
+    return chars.join();
   }
 
   static void _saveGooglePassword(String password) {
