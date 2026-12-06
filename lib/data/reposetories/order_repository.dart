@@ -1,6 +1,10 @@
 // lib/data/repositories/order_repository.dart
 import 'dart:convert';
 import 'package:appwrite/appwrite.dart';
+// FIX 34: `HttpMethod` SDK ki public `appwrite.dart` se export
+// nahi hota — `Client.call` ke liye seedha `src/enums.dart` se
+// lo (SDK pinned 24.2.0, pubspec.lock).
+import 'package:appwrite/src/enums.dart';
 import 'package:grocery_app/core/constants/appwrite_constants.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
 import 'package:grocery_app/data/models/cart_model.dart';
@@ -43,6 +47,30 @@ import 'package:grocery_app/data/models/order_model.dart';
 //    console se unki permissions na badle ya wo delete na hon.
 // 8. Appwrite mein transaction nahi hota — stock decrement
 //    best-effort hai (decrementProductStock dekhein).
+// 9. FIX 34 — SDK `Document` MODEL TOOTA HUA HAI (asal wajah,
+//    history blank ki): appwrite Dart SDK 24.2.0 ka
+//    `Document.fromMap` attributes SIRF nested `map["data"]` se
+//    parhta hai (`data: Map.from(map["data"] ?? {})`), lekin
+//    Appwrite server (2.7.2) documents FLAT deta hai —
+//    `{"userId":...,"totalAmount":...,"items":"[...]", "\$id":...}`
+//    (live REST se verify kiya, `X-Appwrite-Response-Format:
+//    1.9.5` header ke saath bhi flat hi aata hai, nested `data`
+//    key hoti hi nahi). Nateeja: `doc.data` HAMESHA `{}` hota
+//    hai — `OrderModel.fromMap` ko userId/totalAmount/items
+//    kabhi milte hi nahi (items=0, total=0.0, userId=''), sirf
+//    order number/date dikhte hain (wo `doc.$id` / `doc.$createdAt`
+//    se aate hain, `data` se nahi). Yehi wajah hai ke Fix 17
+//    (raw HTTP -> SDK) ke baad se history blank hai — products
+//    theek hain kyunke ProductRepository ab bhi raw HTTP + flat
+//    map se parhta hai. Isi bug se `fetchProductStock` hamesha
+//    null deta tha (fresh stock check bekaar) aur stock decrement
+//    kabhi nahi hota tha ("Stock deduct failed" logs).
+//    FIX: SDK ka `Databases` service istemal NA karo — wahi
+//    session/cookies wala `AppwriteService.client.call` istemal
+//    karo aur RAW flat JSON (`res.data`) ko seedha
+//    `OrderModel.fromMap` ko do (ProductRepository wala tareeqa).
+//    `databases.*` par WAPAS MAT JAO jab tak SDK ka `Document`
+//    model flat documents theek se na parhne lage.
 // ============================================================
 
 class OrderRepository {
@@ -78,34 +106,45 @@ class OrderRepository {
     );
 
     try {
-      final doc = await AppwriteService.databases.createDocument(
-        databaseId: AppwriteConstants.databaseId,
-        collectionId: AppwriteConstants.ordersCollectionId,
-        documentId: ID.unique(),
-        data: {
-          'userId':      userId,
-          'userEmail':   userEmail,
-          'phone':       phone,
-          'totalAmount': totalAmount,
-          'status':      'pending',
-          'address':     address,
-          'note':        note,
-          'items':       itemsJson,
+      // FIX 34: `AppwriteService.databases.createDocument` ka
+      // `doc.data` hamesha `{}` hota hai (SDK `Document.fromMap`
+      // sirf nested `map["data"]` parhta hai, server flat deta
+      // hai) — is liye `Client.call` se raw flat JSON lo.
+      // Transport wahi SDK ka hai (session/cookies khud handle
+      // hote hain), sirf response parsing raw hai.
+      final res = await AppwriteService.client.call(
+        HttpMethod.post,
+        path:
+            '/databases/${AppwriteConstants.databaseId}/collections/${AppwriteConstants.ordersCollectionId}/documents',
+        params: {
+          'documentId': ID.unique(),
+          'data': {
+            'userId': userId,
+            'userEmail': userEmail,
+            'phone': phone,
+            'totalAmount': totalAmount,
+            'status': 'pending',
+            'address': address,
+            'note': note,
+            'items': itemsJson,
+          },
+          // Sirf order karne wala user — koi aur is order ko dekh
+          // ya badal nahi sakta. userId yahan Appwrite user ID
+          // hai (OrderController AppwriteAuthService se lata hai).
+          // "any" wapas mat lao.
+          'permissions': [
+            Permission.read(Role.user(userId)),
+            Permission.write(Role.user(userId)),
+          ],
         },
-        // Sirf order karne wala user — koi aur is order ko dekh ya
-        // badal nahi sakta. userId yahan Appwrite user ID hai
-        // (OrderController AppwriteAuthService se lata hai).
-        // "any" wapas mat lao.
-        permissions: [
-          Permission.read(Role.user(userId)),
-          Permission.write(Role.user(userId)),
-        ],
+        headers: {'content-type': 'application/json'},
       );
 
       print('Place order status: 201');
+      final created = Map<String, dynamic>.from(res.data as Map);
       return OrderModel.fromMap(
-        {...doc.data, '\$createdAt': doc.$createdAt},
-        doc.$id,
+        created,
+        created['\$id']?.toString() ?? '',
       );
     } on AppwriteException catch (e) {
       print('Place order status: ${e.code}');
@@ -128,25 +167,37 @@ Future<List<OrderModel>> getOrdersByUser(
   print('📦 Fetching orders for $userId (limit $limit, offset $offset)');
 
   try {
-    final response = await AppwriteService.databases.listDocuments(
-      databaseId: AppwriteConstants.databaseId,
-      collectionId: AppwriteConstants.ordersCollectionId,
-      queries: [
-        Query.equal('userId', [userId]),
-        Query.orderDesc('\$createdAt'),
-        Query.limit(limit),
-        Query.offset(offset),
-      ],
+    // FIX 34: `databases.listDocuments` ka `Document.data`
+    // hamesha `{}` hota hai (SDK bug — header note 9 dekhein).
+    // `Client.call` se raw flat JSON lo — transport wahi SDK ka
+    // hai (session/cookies), sirf parsing raw hai.
+    final res = await AppwriteService.client.call(
+      HttpMethod.get,
+      path:
+          '/databases/${AppwriteConstants.databaseId}/collections/${AppwriteConstants.ordersCollectionId}/documents',
+      params: {
+        'queries': [
+          Query.equal('userId', [userId]),
+          Query.orderDesc('\$createdAt'),
+          Query.limit(limit),
+          Query.offset(offset),
+        ],
+      },
     );
 
-    // SDK ke Document.data mein $createdAt nahi hota (wo Document
-    // ka alag field hai) — OrderModel.fromMap ko asal createdAt
-    // chahiye warna sab orders ka createdAt "abhi" ban jata aur
-    // history ki sorting kharab ho jati.
-    final orders = response.documents
+    final body = Map<String, dynamic>.from(res.data as Map);
+    final docs = (body['documents'] as List? ?? [])
+        .whereType<Map>()
+        .map((d) => Map<String, dynamic>.from(d))
+        .toList();
+
+    // Flat JSON mein `$createdAt` pehle se maujood hai — alag se
+    // merge karne ki zaroorat nahi (SDK `Document` mein wo alag
+    // field tha, is liye pehle merge karna parta tha).
+    final orders = docs
         .map((d) => OrderModel.fromMap(
-              {...d.data, '\$createdAt': d.$createdAt},
-              d.$id,
+              d,
+              d['\$id']?.toString() ?? '',
             ))
         .toList();
 
@@ -186,12 +237,17 @@ Future<List<OrderModel>> getOrdersByUser(
 /// local cached stock se check karega, order roke ga nahi.
 Future<int?> fetchProductStock(String productId) async {
   try {
-    final doc = await AppwriteService.databases.getDocument(
-      databaseId: AppwriteConstants.databaseId,
-      collectionId: AppwriteConstants.productsCollectionId,
-      documentId: productId,
+    // FIX 34: `databases.getDocument` ka `doc.data` hamesha `{}`
+    // hota hai (SDK bug — header note 9) — is liye `stock` hamesha
+    // null milta tha aur fresh stock check bekaar tha. Raw flat
+    // JSON se parho.
+    final res = await AppwriteService.client.call(
+      HttpMethod.get,
+      path:
+          '/databases/${AppwriteConstants.databaseId}/collections/${AppwriteConstants.productsCollectionId}/documents/$productId',
     );
-    return (doc.data['stock'] as num?)?.toInt();
+    final body = Map<String, dynamic>.from(res.data as Map);
+    return (body['stock'] as num?)?.toInt();
   } on AppwriteException catch (e) {
     print('❌ fetchProductStock $productId: ${e.code} ${e.message}');
   } catch (e) {
@@ -219,14 +275,21 @@ Future<int?> decrementProductStock(
   final newStock = current - quantity;
 
   try {
-    final doc = await AppwriteService.databases.updateDocument(
-      databaseId: AppwriteConstants.databaseId,
-      collectionId: AppwriteConstants.productsCollectionId,
-      documentId: productId,
-      data: {'stock': newStock},
+    // FIX 34: raw flat JSON se parho (`doc.data` hamesha `{}` —
+    // header note 9). Isi bug se pehle `stock` hamesha null milta
+    // tha aur decrement kabhi nahi hota tha.
+    final res = await AppwriteService.client.call(
+      HttpMethod.patch,
+      path:
+          '/databases/${AppwriteConstants.databaseId}/collections/${AppwriteConstants.productsCollectionId}/documents/$productId',
+      params: {
+        'data': {'stock': newStock},
+      },
+      headers: {'content-type': 'application/json'},
     );
+    final body = Map<String, dynamic>.from(res.data as Map);
     print('📦 Stock deducted: $productId $current → $newStock');
-    return (doc.data['stock'] as num?)?.toInt() ?? newStock;
+    return (body['stock'] as num?)?.toInt() ?? newStock;
   } on AppwriteException catch (e) {
     print(
       '❌ decrementProductStock $productId: ${e.code} ${e.message}',

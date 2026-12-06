@@ -176,6 +176,14 @@ class OrderModel {
     Map<String, dynamic> m,
     String id,
   ) {
+    // FIX 34 (defense): SDK ka `Document.toMap()` attributes ko
+    // `data` key ke neeche deta hai — aisa map mile to unwrap kar
+    // lo. Asli stored document mein `data` naam ka attribute
+    // hota hi nahi, is liye flat map par iska koi asar nahi.
+    if (m['data'] is Map) {
+      m = Map<String, dynamic>.from(m['data'] as Map);
+    }
+
     // ----------------------------------------------------------
     // ITEMS
     // ----------------------------------------------------------
