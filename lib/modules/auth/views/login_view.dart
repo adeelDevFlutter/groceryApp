@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/auth_controllers.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
@@ -263,7 +264,11 @@ class _LoginViewState extends State<LoginView> {
                   builder: (ctrl) => _socialButton(
                     context,
                     text: 'google_signin'.tr,
-                    image: 'https://cdn-icons-png.flaticon.com/512/281/281764.png',
+                    // FIX 36: Google "G" logo ab local asset hai
+                    // (assets/images/google_logo.svg) — pehle flaticon
+                    // CDN se aata tha aur device par TLS fail ho jata
+                    // tha, logo dikhta hi nahi tha.
+                    image: 'assets/images/google_logo.svg',
                     loading: ctrl.isGoogleLoading,
                     onTap: ctrl.isGoogleLoading
                         ? null
@@ -348,12 +353,22 @@ class _LoginViewState extends State<LoginView> {
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Image.network(image, width: 24, height: 24),
+                  // FIX 36: logo local SVG asset hai (CDN nahi) —
+                  // flutter_svg pehle se pubspec mein hai.
+                  SvgPicture.asset(image, width: 24, height: 24),
                   const SizedBox(width: 12),
-                  AppText(
-                    text,
-                    isButton: true,
-                    color: theme.colorScheme.onSurface,
+                  // FIX 36: Urdu (Noto Nastaliq) ya bari device font
+                  // par button text Row se 268px overflow kar jata
+                  // tha — Flexible + ellipsis se text jagah ke
+                  // andar rehta hai, button hamesha poora dikhta hai.
+                  Flexible(
+                    child: AppText(
+                      text,
+                      isButton: true,
+                      color: theme.colorScheme.onSurface,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
