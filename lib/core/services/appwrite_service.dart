@@ -11,6 +11,7 @@ class AppwriteService {
   static late final Databases databases;
   static late final Storage storage;
   static late final Account account; // 1. Add the Account Service
+  static late final Functions functions; // FIX 37: delete-appwrite-user
 
   // init() aik dafa hi chalta hai — dobara call ho (jaise
   // AppwriteAuthService.ensureReady se) to wahi Future milta hai,
@@ -36,6 +37,7 @@ class AppwriteService {
     databases = Databases(client);
     storage = Storage(client);
     account = Account(client); // 2. Initialize Account
+    functions = Functions(client); // FIX 37: delete-appwrite-user
 
     // 3. Establish an anonymous guest session token
     try {

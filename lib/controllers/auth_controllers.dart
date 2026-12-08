@@ -463,6 +463,28 @@ class AuthController extends GetxController {
 
       debugPrint('✅ Firestore user document deleted');
 
+      // FIX 37 (muse branch): Appwrite USER record bhi server-side
+      // delete karo (Appwrite Function se) — orders + Firestore
+      // delete ke BAAD, session delete se PEHLE (Function call ke
+      // liye session zinda hona chahiye). Best-effort hai: Function
+      // fail ho ya abhi setup na hui ho to bhi Firebase/session
+      // delete hota hai — user phansna nahi chahiye. LEKIN is surat
+      // mein "all data deleted" poora sach nahi hota: Appwrite user
+      // record reh jata hai aur dobara usi Google ID se register
+      // par 400 general_bad_request aa sakta hai (lingering OAuth
+      // identity). Function setup ke console steps PR #1 ki body
+      // mein (Fix 37) aur functions/delete-appwrite-user/README.md
+      // mein dekhein.
+      final appwriteUserDeleted =
+          await AppwriteAuthService.deleteUserRecordViaFunction();
+      if (!appwriteUserDeleted) {
+        debugPrint(
+          '⚠️ FIX 37: Appwrite user record delete nahi hua — '
+          'Function fail ya setup pending; Firebase/session delete '
+          'phir bhi hoga.',
+        );
+      }
+
       // FIX 15 (muse branch): Appwrite account bhi delete karo
       // (orders delete karne KE BAAD — delete ke liye session
       // chahiye hota hai). Best-effort hai.

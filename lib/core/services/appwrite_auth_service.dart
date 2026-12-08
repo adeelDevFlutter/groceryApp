@@ -89,6 +89,7 @@ import 'package:appwrite/enums.dart';
 import 'package:appwrite/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:grocery_app/core/constants/appwrite_constants.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
 import 'package:grocery_app/core/services/credentials_storage.dart';
 
@@ -1088,6 +1089,76 @@ class AppwriteAuthService {
     await _ensureAnonymousSession();
   }
 
+  /// FIX 37 (muse branch): account delete par Appwrite USER record
+  /// bhi server-side delete karo — Appwrite Function se
+  /// (functions/delete-appwrite-user, Node.js). Client SDK ke
+  /// Account mein `delete()` hai hi nahi (appwrite 24.2.0), is
+  /// liye Function ke baghair user record reh jata hai aur dobara
+  /// usi Google ID se register par 400 general_bad_request aata
+  /// hai (lingering OAuth identity).
+  ///
+  /// Function sirf caller ko delete karti hai: woh
+  /// `x-appwrite-user-id` header se pehchanti hai, body se userId
+  /// kabhi nahi leti. Is liye call ke liye session ZINDA hona
+  /// chahiye — is method ko `deleteAccount()` (session delete)
+  /// se PEHLE call karo (AuthController.deleteAccount dekhein).
+  ///
+  /// Best-effort: `false` = Function fail hui ya abhi setup nahi
+  /// hui (Function ID abhi placeholder hai) — caller phir bhi
+  /// Firebase + session delete kare, user phansna nahi chahiye.
+  /// LEKIN is surat mein "all data deleted" POORA sach nahi hota:
+  /// Appwrite user record reh jata hai.
+  static Future<bool> deleteUserRecordViaFunction() async {
+    const functionId = AppwriteConstants.deleteAccountFunctionId;
+    if (functionId.isEmpty ||
+        functionId == 'REPLACE_WITH_FUNCTION_ID') {
+      debugPrint(
+        '⚠️ FIX 37: delete-appwrite-user Function ID abhi set nahi '
+        '— console steps pending, Appwrite user record delete nahi hoga.',
+      );
+      return false;
+    }
+    try {
+      await AppwriteService.ensureReady();
+      // Synchronous execution (default): responseBody tabhi milta hai.
+      final execution =
+          await AppwriteService.functions.createExecution(
+        functionId: functionId,
+      );
+      if (execution.responseStatusCode != 200) {
+        debugPrint(
+          '⚠️ FIX 37: Function HTTP ${execution.responseStatusCode} '
+          '(status: ${execution.status}) — Appwrite user record '
+          'delete nahi hua.',
+        );
+        return false;
+      }
+      try {
+        final body = jsonDecode(execution.responseBody)
+            as Map<String, dynamic>;
+        if (body['ok'] == true) {
+          debugPrint(
+            '✅ FIX 37: Appwrite user record deleted via Function',
+          );
+          return true;
+        }
+        debugPrint(
+          '⚠️ FIX 37: Function ne ok=false diya: ${body['error']}',
+        );
+        return false;
+      } on FormatException {
+        debugPrint(
+          '⚠️ FIX 37: Function response parse nahi hua: '
+          '${execution.responseBody}',
+        );
+        return false;
+      }
+    } catch (e) {
+      debugPrint('⚠️ FIX 37: Function call fail: $e');
+      return false;
+    }
+  }
+
   /// Account delete karne par call karo (orders delete karne KE
   /// BAAD — delete ke liye session chahiye hota hai). Best-effort:
   /// na ho sake to bhi Firebase account delete hone se nahi rukta.
@@ -1097,7 +1168,9 @@ class AppwriteAuthService {
   /// sirf server-side Users API ya Appwrite console (Auth -> Users)
   /// se delete hota hai. Is liye yahan sirf session delete karte
   /// hain; Firebase account AuthController mein delete hota hai.
-  /// Appwrite account console se delete karna hoga.
+  /// Appwrite USER record FIX 37 ki Function
+  /// (deleteUserRecordViaFunction) se delete hota hai — is method
+  /// se PEHLE call hoti hai; yahan sirf session khatam hota hai.
   static Future<void> deleteAccount() async {
     try {
       await AppwriteService.ensureReady();
