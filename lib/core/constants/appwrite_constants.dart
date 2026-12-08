@@ -19,5 +19,5 @@ class AppwriteConstants {
   // (Fix 37) aur functions/delete-appwrite-user/README.md mein
   // dekhein.
   static const String deleteAccountFunctionId =
-      'delete-appwrite-user';
+      '6b18387f0029120a6c2b';
 }
