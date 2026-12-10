@@ -18,9 +18,6 @@ enum AgentState {
   collectingAddress,
   collectingWhatsapp,
   confirmingOrder,
-  // Bug 2: user must confirm the resolved product (name + price)
-  // before it is added to the cart.
-  confirmingProduct,
 }
 
 enum AgentAction {
@@ -42,8 +39,6 @@ enum AgentAction {
   unknown,
   addressChanged,
   whatsappChanged,
-  // Bug 2: agent is asking "yehi product chahiye?" — not added yet.
-  confirmProduct,
 }
 
 class AgentResponse {
@@ -79,13 +74,6 @@ class VoiceAgentService extends GetxService {
 
   String _pendingAddress = '';
   String _pendingWhatsapp = '';
-
-  // Pending product confirmation (Bug 2): products resolved
-  // from speech are held here and are NOT added to the cart
-  // until the user says "haan". Prevents wrong products
-  // (e.g. Bake Parlor Rusk Cake instead of Dettol Cool
-  // Menthol) from ever reaching the cart unconfirmed.
-  final List<_PendingConfirm> _pendingConfirm = [];
 
   // TTS queue
   final _ttsQueue = <String>[];
@@ -265,7 +253,7 @@ class VoiceAgentService extends GetxService {
     'banana': ['banana', 'kela', 'kaila', 'کیلا'],
     'potato': ['potato', 'aloo', 'alu', 'آلو', 'patato'],
     'tomato': ['tomato', 'tamatar', 'timatar', 'ٹماٹر'],
-    'onion': ['onion', 'pyaz', 'piaz', 'پیاز'],
+    'onion': ['onion', 'pyaz', 'piaz', 'piyaz', 'پیاز'],
     'milk': ['milk', 'doodh', 'dudh', 'دودھ'],
     'egg': ['egg', 'eggs', 'anda', 'anday', 'انڈا', 'انڈے'],
     'rice': ['rice', 'chawal', 'chaval', 'چاول'],
@@ -999,61 +987,6 @@ class VoiceAgentService extends GetxService {
     }
 
     // ════════════════════════════════════════════════════════
-    // STATE: confirmingProduct (Bug 2)
-    // The agent has named a product + price and asked "yehi
-    // chahiye?". NOTHING is in the cart yet. "Haan" adds it,
-    // "nahi" drops it, anything else is treated as a new
-    // product request (or the question is repeated).
-    // ════════════════════════════════════════════════════════
-    if (state.value == AgentState.confirmingProduct) {
-      if (_matchesConfirm(lower)) {
-        final added = <String>[];
-        for (final pc in _pendingConfirm) {
-          _cartCtrl.addToCart(product: pc.product, quantity: pc.qty);
-          added.add('${pc.product.name} ${pc.qty} ${pc.unit}');
-        }
-        _pendingConfirm.clear();
-        state.value = AgentState.idle;
-        return AgentResponse(
-          action: AgentAction.itemsAdded,
-          message: 'ہاں، یہ پروڈکٹ دستیاب ہے۔ '
-              '${added.join("، ")} کارٹ میں شامل کر دیا۔ '
-              'کل ${_cartCtrl.cartItems.length} اشیاء ہیں۔ '
-              'اور کچھ چاہیے؟ یا آرڈر دینا ہو تو بولیں، آرڈر دینا ہے۔',
-          addedItems: added,
-          speak: true,
-        );
-      }
-
-      if (_matchesCancel(lower)) {
-        _pendingConfirm.clear();
-        state.value = AgentState.idle;
-        return _res(AgentAction.cancelled,
-            'ٹھیک ہے، یہ کارٹ میں نہیں ڈالا۔ کچھ اور چاہیے؟');
-      }
-
-      // A different product name — drop the old pending item
-      // and resolve the new request instead.
-      final parsed = _parseProducts(raw);
-      if (parsed.isNotEmpty) {
-        _pendingConfirm.clear();
-        state.value = AgentState.idle;
-        return await _resolveAndAddProducts(parsed);
-      }
-
-      // Unclear — repeat the question.
-      if (_pendingConfirm.isEmpty) {
-        state.value = AgentState.idle;
-        return _res(AgentAction.unknown,
-            'سمجھ نہیں آیا۔ کچھ اور چاہیے تو نام بولیں۔');
-      }
-      return _res(
-        AgentAction.confirmProduct,
-        _pendingConfirmMessage(),
-      );
-    }
-
-    // ════════════════════════════════════════════════════════
     // GLOBAL INTENTS (idle state)
     // ════════════════════════════════════════════════════════
 
@@ -1279,19 +1212,26 @@ class VoiceAgentService extends GetxService {
   // CACHE-FIRST PRODUCT RESOLUTION (muse branch)
   // ══════════════════════════════════════════════════════════
 
-  // CONFIRM-BEFORE-ADD (Bug 2, live test 2026-12-06). The
-  // agent NEVER adds a resolved product straight to the cart:
-  // it first says the product's name + price and asks "yehi
-  // chahiye?". Only when the user says "haan" (handled in the
-  // confirmingProduct state in processInput) is it added.
-  // This is the last line of defence against a wrong match —
-  // even if matching picks the wrong Dettol variant, the user
-  // hears the name and price and can say "nahi".
+  // MULTI-ITEM ORDER (2026-12-11, Aadi): resolved products go
+  // DIRECTLY into the cart — no per-product "yehi chahiye?"
+  // step any more. An item that is not found or out of stock
+  // is skipped ONLY for that item and named in the spoken
+  // summary; the rest of the order still goes through. The
+  // wrong-match defence (Bug 2) is now: strict matching (the
+  // 2-token rule in _matchInList, never a blind results.first)
+  // + the spoken summary right after adding (name + qty +
+  // price for every item — the user can say "X nikal do" or
+  // "cart khali karo") + the order-level confirmation (cart +
+  // phone read-back) before placeOrder.
   Future<AgentResponse> _resolveAndAddProducts(List<_Item> parsed) async {
-    final resolved = <_PendingConfirm>[];
     final notFound = <String>[];
     final noStock = <String>[];
 
+    // Resolve every item first, merging duplicates: the same
+    // product spoken twice (or via two segments) sums its
+    // quantities into ONE cart line. Map keeps spoken order
+    // for the summary.
+    final resolved = <String, _ResolvedLine>{};
     for (final item in parsed) {
       ProductModel? product = await _resolveProduct(item.name);
 
@@ -1300,21 +1240,54 @@ class VoiceAgentService extends GetxService {
         continue;
       }
 
-      // Available + in stock, otherwise do not offer it.
+      // Available + in stock, otherwise skip just this item.
       if (!product.isAvailable || product.stock <= 0) {
         noStock.add(product.name);
         continue;
       }
 
-      resolved.add(_PendingConfirm(
-        product: product,
-        qty: item.qty,
-        unit: item.unit,
-      ));
+      final prev = resolved[product.id];
+      if (prev != null) {
+        prev.qty += item.qty;
+      } else {
+        resolved[product.id] = _ResolvedLine(
+          product: product,
+          qty: item.qty,
+          unit: item.unit,
+        );
+      }
     }
 
-    // Nothing to confirm — say what went wrong.
-    if (resolved.isEmpty) {
+    // Add to the cart, clamping each line to the stock that is
+    // actually left (what is already in the cart counts too).
+    // addToCart() merges by product id and REFUSES a merge
+    // that would exceed stock, so the clamped quantity is
+    // passed in — the add below always succeeds.
+    final added = <_ResolvedLine>[];
+    for (final line in resolved.values) {
+      final inCart = _cartCtrl.cartItems
+          .where((i) => i.product.id == line.product.id)
+          .fold<int>(0, (sum, i) => sum + i.quantity);
+      final room = line.product.stock - inCart;
+      if (room <= 0) {
+        // Cart already holds the full stock for this product.
+        noStock.add(line.product.name);
+        continue;
+      }
+      final qty = line.qty > room ? room : line.qty;
+      _cartCtrl.addToCart(product: line.product, quantity: qty);
+      // Verify the add really landed (guest mode refuses it).
+      final after = _cartCtrl.cartItems
+          .where((i) => i.product.id == line.product.id)
+          .fold<int>(0, (sum, i) => sum + i.quantity);
+      if (after < inCart + qty) continue;
+      line.clamped = qty < line.qty;
+      line.qty = qty;
+      added.add(line);
+    }
+
+    // Nothing added — say what went wrong, start NO order flow.
+    if (added.isEmpty) {
       final buf = StringBuffer();
       if (noStock.isNotEmpty) {
         buf.write('${noStock.join("، ")} اسٹاک میں نہیں ہے۔ ');
@@ -1322,7 +1295,8 @@ class VoiceAgentService extends GetxService {
       if (notFound.isNotEmpty) {
         buf.write('${notFound.join("، ")} ہمارے پاس دستیاب نہیں۔ ');
       }
-      buf.write('براہ کرم دوبارہ کوشش کریں۔ مثلاً چکن ایک کلو، یا مکھن دو پیکٹ۔');
+      buf.write(
+          'براہ کرم دوبارہ کوشش کریں۔ مثلاً چکن ایک کلو، یا مکھن دو پیکٹ۔');
       return AgentResponse(
         action: noStock.isNotEmpty
             ? AgentAction.itemOutOfStock
@@ -1333,43 +1307,44 @@ class VoiceAgentService extends GetxService {
       );
     }
 
-    _pendingConfirm
-      ..clear()
-      ..addAll(resolved);
-    state.value = AgentState.confirmingProduct;
-
-    final buf = StringBuffer(_pendingConfirmMessage());
+    // Spoken summary — ORDER: (a) what was added (name + qty +
+    // unit + price each), then cart total + total items, (b)
+    // out of stock, (c) not available. State stays idle, so the
+    // user can add more or say "order dena hai".
+    final buf = StringBuffer('یہ شامل کر دیا۔ ');
+    for (final line in added) {
+      buf.write(
+          '${line.product.displayName(false)}، ${line.qty} ${line.unit}، '
+          // DISCOUNT (muse branch): user ko discounted
+          // (effective) price sunao — aur discount ho to
+          // "% chhoot" bhi batao. Discount 0 ho to pehle jaisa.
+          'قیمت ${(line.product.discountedPrice * line.qty).toStringAsFixed(0)} روپے'
+          '${line.product.hasDiscount ? ' (${line.product.discountPercent} فیصد چھوٹ)' : ''}۔ ');
+    }
+    buf.write(
+        'کارٹ میں کل ${_cartCtrl.totalItems} اشیاء ہیں، '
+        'سامان کی قیمت ${_cartCtrl.totalAmount.toStringAsFixed(0)} روپے۔ ');
+    for (final line in added.where((l) => l.clamped)) {
+      buf.write(
+          '${line.product.displayName(false)} صرف ${line.qty} ${line.unit} دستیاب تھا، وہی شامل کر دیا۔ ');
+    }
     if (noStock.isNotEmpty) {
-      buf.write(' ${noStock.join("، ")} اسٹاک میں نہیں ہے۔');
+      buf.write('${noStock.join("، ")} اسٹاک میں نہیں ہے۔ ');
     }
     if (notFound.isNotEmpty) {
-      buf.write(' ${notFound.join("، ")} ہمارے پاس دستیاب نہیں۔');
+      buf.write('${notFound.join("، ")} ہمارے پاس دستیاب نہیں۔ ');
     }
+    buf.write('اور کچھ چاہیے؟ یا آرڈر دینا ہو تو بولیں، آرڈر دینا ہے۔');
 
     return AgentResponse(
-      action: AgentAction.confirmProduct,
+      action: AgentAction.itemsAdded,
       message: buf.toString(),
+      addedItems: added
+          .map((l) => '${l.product.name} ${l.qty} ${l.unit}')
+          .toList(),
+      notFound: [...notFound, ...noStock],
       speak: true,
     );
-  }
-
-  /// The "yehi chahiye?" question for the pending products,
-  /// with name + quantity + price each. Rebuilt on demand so
-  /// the question can be repeated if the user mumbles.
-  String _pendingConfirmMessage() {
-    if (_pendingConfirm.isEmpty) return '';
-    final lines = _pendingConfirm
-        .map((pc) =>
-            '${pc.product.displayName(false)}، ${pc.qty} ${pc.unit}، '
-            // DISCOUNT (muse branch): user ko discounted
-            // (effective) price sunao — aur discount ho to
-            // "% chhoot" bhi batao. Discount 0 ho to pehle jaisa.
-            'قیمت ${(pc.product.discountedPrice * pc.qty).toStringAsFixed(0)} روپے'
-            '${pc.product.hasDiscount ? ' (${pc.product.discountPercent} فیصد چھوٹ)' : ''}')
-        .toList();
-    return 'یہ ملا ہے۔ ${lines.join("۔ ")}۔ '
-        'کیا یہی چاہیے؟ ہاں بولیں تو کارٹ میں ڈال دوں، '
-        'نہیں تو نہیں بولیں۔';
   }
 
   // Search order — cheapest first, so the Appwrite free tier
@@ -1551,6 +1526,12 @@ class VoiceAgentService extends GetxService {
         bestScore = matched.length;
         best = p;
         bestMatched = matched;
+      } else if (matched.isNotEmpty &&
+          matched.length == bestScore &&
+          best != null &&
+          _breaksTie(p, best, normSpoken, normKey)) {
+        best = p;
+        bestMatched = matched;
       }
     }
     if (best == null) return null;
@@ -1561,6 +1542,42 @@ class VoiceAgentService extends GetxService {
       return best;
     }
     return null;
+  }
+
+  /// Tie-break between two products with the SAME token score.
+  /// Scoring rules are UNCHANGED — this only decides equal
+  /// scores: (a) exact name match is already an early return
+  /// above; (b) name starts with the spoken phrase/key
+  /// ("Rice, 1 kg" beats "Cerelac Rice" for "rice"); (c)
+  /// shorter name first; (d) in-stock first.
+  bool _breaksTie(
+    ProductModel cand,
+    ProductModel cur,
+    String spoken,
+    String key,
+  ) {
+    bool startsWithPhrase(ProductModel p) {
+      final n = _normalize(p.name);
+      final nu = _normalize(p.nameUr);
+      return n.startsWith(spoken) ||
+          n.startsWith(key) ||
+          nu.startsWith(spoken) ||
+          nu.startsWith(key);
+    }
+
+    final cStarts = startsWithPhrase(cand);
+    final curStarts = startsWithPhrase(cur);
+    if (cStarts != curStarts) return cStarts;
+
+    final cLen = _normalize(cand.name).length;
+    final curLen = _normalize(cur.name).length;
+    if (cLen != curLen) return cLen < curLen;
+
+    final cStock = cand.isAvailable && cand.stock > 0;
+    final curStock = cur.isAvailable && cur.stock > 0;
+    if (cStock != curStock) return cStock;
+
+    return false;
   }
 
   // ══════════════════════════════════════════════════════════
@@ -2010,17 +2027,20 @@ class _Item {
   _Item({required this.name, required this.qty, required this.unit});
 }
 
-/// A product resolved from speech, waiting for the user to
-/// confirm it by name + price before it goes into the cart
-/// (Bug 2).
-class _PendingConfirm {
+/// One resolved line of a multi-item voice order: the product
+/// plus the total quantity spoken for it (duplicates summed).
+/// `clamped` is set when the quantity had to be cut down to
+/// the stock actually left, so the summary can say so.
+class _ResolvedLine {
   final ProductModel product;
-  final int qty;
+  int qty;
   final String unit;
-  _PendingConfirm({
+  bool clamped;
+  _ResolvedLine({
     required this.product,
     required this.qty,
     required this.unit,
+    this.clamped = false,
   });
 }
 
