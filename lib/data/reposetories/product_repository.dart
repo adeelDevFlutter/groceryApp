@@ -1059,6 +1059,24 @@ Future<List<ProductModel>> getBrandCategoryProducts({
       if (response.statusCode == 200) {
         final page = _parse(response);
 
+        // DISCOUNT (muse branch): Appwrite server sirf raw
+        // `price` attribute se sort kar sakta hai — us ke paas
+        // computed discounted price nahi hai. Is liye fetched
+        // page (10 items) ko yahan effective price se dobara
+        // sort karo, taaki user ko sahi sasti cheez pehle mile.
+        // Discount 0 ho to order bilkul waisa hi rehta hai.
+        // NOTE: page ke ANDAR order theek hota hai; do alag
+        // pages ke beech discount farq ho to page boundary par
+        // mamuli farq reh sakta hai — server-side computed
+        // field ke baghair is se behtar mumkin nahi.
+        if (orderAttr == 'price') {
+          page.sort(
+            (a, b) => ascending
+                ? a.discountedPrice.compareTo(b.discountedPrice)
+                : b.discountedPrice.compareTo(a.discountedPrice),
+          );
+        }
+
         debugPrint(
           '✅ Sorted page returned ${page.length} products',
         );
@@ -1160,6 +1178,19 @@ Future<List<ProductModel>> getBrandCategoryProducts({
       '$orderAttr'
       '): ${all.length} products',
     );
+
+    // DISCOUNT (muse branch): poori list haath mein hai to
+    // price sort ko effective (discounted) price se theek karo
+    // (getSortedPage wali wajah — server raw price se sort
+    // karta hai). Yahan poori list sort hoti hai, is liye
+    // order bilkul theek hota hai.
+    if (orderAttr == 'price') {
+      all.sort(
+        (a, b) => ascending
+            ? a.discountedPrice.compareTo(b.discountedPrice)
+            : b.discountedPrice.compareTo(a.discountedPrice),
+      );
+    }
 
     return all;
   }

@@ -17,8 +17,10 @@ class CartModel {
   });
 
   /// Existing functionality remains unchanged.
+  /// DISCOUNT (muse branch): cart total discounted (effective)
+  /// price se banta hai — discount 0 ho to `price` hi hai.
   double get totalPrice {
-    return product.price * quantity;
+    return product.discountedPrice * quantity;
   }
 
   /// True when this cart item represents a special service.

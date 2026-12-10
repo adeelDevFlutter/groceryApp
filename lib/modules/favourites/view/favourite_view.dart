@@ -14,6 +14,7 @@ import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
+import 'package:grocery_app/widgets/discount_price.dart';
 
 class FavouritesView extends StatefulWidget {
   const FavouritesView({super.key});
@@ -488,10 +489,14 @@ class _FavouriteItemCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      AppText(
-                        'Rs ${product.price.toStringAsFixed(0)}',
-                        isTitle: true,
-                        color: AppColors.primary,
+                      // DISCOUNT (muse branch): discounted price +
+                      // purani price strikethrough + "% off" badge.
+                      // Style pehle jaisi (titleLarge + primary).
+                      DiscountPrice(
+                        product: product,
+                        priceStyle: (theme.textTheme.titleLarge ??
+                                const TextStyle(fontSize: 22))
+                            .copyWith(color: AppColors.primary),
                       ),
                       if (product.isFeatured) ...[
                         const SizedBox(width: 8),

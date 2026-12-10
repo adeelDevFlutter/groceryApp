@@ -90,6 +90,13 @@ class OrderRepository {
     // taaki `service_data` attribute ke honay ka andaza lagaye
     // baghair koi order 400 par fail na ho. Alag fix mein pehle
     // attribute check karke phir shamil karna chahiye.
+    // DISCOUNT (muse branch): order item ki `price` hamesha
+    // DISCOUNTED (effective) unit price hoti hai — taaki baad
+    // mein discount badalne se purana order na badle. Asal price
+    // `originalPrice` mein SIRF tab save hoti hai jab discount
+    // laga ho (warna purana items format waisa hi rehta hai).
+    // Cart total bhi CartModel.totalPrice (discounted) se banta
+    // hai, is liye totalAmount se match karta hai.
     final itemsJson = jsonEncode(
       items.map((e) => {
         'productId':   e.product.id,
@@ -100,7 +107,9 @@ class OrderRepository {
         'productNameUr': e.product.nameUr,
         'unit':          e.product.unit,
         'imageId':     e.product.imageId,
-        'price':       e.product.price,
+        'price':       e.product.discountedPrice,
+        if (e.product.hasDiscount)
+          'originalPrice': e.product.price,
         'quantity':    e.quantity,
       }).toList(),
     );

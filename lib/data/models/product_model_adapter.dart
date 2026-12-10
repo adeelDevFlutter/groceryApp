@@ -31,14 +31,18 @@ class ProductModelAdapter extends TypeAdapter<ProductModel> {
       stock:         _asInt(fields[11]),
       brand:         _asString(fields[12]),
       brandUr:       _asString(fields[13]),
+      // DISCOUNT (muse branch): field 14. Purane cache entries
+      // mein ye field nahi hoti — missing = 0 (default), is
+      // liye purana cache bhi theek parhta hai.
+      discountPercent: _asInt(fields[14]),
     );
   }
 
   @override
   void write(BinaryWriter writer, ProductModel obj) {
     writer
-      // ✅ field count = 14
-      ..writeByte(14)
+      // ✅ field count = 15
+      ..writeByte(15)
       // ✅ then index-value pairs
       ..writeByte(0)..write(obj.id)
       ..writeByte(1)..write(obj.name)
@@ -53,7 +57,8 @@ class ProductModelAdapter extends TypeAdapter<ProductModel> {
       ..writeByte(10)..write(obj.isFeatured)
       ..writeByte(11)..write(obj.stock)
       ..writeByte(12)..write(obj.brand)
-      ..writeByte(13)..write(obj.brandUr);
+      ..writeByte(13)..write(obj.brandUr)
+      ..writeByte(14)..write(obj.discountPercent);
   }
 
   // ── Safe coercion helpers ─────────────────────────────

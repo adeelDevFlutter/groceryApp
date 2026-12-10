@@ -7,6 +7,7 @@ import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/product/views/product_view.dart';
 import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
+import 'package:grocery_app/widgets/discount_price.dart';
 
 
 class SearchView extends StatefulWidget {
@@ -523,9 +524,11 @@ class _SearchResultTile extends StatelessWidget {
                     mainAxisAlignment:
                         MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Rs ${product.price.toStringAsFixed(0)}',
-                        style: const TextStyle(
+                      // DISCOUNT (muse branch): discounted price +
+                      // purani price strikethrough + "% off" badge.
+                      DiscountPrice(
+                        product: product,
+                        priceStyle: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                             color: Color(0xFF4CAF50)),

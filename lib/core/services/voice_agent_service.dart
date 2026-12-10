@@ -1361,7 +1361,11 @@ class VoiceAgentService extends GetxService {
     final lines = _pendingConfirm
         .map((pc) =>
             '${pc.product.displayName(false)}، ${pc.qty} ${pc.unit}، '
-            'قیمت ${(pc.product.price * pc.qty).toStringAsFixed(0)} روپے')
+            // DISCOUNT (muse branch): user ko discounted
+            // (effective) price sunao — aur discount ho to
+            // "% chhoot" bhi batao. Discount 0 ho to pehle jaisa.
+            'قیمت ${(pc.product.discountedPrice * pc.qty).toStringAsFixed(0)} روپے'
+            '${pc.product.hasDiscount ? ' (${pc.product.discountPercent} فیصد چھوٹ)' : ''}')
         .toList();
     return 'یہ ملا ہے۔ ${lines.join("۔ ")}۔ '
         'کیا یہی چاہیے؟ ہاں بولیں تو کارٹ میں ڈال دوں، '
@@ -1592,10 +1596,12 @@ class VoiceAgentService extends GetxService {
           } else if (p.stock < item.quantity) {
             problems.add(
                 '${p.displayName(false)} صرف ${p.stock} دستیاب ہے');
-          } else if (p.price != item.product.price) {
-            // Price changed since it was added to the cart.
-            // Remove + re-add with the fresh price so the order
-            // charges the current rate (CartModel.product is final).
+          } else if (p.price != item.product.price ||
+              p.discountPercent != item.product.discountPercent) {
+            // Price ya discount % badla hai since it was added
+            // to the cart. Remove + re-add with the fresh
+            // product so the order charges the current rate
+            // (CartModel.product is final).
             _cartCtrl.removeItem(item.product.id);
             _cartCtrl.addToCart(product: p, quantity: item.quantity);
           }
@@ -1643,7 +1649,10 @@ class VoiceAgentService extends GetxService {
     final lines = items
         .map((i) =>
             '${i.product.name} ${i.quantity} عدد، '
-            'قیمت ${(i.product.price * i.quantity).toStringAsFixed(0)} روپے')
+            // DISCOUNT (muse branch): discounted line price
+            // + discount ho to "% chhoot" bhi.
+            'قیمت ${(i.product.discountedPrice * i.quantity).toStringAsFixed(0)} روپے'
+            '${i.product.hasDiscount ? ' (${i.product.discountPercent} فیصد چھوٹ)' : ''}')
         .toList();
     final subtotal = _cartCtrl.totalAmount;
     final delivery = DeliveryConstants.calculate(subtotal);

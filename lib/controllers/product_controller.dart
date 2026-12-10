@@ -1389,17 +1389,19 @@ bool get hasFilteredMore => _filteredHasMore;
   ) {
     switch (sort) {
       case 'price_asc':
+        // DISCOUNT (muse branch): effective (discounted) price
+        // se sort karo — discount 0 ho to `price` hi hai.
         products.sort(
-          (a, b) => a.price.compareTo(
-            b.price,
+          (a, b) => a.discountedPrice.compareTo(
+            b.discountedPrice,
           ),
         );
         break;
 
       case 'price_desc':
         products.sort(
-          (a, b) => b.price.compareTo(
-            a.price,
+          (a, b) => b.discountedPrice.compareTo(
+            a.discountedPrice,
           ),
         );
         break;

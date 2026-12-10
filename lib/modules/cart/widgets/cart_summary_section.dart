@@ -23,6 +23,15 @@ class CartSummarySection extends StatelessWidget {
     final subtotal = cartController.totalAmount;
     final delivery = DeliveryConstants.calculate(subtotal);
     final total = subtotal + delivery;
+    // DISCOUNT (muse branch): kul bachat — discounted price ki
+    // wajah se. 0 ho to row dikhti hi nahi.
+    final savings = cartController.cartItems.fold(
+      0.0,
+      (sum, e) =>
+          sum +
+          (e.product.price - e.product.discountedPrice) *
+              e.quantity,
+    );
 
 
     return GetBuilder<OrderController>(
@@ -36,6 +45,26 @@ class CartSummarySection extends StatelessWidget {
           child: Column(
             children: [
               summaryRow(context, 'subtotal'.tr, subtotal),
+              if (savings > 0) ...[
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    AppText(
+                      'you_saved'.tr,
+                      isBody: true,
+                      color: AppColors.success,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    AppText(
+                      'Rs ${savings.toStringAsFixed(0)}',
+                      isBody: true,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.success,
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               summaryRow(context, 'delivery'.tr, delivery),
               const SizedBox(height: 20),

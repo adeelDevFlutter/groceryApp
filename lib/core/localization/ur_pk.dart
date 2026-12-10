@@ -89,6 +89,9 @@ const Map<String, String> urPk = {
   'add_to_cart':        'کارٹ میں ڈالیں',
   'added_to_cart':      'کارٹ میں شامل',
   'out_of_stock_msg':   'اسٹاک ختم ہو گیا',
+  // DISCOUNT (muse branch): badge text — '10' + 'discount_off'.tr
+  // => "10% چھوٹ".
+  'discount_off':       '% چھوٹ',
   'related_products':   'متعلقہ مصنوعات',
   'description':        'تفصیل',
   'unit':               'اکائی',
@@ -112,6 +115,8 @@ const Map<String, String> urPk = {
   'cart_empty':         'آپ کی کارٹ خالی ہے',
   'cart_empty_sub':     'شروع کرنے کے لیے اشیاء شامل کریں',
   'subtotal':           'ذیلی کل',
+  // DISCOUNT (muse branch): cart summary mein bachat wali row.
+  'you_saved':          'آپ نے بچائے',
   'delivery':           'ڈیلیوری',
   'total':              'کل رقم',
   'proceed_checkout':   'چیک آؤٹ کریں',

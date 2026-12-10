@@ -19,6 +19,14 @@ class OrderItemModel {
   final int quantity;
   final String unit;
 
+  /// DISCOUNT (muse branch): order karte waqt product ki
+  /// ASAL price (discount se pehle). `price` hamesha discounted
+  /// (effective) unit price hoti hai — taaki baad mein discount
+  /// badalne se purana order na badle. Purane orders mein ye
+  /// field nahi hoti — tab `originalPrice == price` (koi
+  /// strikethrough nahi dikhta).
+  final double originalPrice;
+
   const OrderItemModel({
     required this.productId,
     required this.productName,
@@ -27,9 +35,17 @@ class OrderItemModel {
     required this.price,
     required this.quantity,
     required this.unit,
+    this.originalPrice = -1,
   });
 
   double get subtotal => price * quantity;
+
+  /// Asal price (missing purane order ke liye `price` hi).
+  double get effectiveOriginalPrice =>
+      originalPrice < 0 ? price : originalPrice;
+
+  /// Kya is item par discount laga tha?
+  bool get hasDiscount => effectiveOriginalPrice > price;
 
   String displayName(bool isUrdu) {
     if (isUrdu && productNameUr.trim().isNotEmpty) {
@@ -48,6 +64,9 @@ class OrderItemModel {
       'price': price,
       'quantity': quantity,
       'unit': unit,
+      // DISCOUNT (muse branch): asal price SIRF tab save karo
+      // jab discount laga ho — warna purana format waisa hi.
+      if (hasDiscount) 'originalPrice': effectiveOriginalPrice,
     };
   }
 
@@ -71,6 +90,16 @@ class OrderItemModel {
       quantity = int.tryParse(rawQty) ?? 1;
     }
 
+    // DISCOUNT (muse branch): purane orders mein
+    // 'originalPrice' nahi hoti — tab price hi asal price hai.
+    double originalPrice = price;
+    final rawOriginal = m['originalPrice'];
+    if (rawOriginal is num) {
+      originalPrice = rawOriginal.toDouble();
+    } else if (rawOriginal is String) {
+      originalPrice = double.tryParse(rawOriginal) ?? price;
+    }
+
     return OrderItemModel(
       productId: m['productId']?.toString() ?? '',
       productName: m['productName']?.toString() ?? '',
@@ -79,6 +108,7 @@ class OrderItemModel {
       price: price,
       quantity: quantity,
       unit: m['unit']?.toString() ?? '',
+      originalPrice: originalPrice,
     );
   }
 }

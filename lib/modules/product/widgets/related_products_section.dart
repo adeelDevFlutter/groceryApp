@@ -11,6 +11,7 @@ import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/home/widgets/local_categories.dart';
 import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
+import 'package:grocery_app/widgets/discount_price.dart';
 
 class RelatedProductsSection extends StatelessWidget {
   final ProductModel currentProduct;
@@ -247,11 +248,15 @@ class _RelatedCard extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        AppText(
-                          'Rs ${product.price.toStringAsFixed(0)}',
-                          isBody: true,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
+                        // DISCOUNT (muse branch): discounted price +
+                        // purani price strikethrough + "% off" badge.
+                        DiscountPrice(
+                          product: product,
+                          priceStyle: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
+                          ),
                         ),
                         GestureDetector(
                           onTap: () {

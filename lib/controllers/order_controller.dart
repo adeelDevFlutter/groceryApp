@@ -265,6 +265,11 @@ Future<bool> placeOrder({
               name: old.name,
               nameUr: old.nameUr,
               price: old.price,
+              // DISCOUNT (muse branch): SIRF imageId badlo —
+              // purani discount hi rakho, taaki user ko cart
+              // mein dikhi price hi charge ho (taaza discount
+              // agle load par lagega, order ke beech mein nahi).
+              discountPercent: old.discountPercent,
               imageId: freshImageId,
               categoryId: old.categoryId,
               description: old.description,
@@ -379,6 +384,7 @@ Future<bool> placeOrder({
                 name: p.name,
                 nameUr: p.nameUr,
                 price: p.price,
+                discountPercent: p.discountPercent,
                 imageId: p.imageId,
                 categoryId: p.categoryId,
                 description: p.description,

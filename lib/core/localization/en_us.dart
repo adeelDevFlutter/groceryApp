@@ -95,6 +95,9 @@ const Map<String, String> enUs = {
   'add_to_cart':        'Add to Cart',
   'added_to_cart':      'Added to Cart',
   'out_of_stock_msg':   'Out of Stock',
+  // DISCOUNT (muse branch): badge text — use: '10' + 'discount_off'.tr
+  // => "10% off". Urdu: "10% چھوٹ".
+  'discount_off':       '% off',
   'related_products':   'Related Products',
   'description':        'Description',
   'unit':               'Unit',
@@ -115,6 +118,8 @@ const Map<String, String> enUs = {
   'cart_empty':         'Your cart is empty',
   'cart_empty_sub':     'Add items to get started',
   'subtotal':           'Subtotal',
+  // DISCOUNT (muse branch): cart summary mein bachat wali row.
+  'you_saved':          'You saved',
   'delivery':           'Delivery',
   'total':              'Total',
   'proceed_checkout':   'Proceed To Checkout',

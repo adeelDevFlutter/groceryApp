@@ -517,11 +517,28 @@ class _OrderCardState extends State<_OrderCard> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 2),
-                        AppText(
-                          'Rs ${item.price.toStringAsFixed(0)} × ${item.quantity}'
-                          '${unit.isNotEmpty ? '  ·  $unit' : ''}',
-                          isCaption: true,
-                          color: Colors.grey,
+                        // DISCOUNT (muse branch): discount laga
+                        // ho to asal unit price strikethrough +
+                        // discounted unit price; warna pehle jaisa.
+                        Row(
+                          children: [
+                            if (item.hasDiscount)
+                              AppText(
+                                'Rs ${item.effectiveOriginalPrice.toStringAsFixed(0)}',
+                                isCaption: true,
+                                color: Colors.grey,
+                                decoration:
+                                    TextDecoration.lineThrough,
+                              ),
+                            if (item.hasDiscount)
+                              const SizedBox(width: 6),
+                            AppText(
+                              'Rs ${item.price.toStringAsFixed(0)} × ${item.quantity}'
+                              '${unit.isNotEmpty ? '  ·  $unit' : ''}',
+                              isCaption: true,
+                              color: Colors.grey,
+                            ),
+                          ],
                         ),
                       ],
                     ),

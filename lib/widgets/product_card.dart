@@ -11,6 +11,7 @@ import 'package:grocery_app/core/services/photocopy_order_sheet.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
+import 'package:grocery_app/widgets/discount_price.dart';
 import 'package:grocery_app/modules/product/widgets/facourite_button.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
 import '../../modules/product/views/product_view.dart';
@@ -101,6 +102,16 @@ class ProductCard extends StatelessWidget {
                       left: 10,
                       child: _OutOfStockBadge(),
                     ),
+                  // DISCOUNT (muse branch): "% off" badge image
+                  // par — discount 0 ho to kuch nahi dikhta.
+                  if (product.hasDiscount)
+                    Positioned(
+                      top: 10,
+                      right: 10,
+                      child: DiscountBadge(
+                        discountPercent: product.discountPercent,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -122,11 +133,16 @@ class ProductCard extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
-            child: AppText(
-              "Rs ${product.price.toStringAsFixed(0)}",
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppColors.primary,
+            // DISCOUNT (muse branch): discounted price + purani
+            // price strikethrough (badge image par hai).
+            child: DiscountPrice(
+              product: product,
+              showBadge: false,
+              priceStyle: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.primary,
+              ),
             ),
           ),
           Container(
@@ -230,11 +246,26 @@ class VerticalProductCard extends StatelessWidget {
                   ),
                   // FIX 35 (muse branch): stock 0 ho to image
                   // par "Out of Stock" badge dikhao.
-                  if (product.isOutOfStock)
-                    const Positioned(
+                  // DISCOUNT (muse branch): us ke neeche "% off"
+                  // badge — dono aik Column mein, top-left.
+                  if (product.isOutOfStock || product.hasDiscount)
+                    Positioned(
                       top: 8,
                       left: 8,
-                      child: _OutOfStockBadge(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (product.isOutOfStock)
+                            const _OutOfStockBadge(),
+                          if (product.isOutOfStock &&
+                              product.hasDiscount)
+                            const SizedBox(height: 4),
+                          if (product.hasDiscount)
+                            DiscountBadge(
+                              discountPercent: product.discountPercent,
+                            ),
+                        ],
+                      ),
                     ),
                   // Favourite button
                   Positioned(
@@ -282,11 +313,16 @@ Expanded(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Flexible(
-              child: AppText(
-                'Rs ${product.price.toStringAsFixed(0)}',
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primary,
+              // DISCOUNT (muse branch): discounted price +
+              // purani price strikethrough (badge image par hai).
+              child: DiscountPrice(
+                product: product,
+                showBadge: false,
+                priceStyle: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
               ),
             ),
             // FIX 25: touch target 28 -> 36 (card ki info

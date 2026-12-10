@@ -7,6 +7,7 @@ import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/data/models/cart_model.dart';
 import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
+import 'package:grocery_app/widgets/discount_price.dart';
 import '../../../controllers/cart_controller.dart';
 
 class CartItemTile extends StatelessWidget {
@@ -63,10 +64,16 @@ class CartItemTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 6),
-                AppText(
-                  "Rs ${item.product.price}",
-                  isTitle: true,
-                  color: AppColors.primary,
+                // DISCOUNT (muse branch): discounted unit price +
+                // purani price strikethrough + "% off" badge.
+                // Style pehle jaisi (titleLarge + primary).
+                // Cart total (CartModel.totalPrice) bhi discounted
+                // price se banta hai — yahan sirf display hai.
+                DiscountPrice(
+                  product: item.product,
+                  priceStyle: (theme.textTheme.titleLarge ??
+                          const TextStyle(fontSize: 22))
+                      .copyWith(color: AppColors.primary),
                 ),
                 const SizedBox(height: 10),
                 Row(

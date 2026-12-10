@@ -7,6 +7,7 @@ import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/home/widgets/local_categories.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
+import 'package:grocery_app/widgets/discount_price.dart';
 import 'package:readmore/readmore.dart';
 
 class ProductInfoSection extends StatelessWidget {
@@ -42,10 +43,17 @@ class ProductInfoSection extends StatelessWidget {
                   color: theme.colorScheme.onSurface,
                 ),
               ),
-              AppText(
-                'Rs ${product.price.toStringAsFixed(0)}',
-                isHeading: true,
-                color: AppColors.primary,
+              // DISCOUNT (muse branch): discounted price +
+              // purani price strikethrough + "% off" badge.
+              // Discount 0 ho to sirf price (pehle jaisa).
+              DiscountPrice(
+                product: product,
+                priceStyle: (theme.textTheme.headlineSmall ??
+                        const TextStyle(fontSize: 24))
+                    .copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),

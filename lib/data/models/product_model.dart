@@ -14,6 +14,15 @@ class ProductModel {
 
   final double price;
 
+  /// PRODUCT DISCOUNT % (muse branch): Appwrite attribute
+  /// `discountPercent` (integer 0-100, default 0). Attribute
+  /// abhi Appwrite mein NAHI hai — Aadi console se banayega.
+  /// Missing/invalid = 0, is liye discount 0 par feature
+  /// poori tarah inert hai aur app kabhi crash nahi karta.
+  /// Koi live product par discount NAHI lagana jab tak
+  /// store/bulk supply se margin na bane (abhi thin margin).
+  final int discountPercent;
+
   final String imageId;
   final String categoryId;
 
@@ -41,6 +50,7 @@ class ProductModel {
     required this.name,
     this.nameUr = '',
     required this.price,
+    this.discountPercent = 0,
     required this.imageId,
     required this.categoryId,
     required this.description,
@@ -70,6 +80,21 @@ class ProductModel {
   /// FIX 35 (muse branch): out-of-stock = stock 0 ya us se kam.
   /// Card badge aur repository sort dono isi ko use karte hain.
   bool get isOutOfStock => stock <= 0;
+
+  // ============================================================
+  // DISCOUNT HELPERS (muse branch)
+  // ============================================================
+  /// Discount laga hua hai ya nahi.
+  bool get hasDiscount => discountPercent > 0;
+
+  /// Effective price jo user ko dikhe aur charge ho — whole
+  /// rupees mein round. Discount 0 ho to `price` hi wapas.
+  double get discountedPrice => hasDiscount
+      ? (price * (100 - discountPercent) / 100).roundToDouble()
+      : price;
+
+  /// Ek item par kitne rupees bachte hain (discount 0 ho to 0).
+  double get discountSaving => price - discountedPrice;
 
   // ============================================================
   // LANGUAGE HELPERS
@@ -127,6 +152,13 @@ class ProductModel {
 
       price: (map['price'] as num?)?.toDouble() ?? 0.0,
 
+      // DISCOUNT (muse branch): attribute abhi Appwrite mein
+      // nahi hai — missing = 0. int/num/String teeno parse
+      // karo, invalid = 0, aur 0-100 mein clamp karo.
+      discountPercent: _parseDiscountPercent(
+        map['discountPercent'],
+      ),
+
       imageId: map['imageId']?.toString() ?? '',
 
       categoryId: map['category']?.toString() ?? '',
@@ -159,6 +191,12 @@ class ProductModel {
   // ============================================================
   // MODEL -> APPWRITE
   // ============================================================
+  // NOTE (muse branch): `toMap()` mein `discountPercent`
+  // JAAN-BOOJH KAR NAHI dala — app kahin bhi product
+  // create/update NAHI karta (toMap ka koi caller nahi hai),
+  // aur Appwrite mein attribute abhi bana hi nahi. Admin
+  // panel product edit se discount set karega jab attribute
+  // console mein ban jaye. Yahan dalne se sirf risk hota.
   Map<String, dynamic> toMap() {
     return {
       'name': name,
@@ -192,6 +230,24 @@ class ProductModel {
           'brand': brand,
         'brand_ur': brandUr,
     };
+  }
+
+  /// DISCOUNT parse (muse branch): Appwrite se int, num ya
+  /// String — kuch bhi aa sakta hai. Missing/invalid = 0.
+  /// Hamesha 0-100 mein clamp karo (100 = free, >100 invalid).
+  static int _parseDiscountPercent(dynamic raw) {
+    int value;
+    if (raw is int) {
+      value = raw;
+    } else if (raw is num) {
+      value = raw.toInt();
+    } else if (raw is String) {
+      value = int.tryParse(raw.trim()) ??
+          (double.tryParse(raw.trim())?.toInt() ?? 0);
+    } else {
+      return 0;
+    }
+    return value.clamp(0, 100);
   }
 
   String? _serviceTypeToString() {
