@@ -535,6 +535,10 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
 
     queries
       ..add(jsonEncode({
+        'method': 'orderAsc',
+        'attribute': '\$createdAt',
+      }))
+      ..add(jsonEncode({
         'method': 'limit',
         'values': [pageSize],
       }))
@@ -557,6 +561,88 @@ Future<List<ProductModel>> getCategoryProductsFiltered({
   } catch (e) {
     debugPrint('❌ getCategoryProductsFiltered: $e');
     return [];
+  }
+}
+
+/// Bulk fetch of one brand inside one category, for the brand +
+/// type filter (ProductType.deriveTypes needs the brand's real
+/// products to know which type chips exist).
+///
+/// Loops [getCategoryProductsFiltered] page by page (pageSize =
+/// 10, stable $createdAt order) until a short page arrives or
+/// [maxProducts] is reached. Capped at 100 products so one brand
+/// tap cannot spend hundreds of Appwrite reads on the free tier.
+/// Duplicates across pages are removed.
+///
+/// Offline / error fallback: the local Hive cache, filtered by
+/// the same category + brand (case-insensitive).
+Future<List<ProductModel>> getBrandCategoryProducts({
+  required String categoryId,
+  required String brand,
+  int maxProducts = 100,
+}) async {
+  final cleanCategory = categoryId.trim();
+  final cleanBrand = brand.trim();
+
+  if (cleanCategory.isEmpty || cleanBrand.isEmpty) {
+    return [];
+  }
+
+  // Local fallback, shared by the empty-remote and error paths.
+  List<ProductModel> localFallback() {
+    final lowerBrand = cleanBrand.toLowerCase();
+
+    return _local
+        .loadAllCachedProducts()
+        .where(
+          (p) =>
+              p.categoryId == cleanCategory &&
+              p.brand.trim().toLowerCase() == lowerBrand,
+        )
+        .take(maxProducts)
+        .toList();
+  }
+
+  try {
+    final all = <ProductModel>[];
+    final seenIds = <String>{};
+    var offset = 0;
+
+    while (all.length < maxProducts) {
+      final page = await getCategoryProductsFiltered(
+        categoryId: cleanCategory,
+        brand: cleanBrand,
+        offset: offset,
+      );
+
+      if (page.isEmpty) break;
+
+      var addedNew = false;
+
+      for (final product in page) {
+        if (seenIds.add(product.id)) {
+          all.add(product);
+          addedNew = true;
+        }
+      }
+
+      // Short page = last page; a page that adds nothing new
+      // means the server is repeating itself — stop either way.
+      if (page.length < pageSize || !addedNew) break;
+
+      offset += page.length;
+    }
+
+    if (all.isEmpty) {
+      // Remote answered nothing (offline returns [] without
+      // throwing) — fall back to the local cache.
+      return localFallback();
+    }
+
+    return all.take(maxProducts).toList();
+  } catch (e) {
+    debugPrint('❌ getBrandCategoryProducts: $e');
+    return localFallback();
   }
 }
 

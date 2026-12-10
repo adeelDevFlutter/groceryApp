@@ -5,6 +5,7 @@ import 'package:grocery_app/controllers/cart_controller.dart';
 import 'package:grocery_app/controllers/order_controller.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/core/constants/delevery_constants.dart';
+import 'package:grocery_app/core/helpers/product_type.dart';
 import 'package:grocery_app/core/services/local_db_service.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/data/reposetories/product_repository.dart';
@@ -1490,6 +1491,11 @@ class VoiceAgentService extends GetxService {
   ///     spoken phrase, or
   ///   • at least 2 meaningful tokens match (brand + variant,
   ///     e.g. "cool" + "menthol"), or
+  ///   • type keywords also score: the product's derived type
+  ///     adds its keywords (EN + UR, e.g. soap → 'soap',
+  ///     'sabon') to the haystack, so brand + type is a
+  ///     2-token strong match ("Dettol ka soap" → dettol +
+  ///     soap), or
   ///   • exactly 1 token matches AND that token is a canonical
   ///     alias key (e.g. "aam" → mango, "dettol").
   /// One small token alone ("cake", "cool") NEVER matches —
@@ -1531,6 +1537,8 @@ class VoiceAgentService extends GetxService {
         return p;
       }
       final hay = '$name $nameUr $brand'.split(' ').toSet();
+      final pType = ProductType.deriveType(p);
+      hay.addAll(ProductType.keywordsForType(pType));
       final matched = <String>[];
       for (final t in tokens) {
         if (hay.contains(t)) matched.add(t);

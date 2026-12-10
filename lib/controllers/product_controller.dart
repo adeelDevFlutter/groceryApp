@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:grocery_app/controllers/language_controller.dart';
+import 'package:grocery_app/core/helpers/product_type.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/data/models/category_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
@@ -117,6 +118,16 @@ final RxBool isFilteredLoading = false.obs;
 final RxList<ProductModel> filteredProducts = <ProductModel>[].obs;
 int _filteredOffset = 0;
 bool _filteredHasMore = true;
+
+// Brand + type filter: types are derived from the brand's own
+// products (see ProductType), so the sheet only shows types
+// that brand really has. brandCategoryProducts is the bulk
+// source list — type filtering and load-more page locally from
+// it, so no extra Appwrite reads are spent per type tap.
+final RxList<String> availableTypes = <String>[].obs;
+final RxString selectedType = ''.obs;
+final RxBool isTypesLoading = false.obs;
+List<ProductModel> brandCategoryProducts = [];
 
   // ============================================================
   // OTHER STATE
@@ -666,6 +677,9 @@ bool _filteredHasMore = true;
 Future<void> initCategoryFilters(String categoryId) async {
   selectedBrand.value = '';
   availableBrands.clear();
+  selectedType.value = '';
+  availableTypes.clear();
+  brandCategoryProducts.clear();
   isBrandsLoading.value = true;
 
   try {
@@ -681,49 +695,108 @@ String displayBrand(String englishKey, bool isUrdu) {
 }
 
 /// Change brand filter → reload products.
+///
+/// [type] is optional: the sheet always passes a type together
+/// with a brand. A type without a brand never happens in the
+/// sheet flow; if it does, the brand == '' clear branch below
+/// runs (safe default).
 Future<void> applyBrandFilter({
   required String categoryId,
   required String brand,                       // '' = clear
+  String type = '',
 }) async {
+  // ----------------------------------------------------------
+  // CLEAR (brand empty — including a type-only call)
+  // ----------------------------------------------------------
+  if (brand.trim().isEmpty) {
+    selectedBrand.value = '';
+    selectedType.value = '';
+    availableTypes.clear();
+    brandCategoryProducts.clear();
+    filteredProducts.clear();
+    _filteredOffset = 0;
+    _filteredHasMore = true;
+    isFilteredLoading.value = false;
+    return;
+  }
+
   selectedBrand.value = brand;
+  selectedType.value = type;
   _filteredOffset = 0;
   _filteredHasMore = true;
   filteredProducts.clear();
   isFilteredLoading.value = true;
+  isTypesLoading.value = true;
 
   try {
-    final page = await _repo.getCategoryProductsFiltered(
+    // Bulk-fetch the brand's products once (capped at 100),
+    // then derive the type chips from what the brand really has.
+    brandCategoryProducts =
+        await _repo.getBrandCategoryProducts(
       categoryId: categoryId,
       brand: brand,
-      offset: 0,
     );
 
-    filteredProducts.assignAll(page);
-    _filteredOffset = page.length;
-    _filteredHasMore = page.length >= ProductRepository.pageSize;
+    availableTypes.assignAll(
+      ProductType.deriveTypes(brandCategoryProducts),
+    );
+
+    // Local type filter — no extra Appwrite read per type tap.
+    final source = type.isEmpty
+        ? brandCategoryProducts
+        : brandCategoryProducts
+            .where(
+              (p) => ProductType.deriveType(p) == type,
+            )
+            .toList();
+
+    filteredProducts.assignAll(
+      source.take(ProductRepository.pageSize),
+    );
+    _filteredOffset = filteredProducts.length;
+    _filteredHasMore =
+        source.length > ProductRepository.pageSize;
   } finally {
     isFilteredLoading.value = false;
+    isTypesLoading.value = false;
   }
 }
 
 Future<void> loadMoreFiltered(String categoryId) async {
+  // No brand selected — nothing to page through.
+  if (selectedBrand.value.isEmpty) return;
+
   if (!_filteredHasMore || isFilteredLoading.value) return;
 
+  // Local paging from the bulk-fetched brand list: the type
+  // filter and the next page both come from memory, so no
+  // Appwrite read is spent here. categoryId is kept in the
+  // signature because callers already pass it.
   isFilteredLoading.value = true;
   try {
-    final page = await _repo.getCategoryProductsFiltered(
-      categoryId: categoryId,
-      brand: selectedBrand.value,
-      offset: _filteredOffset,
-    );
+    final source = selectedType.value.isEmpty
+        ? brandCategoryProducts
+        : brandCategoryProducts
+            .where(
+              (p) =>
+                  ProductType.deriveType(p) ==
+                  selectedType.value,
+            )
+            .toList();
 
-    if (page.isEmpty) {
+    if (_filteredOffset >= source.length) {
       _filteredHasMore = false;
-    } else {
-      filteredProducts.addAll(page);
-      _filteredOffset += page.length;
-      _filteredHasMore = page.length >= ProductRepository.pageSize;
+      return;
     }
+
+    final next = source
+        .skip(_filteredOffset)
+        .take(ProductRepository.pageSize)
+        .toList();
+
+    filteredProducts.addAll(next);
+    _filteredOffset += next.length;
+    _filteredHasMore = _filteredOffset < source.length;
   } finally {
     isFilteredLoading.value = false;
   }
@@ -754,6 +827,10 @@ bool get hasFilteredMore => _filteredHasMore;
     _sortOffset = 0;
 
     hasMoreSorted = true;
+
+    selectedType.value = '';
+    availableTypes.clear();
+    brandCategoryProducts.clear();
 
     update();
   }

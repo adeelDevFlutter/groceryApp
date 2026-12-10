@@ -8,6 +8,7 @@ import 'package:grocery_app/core/helpers/appwrite_helper.dart';
 import 'package:grocery_app/core/routes/app_routes.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/data/models/product_model.dart';
+import 'package:grocery_app/modules/home/widgets/local_categories.dart';
 import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
 
@@ -36,46 +37,94 @@ class RelatedProductsSection extends StatelessWidget {
       });
 
     final toShow = related.take(6).toList();
-    if (toShow.isEmpty) return const SizedBox.shrink();
+
+    // "More from this brand" — shown whenever the product has a
+    // brand, even when there are no related products to list.
+    // Needs the product's CategoryModel to open the category page
+    // with the brand filter; LocalCategories is the app's single
+    // source of categories (same as home / all-categories).
+    final category = LocalCategories.getById(currentProduct.categoryId);
+    final showBrandButton =
+        currentProduct.brand.isNotEmpty && category != null;
+
+    if (toShow.isEmpty && !showBrandButton) {
+      return const SizedBox.shrink();
+    }
+
+    final isUrdu = Get.find<LanguageController>().isUrdu.value;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 0, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(right: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                AppText(
-                  'related_products'.tr,
-                  isTitle: true,
-                  color: theme.colorScheme.onSurface,
-                ),
-                AppText(
-                  '${toShow.length} ${'items'.tr}',
-                  isCaption: true,
-                  color: Colors.grey.shade500,
-                  fontWeight: FontWeight.w500,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 200,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount: toShow.length,
-              padding: EdgeInsets.only(right: toShow.length > 0 ? 0 : 0),
-              itemBuilder: (_, i) => _RelatedCard(
-                product: toShow[i],
-                isLast: i == toShow.length - 1,
+          if (toShow.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(right: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  AppText(
+                    'related_products'.tr,
+                    isTitle: true,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                  AppText(
+                    '${toShow.length} ${'items'.tr}',
+                    isCaption: true,
+                    color: Colors.grey.shade500,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ],
               ),
             ),
-          ),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 200,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                itemCount: toShow.length,
+                padding: EdgeInsets.only(right: toShow.length > 0 ? 0 : 0),
+                itemBuilder: (_, i) => _RelatedCard(
+                  product: toShow[i],
+                  isLast: i == toShow.length - 1,
+                ),
+              ),
+            ),
+          ],
+          if (showBrandButton) ...[
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.only(right: 20),
+              child: SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: OutlinedButton(
+                  onPressed: () {
+                    Get.toNamed(
+                      AppRoutes.categoryItems,
+                      arguments: {
+                        'category': category,
+                        'brand': currentProduct.brand,
+                      },
+                    );
+                  },
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: AppColors.primary),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: AppText(
+                    '${'more_from_brand'.tr} ${currentProduct.displayBrand(isUrdu)}',
+                    isButton: true,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -6,6 +6,7 @@ import 'package:grocery_app/controllers/language_controller.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/helpers/category_localization.dart';
+import 'package:grocery_app/core/helpers/product_type.dart';
 import 'package:grocery_app/core/theme/app_bar_extension.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/core/theme/app_responsive.dart';
@@ -27,6 +28,10 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
   final ProductController ctrl = Get.find<ProductController>();
 
   CategoryModel? category;
+
+  // Brand passed in via arguments, e.g. from a product detail page
+  // ("more from this brand"). Applied once in _bootstrap().
+  String _passedBrand = '';
 
   // Default (unfiltered) list
   final List<ProductModel> _products = [];
@@ -53,13 +58,32 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
   @override
   void initState() {
     super.initState();
-    category = Get.arguments as CategoryModel;
+    // Arguments are either a plain CategoryModel, or a Map from the
+    // product detail page: {'category': CategoryModel, 'brand': String}.
+    final args = Get.arguments;
+    if (args is Map) {
+      category = args['category'] as CategoryModel?;
+      _passedBrand = (args['brand'] as String?) ?? '';
+    } else if (args is CategoryModel) {
+      category = args;
+    }
     _bootstrap();
   }
 
   Future<void> _bootstrap() async {
     // Reset brand filter + fetch available brands
     await ctrl.initCategoryFilters(category!.id);
+    if (_passedBrand.isNotEmpty) {
+      await ctrl.applyBrandFilter(
+        categoryId: category!.id,
+        brand: _passedBrand,
+      );
+      // Brand filter already loaded the products above — do NOT
+      // call _loadProducts() here: it would apply the same
+      // brand filter a second time (an identical bulk re-fetch).
+      setState(() => _isLoading = false);
+      return;
+    }
     await _loadProducts();
   }
 
@@ -79,6 +103,7 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
       await ctrl.applyBrandFilter(
         categoryId: category!.id,
         brand: ctrl.selectedBrand.value,
+        type: ctrl.selectedType.value,
       );
       setState(() => _isLoading = false);
       return;
@@ -177,6 +202,7 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final langCtrl = Get.find<LanguageController>();
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -218,7 +244,18 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
         actions: [
           // ✅ Filter icon
           Obx(() {
-            final hasFilter = ctrl.selectedBrand.value.isNotEmpty;
+            final hasBrand = ctrl.selectedBrand.value.isNotEmpty;
+            final hasType = ctrl.selectedType.value.isNotEmpty;
+            final hasFilter = hasBrand || hasType;
+            // Brand name, plus the type label when one is picked.
+            final filterLabel = hasBrand
+                ? (hasType
+                    ? '${ctrl.selectedBrand.value} • ${ProductType.label(ctrl.selectedType.value, langCtrl.isUrdu.value)}'
+                    : ctrl.selectedBrand.value)
+                : (hasType
+                    ? ProductType.label(
+                        ctrl.selectedType.value, langCtrl.isUrdu.value)
+                    : '');
             return GestureDetector(
               onTap: _openBrandFilter,
               child: Container(
@@ -250,7 +287,7 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 80),
                         child: AppText(
-                          ctrl.selectedBrand.value,
+                          filterLabel,
                           isCaption: true,
                           fontWeight: FontWeight.w700,
                           color: AppColors.primary,
@@ -278,11 +315,14 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
   }
 
   Widget _buildBody() {
-    // Watch brand selection to switch display source
+    // Watch brand/type selection to switch display source
+    final langCtrl = Get.find<LanguageController>();
     return Obx(() {
       final brandActive = ctrl.selectedBrand.value.isNotEmpty;
-      final list = brandActive ? ctrl.filteredProducts : _products;
-      final loading = brandActive
+      final typeActive = ctrl.selectedType.value.isNotEmpty;
+      final filteredActive = brandActive || typeActive;
+      final list = filteredActive ? ctrl.filteredProducts : _products;
+      final loading = filteredActive
           ? ctrl.isFilteredLoading.value
           : _isLoading;
 
@@ -314,7 +354,7 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
             // Active brand chip / offline badge only — the item
             // count at the top was removed (Dec 2026), so this
             // row only renders when there is something to show.
-            if (brandActive || _isOffline)
+            if (filteredActive || _isOffline)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
                 child: Row(
@@ -350,6 +390,52 @@ class _CategoryItemsViewState extends State<CategoryItemsView> {
                                   brand: '',
                                 );
                                 if (mounted) _loadProducts();
+                              },
+                              child: const Icon(
+                                Icons.close_rounded,
+                                size: 14,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                  // Type chip — X clears only the type, brand stays.
+                  if (typeActive) ...[
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: AppText(
+                                ProductType.label(ctrl.selectedType.value,
+                                    langCtrl.isUrdu.value),
+                                isCaption: true,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            GestureDetector(
+                              onTap: () async {
+                                await ctrl.applyBrandFilter(
+                                  categoryId: category!.id,
+                                  brand: ctrl.selectedBrand.value,
+                                  type: '',
+                                );
+                                if (mounted) setState(() {});
                               },
                               child: const Icon(
                                 Icons.close_rounded,

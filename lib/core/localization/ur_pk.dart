@@ -440,6 +440,9 @@ const Map<String, String> urPk = {
 
    "filter_by_brand": "برانڈ کے مطابق فلٹر کریں",
   "all_brands": "تمام برانڈز",
+  "filter_by_type": "قسم کے مطابق فلٹر کریں",
+  "all_types": "تمام اقسام",
+  "more_from_brand": "اس برانڈ کی مزید مصنوعات",
   "no_brands_available": "کوئی برانڈ دستیاب نہیں",
   "clear_filter": "فلٹر ہٹائیں",
   // ── ALL CATEGORIES VIEW ─────────────────────────────────

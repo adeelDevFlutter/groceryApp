@@ -439,6 +439,9 @@ const Map<String, String> enUs = {
   'category_photocopy' : 'Photocopy',
   "filter_by_brand": "Filter by brand",
   "all_brands": "All brands",
+  "filter_by_type": "Filter by type",
+  "all_types": "All types",
+  "more_from_brand": "More from this brand",
   "no_brands_available": "No brands available",
   "clear_filter": "Clear filter",
 
