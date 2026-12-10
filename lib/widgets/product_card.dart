@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/favourate_controller.dart';
 import 'package:grocery_app/controllers/language_controller.dart';
+import 'package:grocery_app/controllers/review_controller.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/helpers/appwrite_helper.dart';
 import 'package:grocery_app/core/helpers/navigation_helper.dart';
@@ -12,6 +13,7 @@ import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
 import 'package:grocery_app/widgets/discount_price.dart';
+import 'package:grocery_app/widgets/star_rating.dart';
 import 'package:grocery_app/modules/product/widgets/facourite_button.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
 import '../../modules/product/views/product_view.dart';
@@ -127,6 +129,25 @@ class ProductCard extends StatelessWidget {
         color: theme.colorScheme.onSurface,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
+      ),
+      // REVIEWS (muse branch): sirf cached average — card
+      // khud koi query nahi karta (free tier). Cache khaali
+      // ho to kuch nahi dikhta.
+      GetBuilder<ReviewController>(
+        builder: (reviewCtrl) {
+          final summary =
+              reviewCtrl.cachedSummary(product.id);
+          if (summary == null || summary.count <= 0) {
+            return const SizedBox.shrink();
+          }
+          return Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: RatingChip(
+              average: summary.average,
+              count: summary.count,
+            ),
+          );
+        },
       ),
       const SizedBox(height: 8),
       Row(
@@ -307,6 +328,22 @@ Expanded(
             overflow: TextOverflow.ellipsis,
             height: 1.3,
           ),
+        ),
+
+        // REVIEWS (muse branch): sirf cached average — card
+        // khud koi query nahi karta (free tier).
+        GetBuilder<ReviewController>(
+          builder: (reviewCtrl) {
+            final summary =
+                reviewCtrl.cachedSummary(product.id);
+            if (summary == null || summary.count <= 0) {
+              return const SizedBox.shrink();
+            }
+            return RatingChip(
+              average: summary.average,
+              count: summary.count,
+            );
+          },
         ),
 
         Row(

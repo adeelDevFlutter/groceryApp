@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:grocery_app/controllers/auth_controllers.dart';
+import 'package:grocery_app/controllers/review_controller.dart';
 
 import 'package:grocery_app/controllers/favourate_controller.dart';
 import 'package:grocery_app/controllers/language_controller.dart';
@@ -87,6 +88,13 @@ Get.put(AuthController(), permanent: true);
     permanent: true,
   );
 
+  // REVIEWS (muse branch, Dec 2026): runApp se pehle — product
+  // card/detail cached average ke liye controller maujood ho.
+  Get.put(
+    ReviewController(),
+    permanent: true,
+  );
+
   // ─────────────────────────────────────────────
   // 8. Get saved language
   // LanguageController has already loaded the
@@ -131,6 +139,16 @@ Future<void> _initBackgroundServices() async {
     if (!Get.isRegistered<VoiceAgentService>()) {
       Get.put(
         VoiceAgentService(),
+        permanent: true,
+      );
+    }
+
+    // REVIEWS (muse branch, Dec 2026): permanent — product
+    // card/detail dono cached average yahin se parhte hain
+    // (card khud koi query nahi karta, sirf cache dekhta hai).
+    if (!Get.isRegistered<ReviewController>()) {
+      Get.put(
+        ReviewController(),
         permanent: true,
       );
     }

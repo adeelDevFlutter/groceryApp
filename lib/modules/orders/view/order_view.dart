@@ -12,6 +12,7 @@ import 'package:grocery_app/core/theme/app_bar_extension.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/data/models/order_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
+import 'package:grocery_app/modules/orders/widgets/order_tracking_timeline.dart';
 import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
 import 'package:grocery_app/data/reposetories/product_repository.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
@@ -214,6 +215,9 @@ class _OrderCard extends StatefulWidget {
 
 class _OrderCardState extends State<_OrderCard> {
   bool _adding = false;
+
+  // TRACKING (muse branch): timeline khula hai ya band.
+  bool _showTracking = false;
 
   OrderModel get order => widget.order;
   OrderController get controller => widget.controller;
@@ -560,6 +564,42 @@ class _OrderCardState extends State<_OrderCard> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: Column(
               children: [
+                // ── DELIVERY SLOT (muse branch) ────────
+                // Har order ke saath us ka slot nazar aaye.
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.schedule_rounded,
+                        size: 15,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: AppText(
+                          order.deliverySlotLabel(isUrdu),
+                          isCaption: true,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      AppText(
+                        'delivery_slot'.tr,
+                        isCaption: true,
+                        color: Colors.grey,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -575,6 +615,66 @@ class _OrderCardState extends State<_OrderCard> {
                     ),
                   ],
                 ),
+
+                // ── TRACK ORDER (muse branch) ──────────
+                const SizedBox(height: 12),
+                GestureDetector(
+                  onTap: () {
+                    setState(
+                      () => _showTracking = !_showTracking,
+                    );
+                  },
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _showTracking
+                          ? AppColors.primary.withOpacity(0.1)
+                          : theme.scaffoldBackgroundColor,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.primary.withOpacity(0.3),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment:
+                          MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.local_shipping_outlined,
+                              size: 18,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            AppText(
+                              _showTracking
+                                  ? 'hide_tracking'.tr
+                                  : 'track_order'.tr,
+                              isBody: true,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ],
+                        ),
+                        Icon(
+                          _showTracking
+                              ? Icons.keyboard_arrow_up_rounded
+                              : Icons.keyboard_arrow_down_rounded,
+                          color: AppColors.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_showTracking) ...[
+                  const SizedBox(height: 16),
+                  OrderTrackingTimeline(order: order),
+                ],
 
                 // ── REORDER BUTTON (only for delivered/cancelled) ──
                 if (_canReorder) ...[

@@ -6,6 +6,8 @@ import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/constants/delevery_constants.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
+import 'package:grocery_app/data/models/delivery_slot.dart';
+import 'package:grocery_app/modules/cart/widgets/delivery_slot_picker.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
 import '../../../controllers/cart_controller.dart';
 import '../../../controllers/order_controller.dart';
@@ -138,6 +140,8 @@ class CartSummarySection extends StatelessWidget {
   address: result['address']!,
   whatsapp: result['whatsapp']!,
   note: result['note'] ?? '',
+  // DELIVERY SLOT (muse branch): na chune to 'ASAP'.
+  deliverySlot: result['deliverySlot'] ?? '',
 );
 
                           if (success) {
@@ -220,6 +224,10 @@ class _AddressSheetState extends State<_AddressSheet> {
   bool _addressValid  = true;
   bool _whatsappValid = true;
 
+  // DELIVERY SLOT (muse branch): default ASAP — user kuch na
+  // chune to bhi order jald az jald jata hai.
+  DeliverySlot _selectedSlot = DeliverySlot.asap();
+
   @override
   void initState() {
     super.initState();
@@ -262,6 +270,9 @@ class _AddressSheetState extends State<_AddressSheet> {
       'address': address,
       'whatsapp': whatsapp,
       'note': note,   // ← NEW
+      // DELIVERY SLOT (muse branch): 'ASAP' ya
+      // 'YYYY-MM-DD|HH:MM-HH:MM'.
+      'deliverySlot': _selectedSlot.value,
     });
   }
 
@@ -503,6 +514,17 @@ class _AddressSheetState extends State<_AddressSheet> {
                 ),
                 const SizedBox(height: 20),
         
+                // ══════════════════════════════════════════
+                // ── DELIVERY SLOT (muse branch) ───────────
+                // ══════════════════════════════════════════
+                DeliverySlotPicker(
+                  selected: _selectedSlot,
+                  onSelected: (slot) {
+                    setState(() => _selectedSlot = slot);
+                  },
+                ),
+                const SizedBox(height: 20),
+
                 // ══════════════════════════════════════════
                 // ── DELIVERY NOTE (NEW) ───────────────────
                 // ══════════════════════════════════════════

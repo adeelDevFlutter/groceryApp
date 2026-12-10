@@ -8,6 +8,7 @@ import 'package:grocery_app/modules/product/widgets/product_imageSlider.dart';
 
 import 'package:grocery_app/modules/product/widgets/product_info_section.dart';
 import 'package:grocery_app/modules/product/widgets/related_products_section.dart';
+import 'package:grocery_app/modules/product/widgets/review_section.dart';
 
 class ProductView extends StatefulWidget {
   final ProductModel product;
@@ -48,6 +49,9 @@ class _ProductViewState extends State<ProductView> {
                   children: [
                     ProductImageSlider(product: widget.product),
                     ProductInfoSection(product: widget.product),
+                    // REVIEWS (muse branch): average + list +
+                    // write-review — lazy load, per-product aik query.
+                    ReviewSection(product: widget.product),
                     RelatedProductsSection(currentProduct: widget.product),
                     const SizedBox(height: 120),
                   ],

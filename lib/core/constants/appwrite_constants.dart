@@ -8,6 +8,14 @@ class AppwriteConstants {
   static const String bannersCollectionId    = 'banners';
   static const String bucketId              = 'product_images';
 
+  // REVIEWS + DELIVERY SLOT (muse branch, Dec 2026):
+  // `reviews` collection Aadi console se banayega (steps PR #1
+  // body mein). Collection na ho to app chalta hai — repository
+  // 404 par khaali list deta hai. `deliverySlot` / `statusHistory`
+  // orders ke attributes hain — na hon to OrderRepository slot
+  // bheje baghair order karta hai (400 par retry).
+  static const String reviewsCollectionId    = 'reviews';
+
   // FIX 37 (muse branch): Appwrite Function jo account delete par
   // Appwrite USER record server-side delete karti hai
   // (functions/delete-appwrite-user — Node.js).

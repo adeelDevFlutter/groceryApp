@@ -6,8 +6,27 @@ enum OrderStatus {
   pending,
   confirmed,
   preparing,
+  // TRACKING (muse branch, Dec 2026): "On the way" timeline
+  // ka chautha step hai — admin panel status update par ye
+  // status bhejta hai. Timeline mein ye step sirf tab active
+  // hota hai jab status asal mein ye ho (koi fake progress nahi).
+  onTheWay,
   delivered,
   cancelled,
+}
+
+/// Status string ko enum se milao — admin ki spelling ('on_the_way',
+/// 'on the way', 'onTheWay') bhi chale. 'placed' = pending
+/// (statusHistory mein pehla event "placed" likha jata hai).
+OrderStatus orderStatusFromString(String raw) {
+  final normalized = raw
+      .toLowerCase()
+      .replaceAll(RegExp(r'[_\s-]'), '');
+  if (normalized == 'placed') return OrderStatus.pending;
+  for (final s in OrderStatus.values) {
+    if (s.name.toLowerCase() == normalized) return s;
+  }
+  return OrderStatus.pending;
 }
 
 class OrderItemModel {
@@ -114,6 +133,46 @@ class OrderItemModel {
 }
 
 
+/// DELIVERY SLOT + TRACKING (muse branch, Dec 2026).
+///
+/// Status history ka aik event — order doc ke `statusHistory`
+/// attribute mein JSON string array ki soorat mein save hota hai:
+///   [{"status":"placed","at":"2026-12-12T10:00:00.000Z"}, ...]
+/// App place order par "placed" likhta hai; admin panel status
+/// update par naya event append karta hai (EXACT yehi format,
+/// dono taraf). Attribute na ho to history khaali hoti hai aur
+/// timeline sirf status + $createdAt/$updatedAt se chalti hai.
+class OrderStatusEvent {
+  final OrderStatus status;
+  final DateTime at;
+
+  const OrderStatusEvent({required this.status, required this.at});
+
+  Map<String, dynamic> toMap() => {
+        'status': status.name,
+        'at': at.toIso8601String(),
+      };
+
+  static OrderStatusEvent? tryParse(dynamic raw) {
+    if (raw is! Map) return null;
+    final statusValue = raw['status']?.toString() ?? '';
+    final normalized = statusValue
+        .toLowerCase()
+        .replaceAll(RegExp(r'[_\s-]'), '');
+    // Na-pehchana status ho to event hi skip karo (placed =
+    // pending, baqi enum names — admin spellings bhi chalti hain).
+    final known = normalized == 'placed' ||
+        OrderStatus.values.any(
+          (e) => e.name.toLowerCase() == normalized,
+        );
+    if (!known) return null;
+    final status = orderStatusFromString(statusValue);
+    final at = DateTime.tryParse(raw['at']?.toString() ?? '');
+    if (at == null) return null;
+    return OrderStatusEvent(status: status, at: at);
+  }
+}
+
 /// ============================================================
 /// ORDER MODEL
 /// ============================================================
@@ -131,9 +190,21 @@ class OrderModel {
   final OrderStatus status;
 
   final String address;
-  final String note; 
+  final String note;
 
   final DateTime createdAt;
+
+  /// Appwrite `$updatedAt` — current step ka waqt (fallback).
+  final DateTime? updatedAt;
+
+  /// DELIVERY SLOT (muse branch): stored value — 'ASAP' ya
+  /// 'YYYY-MM-DD|HH:MM-HH:MM'. Attribute na ho to '' (ASAP).
+  final String deliverySlot;
+
+  /// STATUS HISTORY (muse branch): `statusHistory` attribute
+  /// ki raw JSON string (na ho to null). Parse ke liye
+  /// [statusHistory] getter dekho.
+  final String? statusHistoryJson;
 
   /// JSON string stored in Appwrite `service_data`.
   ///
@@ -149,8 +220,11 @@ class OrderModel {
     required this.totalAmount,
     required this.status,
     required this.address,
-    required this.note, 
+    required this.note,
     required this.createdAt,
+    this.updatedAt,
+    this.deliverySlot = '',
+    this.statusHistoryJson,
     this.serviceDataJson,
   });
 
@@ -198,6 +272,99 @@ class OrderModel {
   bool get hasService {
     return hasCylinderService || hasPhotocopyService;
   }
+
+  // ============================================================
+  // DELIVERY SLOT + STATUS HISTORY (muse branch, Dec 2026)
+  // ============================================================
+  /// Slot chuna gaya ho ya nahi — '' matlab ASAP (default).
+  bool get hasDeliverySlot => deliverySlot.trim().isNotEmpty;
+
+  /// Display label — 'ASAP' ho to "jald az jald", warna
+  /// DeliverySlot.parse se din + waqt.
+  String deliverySlotLabel(bool isUrdu) {
+    if (!hasDeliverySlot) {
+      return isUrdu ? 'جلد از جلد' : 'As soon as possible';
+    }
+    // DeliverySlot yahan import nahi — format seedha parse karo
+    // taaki model ka dependency graph chhota rahe.
+    final raw = deliverySlot.trim();
+    if (raw == 'ASAP') {
+      return isUrdu ? 'جلد از جلد' : 'As soon as possible';
+    }
+    try {
+      final parts = raw.split('|');
+      final date = DateTime.parse(parts[0]);
+      final times = parts[1].split('-');
+      final start = _slotHourLabel(times[0]);
+      final end = _slotHourLabel(times[1]);
+      const months = [
+        '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      ];
+      final now = DateTime.now();
+      final isToday = date.year == now.year &&
+          date.month == now.month &&
+          date.day == now.day;
+      final tomorrow = now.add(const Duration(days: 1));
+      final isTomorrow = date.year == tomorrow.year &&
+          date.month == tomorrow.month &&
+          date.day == tomorrow.day;
+      final day = isToday
+          ? (isUrdu ? 'آج' : 'Today')
+          : isTomorrow
+              ? (isUrdu ? 'کل' : 'Tomorrow')
+              : '${date.day} ${months[date.month]}';
+      return '$day, ${date.day} ${months[date.month]} · $start – $end';
+    } catch (_) {
+      return raw;
+    }
+  }
+
+  static String _slotHourLabel(String hhmm) {
+    final hour = int.tryParse(hhmm.split(':').first) ?? 0;
+    final h12 = hour % 12 == 0 ? 12 : hour % 12;
+    return '$h12:00 ${hour < 12 ? 'AM' : 'PM'}';
+  }
+
+  /// Parsed status history — ghalat JSON / ghalat entry par
+  /// khaali list (crash nahi). History mein "placed" na ho to
+  /// bhi placed ka waqt createdAt se milta hai (neeche dekho).
+  List<OrderStatusEvent> get statusHistory {
+    final raw = statusHistoryJson;
+    if (raw == null || raw.trim().isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return decoded
+          .map(OrderStatusEvent.tryParse)
+          .whereType<OrderStatusEvent>()
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Kisi status ka waqt — pehle history se, warna fallback:
+  /// placed → $createdAt, current status → $updatedAt.
+  /// Na mile to null (timeline phir waqt ke baghair dikhata hai).
+  DateTime? statusTime(OrderStatus s) {
+    for (final e in statusHistory) {
+      if (e.status == s) return e.at;
+    }
+    if (s == OrderStatus.pending) return createdAt;
+    if (s == status) return updatedAt ?? createdAt;
+    return null;
+  }
+
+  /// Timeline ke steps — cancelled order par sirf placed +
+  /// cancelled dikhate hain (neeche widget mein).
+  static const List<OrderStatus> trackingSteps = [
+    OrderStatus.pending,
+    OrderStatus.confirmed,
+    OrderStatus.preparing,
+    OrderStatus.onTheWay,
+    OrderStatus.delivered,
+  ];
 
   // ============================================================
   // APPWRITE -> MODEL
@@ -287,10 +454,7 @@ class OrderModel {
     final statusValue =
         m['status']?.toString().toLowerCase() ?? 'pending';
 
-    final status = OrderStatus.values.firstWhere(
-      (e) => e.name == statusValue,
-      orElse: () => OrderStatus.pending,
-    );
+    final status = orderStatusFromString(statusValue);
 
     // ----------------------------------------------------------
     // CREATED AT
@@ -301,6 +465,27 @@ class OrderModel {
     final createdAt = createdAtValue != null
         ? DateTime.tryParse(createdAtValue) ?? DateTime.now()
         : DateTime.now();
+
+    // $updatedAt — current step ka waqt (fallback).
+    final updatedAtValue = m['\$updatedAt']?.toString();
+    final updatedAt = updatedAtValue != null
+        ? DateTime.tryParse(updatedAtValue)
+        : null;
+
+    // ----------------------------------------------------------
+    // DELIVERY SLOT + STATUS HISTORY (muse branch)
+    // ----------------------------------------------------------
+    // Attribute na ho to '' / null — purane orders pehle
+    // jaise hi dikhte hain (ASAP + status-only timeline).
+    final rawSlot = m['deliverySlot'];
+    final deliverySlot =
+        rawSlot is String ? rawSlot : rawSlot?.toString() ?? '';
+    final rawHistory = m['statusHistory'];
+    final statusHistoryJson = rawHistory is String
+        ? (rawHistory.trim().isEmpty ? null : rawHistory)
+        : rawHistory == null
+            ? null
+            : jsonEncode(rawHistory);
 
     // ----------------------------------------------------------
     // SERVICE DATA
@@ -328,6 +513,9 @@ class OrderModel {
       address: m['address']?.toString() ?? '',
       note: m['note']?.toString() ?? '', 
       createdAt: createdAt,
+      updatedAt: updatedAt,
+      deliverySlot: deliverySlot,
+      statusHistoryJson: statusHistoryJson,
       serviceDataJson:
           rawServiceData?.trim().isEmpty == true
               ? null
@@ -357,6 +545,15 @@ class OrderModel {
       if (serviceDataJson != null &&
           serviceDataJson!.trim().isNotEmpty)
         'service_data': serviceDataJson,
+
+      // DELIVERY SLOT + TRACKING (muse branch): sirf tab
+      // bhejo jab value ho — attribute na hone par bhi
+      // purana order format waisa hi rehta hai.
+      if (deliverySlot.trim().isNotEmpty)
+        'deliverySlot': deliverySlot.trim(),
+      if (statusHistoryJson != null &&
+          statusHistoryJson!.trim().isNotEmpty)
+        'statusHistory': statusHistoryJson,
     };
   }
 }

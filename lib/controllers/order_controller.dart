@@ -140,7 +140,10 @@ Future<bool> placeOrder({
   required double totalAmount,
   required String address,
   required String whatsapp,
-  String note = '', 
+  String note = '',
+  // DELIVERY SLOT (muse branch): 'ASAP' ya
+  // 'YYYY-MM-DD|HH:MM-HH:MM'. Khali ho to ASAP.
+  String deliverySlot = '',
 }) async {
   // GUEST: guest user order nahi kar sakta — login zaroori hai.
   // Isi liye orders ke liye koi "any" permission nahi chahiye:
@@ -306,7 +309,8 @@ Future<bool> placeOrder({
       items: orderItems,
       totalAmount: totalAmount,
       address: address,
-      note: note,  
+      note: note,
+      deliverySlot: deliverySlot,
 
       // NEW
       serviceDataJson: serviceDataJson,
@@ -446,6 +450,7 @@ Future<bool> placeOrder({
       case OrderStatus.pending:   return 'Pending';
       case OrderStatus.confirmed: return 'Confirmed';
       case OrderStatus.preparing: return 'Preparing';
+      case OrderStatus.onTheWay:  return 'On the way';
       case OrderStatus.delivered: return 'Delivered';
       case OrderStatus.cancelled: return 'Cancelled';
     }
@@ -456,6 +461,7 @@ Future<bool> placeOrder({
       case OrderStatus.pending:   return const Color(0xFFFF9800);
       case OrderStatus.confirmed: return const Color(0xFF2196F3);
       case OrderStatus.preparing: return const Color(0xFF9C27B0);
+      case OrderStatus.onTheWay:  return const Color(0xFF00ACC1);
       case OrderStatus.delivered: return const Color(0xFF4CAF50);
       case OrderStatus.cancelled: return const Color(0xFFF44336);
     }

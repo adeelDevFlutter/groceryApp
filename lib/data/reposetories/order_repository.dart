@@ -5,6 +5,7 @@ import 'package:appwrite/appwrite.dart';
 // nahi hota — `Client.call` ke liye seedha `src/enums.dart` se
 // lo (SDK pinned 24.2.0, pubspec.lock).
 import 'package:appwrite/src/enums.dart';
+import 'package:flutter/foundation.dart';
 import 'package:grocery_app/core/constants/appwrite_constants.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
 import 'package:grocery_app/data/models/cart_model.dart';
@@ -83,6 +84,9 @@ class OrderRepository {
     required String address,
     String? serviceDataJson,
     String note = '',
+    // DELIVERY SLOT (muse branch): stored value 'ASAP' ya
+    // 'YYYY-MM-DD|HH:MM-HH:MM'. Khali ho to ASAP.
+    String deliverySlot = '',
   }) async {
     // NOTE: `serviceDataJson` pehle bhi bheja jata tha lekin data
     // mein shamil NAHI hota tha (purana raw-HTTP code bhi isay
@@ -114,29 +118,31 @@ class OrderRepository {
       }).toList(),
     );
 
-    try {
-      // FIX 34: `AppwriteService.databases.createDocument` ka
-      // `doc.data` hamesha `{}` hota hai (SDK `Document.fromMap`
-      // sirf nested `map["data"]` parhta hai, server flat deta
-      // hai) — is liye `Client.call` se raw flat JSON lo.
-      // Transport wahi SDK ka hai (session/cookies khud handle
-      // hote hain), sirf response parsing raw hai.
+    // DELIVERY SLOT + TRACKING (muse branch): slot + pehla
+    // statusHistory event ("placed") order ke saath save hota
+    // hai. Format EXACT yehi — admin panel status update par
+    // aise hi event append karta hai:
+    //   [{"status":"placed","at":"<ISO8601 UTC>"}]
+    final slotValue = deliverySlot.trim().isEmpty
+        ? 'ASAP'
+        : deliverySlot.trim();
+    final statusHistoryJson = jsonEncode([
+      {
+        'status': 'placed',
+        'at': DateTime.now().toUtc().toIso8601String(),
+      },
+    ]);
+
+    Future<Map<String, dynamic>?> createWithData(
+      Map<String, dynamic> data,
+    ) async {
       final res = await AppwriteService.client.call(
         HttpMethod.post,
         path:
             '/databases/${AppwriteConstants.databaseId}/collections/${AppwriteConstants.ordersCollectionId}/documents',
         params: {
           'documentId': ID.unique(),
-          'data': {
-            'userId': userId,
-            'userEmail': userEmail,
-            'phone': phone,
-            'totalAmount': totalAmount,
-            'status': 'pending',
-            'address': address,
-            'note': note,
-            'items': itemsJson,
-          },
+          'data': data,
           // Sirf order karne wala user — koi aur is order ko dekh
           // ya badal nahi sakta. userId yahan Appwrite user ID
           // hai (OrderController AppwriteAuthService se lata hai).
@@ -148,9 +154,53 @@ class OrderRepository {
         },
         headers: {'content-type': 'application/json'},
       );
+      return Map<String, dynamic>.from(res.data as Map);
+    }
+
+    try {
+      // FIX 34: `AppwriteService.databases.createDocument` ka
+      // `doc.data` hamesha `{}` hota hai (SDK `Document.fromMap`
+      // sirf nested `map["data"]` parhta hai, server flat deta
+      // hai) — is liye `Client.call` se raw flat JSON lo.
+      // Transport wahi SDK ka hai (session/cookies khud handle
+      // hote hain), sirf response parsing raw hai.
+      final baseData = <String, dynamic>{
+        'userId': userId,
+        'userEmail': userEmail,
+        'phone': phone,
+        'totalAmount': totalAmount,
+        'status': 'pending',
+        'address': address,
+        'note': note,
+        'items': itemsJson,
+      };
+
+      Map<String, dynamic>? created;
+
+      // Pehle slot + history ke saath try karo. Attribute
+      // Appwrite mein abhi bana hi nahi (Aadi console step
+      // baqi hai) to server 400 deta hai — tab slot/history
+      // ke baghair dobara try karo, taaki order SLOT KI WAJAH
+      // SE KABHI NA RUKE. 400 kisi aur wajah se ho to dobara
+      // bhi 400 aayega aur order null hoga (pehle jaisa).
+      try {
+        created = await createWithData({
+          ...baseData,
+          'deliverySlot': slotValue,
+          'statusHistory': statusHistoryJson,
+        });
+      } on AppwriteException catch (e) {
+        if (e.code != 400) rethrow;
+        debugPrint(
+          '⚠️ Place order with slot failed (400) — retrying '
+          'without deliverySlot/statusHistory (attributes '
+          'shayad console mein bane nahi): ${e.message}',
+        );
+        created = await createWithData(baseData);
+      }
 
       print('Place order status: 201');
-      final created = Map<String, dynamic>.from(res.data as Map);
+      if (created == null) return null;
       return OrderModel.fromMap(
         created,
         created['\$id']?.toString() ?? '',
