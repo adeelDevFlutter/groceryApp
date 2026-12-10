@@ -170,6 +170,8 @@ const Map<String, String> urPk = {
   'cancel_order':       'آرڈر منسوخ کریں',
   'edit_order':         'آرڈر ترمیم کریں',
   'cancel_order_msg':   'کیا آپ واقعی یہ آرڈر منسوخ کرنا چاہتے ہیں؟',
+  'cancel_failed':      'آرڈر منسوخ نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔',
+  'order_cancelled_msg': 'آپ کا آرڈر منسوخ ہو گیا ہے۔',
   'keep_order':         'آرڈر رکھیں',
   'edit_order_details': 'آرڈر کی تفصیلات ترمیم کریں',
   'update_address':     'پتہ یا واٹس ایپ اپ ڈیٹ کریں',

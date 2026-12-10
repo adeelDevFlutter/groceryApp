@@ -215,6 +215,7 @@ class _OrderCard extends StatefulWidget {
 
 class _OrderCardState extends State<_OrderCard> {
   bool _adding = false;
+  bool _cancelling = false;
 
   // TRACKING (muse branch): timeline khula hai ya band.
   bool _showTracking = false;
@@ -368,6 +369,50 @@ class _OrderCardState extends State<_OrderCard> {
 
     // Return user to home tab (they'll see cart badge update)
     Get.until((route) => Get.currentRoute == '/navigation');
+  }
+
+  // ── CANCEL CONFIRM DIALOG (muse branch) ────────────
+  Future<void> _confirmCancel(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        title: AppText(
+          'cancel_order'.tr,
+          isTitle: true,
+          color: Theme.of(ctx).colorScheme.onSurface,
+        ),
+        content: AppText(
+          'cancel_order_msg'.tr,
+          isBody: true,
+          color: Theme.of(ctx).colorScheme.onSurface,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: AppText(
+              'keep_order'.tr,
+              isButton: true,
+              color: AppColors.primary,
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: AppText(
+              'cancel_order'.tr,
+              isButton: true,
+              color: AppColors.error,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _cancelling = true);
+    await controller.cancelOrder(order);
+    if (mounted) setState(() => _cancelling = false);
   }
 
   @override
@@ -674,6 +719,53 @@ class _OrderCardState extends State<_OrderCard> {
                 if (_showTracking) ...[
                   const SizedBox(height: 16),
                   OrderTrackingTimeline(order: order),
+                ],
+
+                // ── CANCEL ORDER (muse branch, admin contract)
+                // Sirf PENDING order cancel ho sakta hai
+                // (confirmed ke baad nahi — order_note).
+                // Confirm dialog ke baad controller cancel
+                // karta hai: status 'cancelled' + history mein
+                // 'cancelled' event append.
+                if (order.status == OrderStatus.pending) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      onPressed: _cancelling
+                          ? null
+                          : () => _confirmCancel(context),
+                      icon: const Icon(
+                        Icons.cancel_outlined,
+                        size: 18,
+                        color: AppColors.error,
+                      ),
+                      label: _cancelling
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.error,
+                              ),
+                            )
+                          : AppText(
+                              'cancel_order'.tr,
+                              isButton: true,
+                              color: AppColors.error,
+                            ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(
+                          color: AppColors.error,
+                          width: 1.2,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
 
                 // ── REORDER BUTTON (only for delivered/cancelled) ──

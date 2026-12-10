@@ -146,10 +146,20 @@ class OrderStatusEvent {
   final OrderStatus status;
   final DateTime at;
 
-  const OrderStatusEvent({required this.status, required this.at});
+  /// History mein likhi ASAL string (masalan 'placed') —
+  /// toMap isi ko wapas likhta hai, taaki history round-trip
+  /// par 'placed' → 'pending' na ban jaye. Admin contract:
+  /// history mein pehla event 'placed' hi rehta hai.
+  final String rawStatus;
+
+  const OrderStatusEvent({
+    required this.status,
+    required this.at,
+    required this.rawStatus,
+  });
 
   Map<String, dynamic> toMap() => {
-        'status': status.name,
+        'status': rawStatus,
         'at': at.toIso8601String(),
       };
 
@@ -169,7 +179,11 @@ class OrderStatusEvent {
     final status = orderStatusFromString(statusValue);
     final at = DateTime.tryParse(raw['at']?.toString() ?? '');
     if (at == null) return null;
-    return OrderStatusEvent(status: status, at: at);
+    return OrderStatusEvent(
+      status: status,
+      at: at,
+      rawStatus: statusValue,
+    );
   }
 }
 
@@ -290,6 +304,22 @@ class OrderModel {
     final raw = deliverySlot.trim();
     if (raw == 'ASAP') {
       return isUrdu ? 'جلد از جلد' : 'As soon as possible';
+    }
+    // ADMIN CONTRACT: slot ISO8601 date-time bhi ho sakta hai
+    // (admin dono dikhata hai) — usay bhi khoobsurat dikhao.
+    if (raw.contains('T')) {
+      final parsed = DateTime.tryParse(raw);
+      if (parsed != null) {
+        const months = [
+          '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+        ];
+        final hour12 =
+            parsed.hour % 12 == 0 ? 12 : parsed.hour % 12;
+        final suffix = parsed.hour < 12 ? 'AM' : 'PM';
+        return '${parsed.day} ${months[parsed.month]} · '
+            '$hour12:${parsed.minute.toString().padLeft(2, '0')} $suffix';
+      }
     }
     try {
       final parts = raw.split('|');

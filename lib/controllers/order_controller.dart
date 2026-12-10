@@ -445,8 +445,34 @@ Future<bool> placeOrder({
   return false;
 }
 
-  String statusLabel(OrderStatus s) {
-    switch (s) {
+  // ── USER CANCEL (muse branch, Dec 2026) ─────────────
+  // ADMIN CONTRACT: sirf PENDING order cancel ho sakta hai
+  // (confirmed ke baad nahi). Repository status 'cancelled'
+  // karta hai + statusHistory mein 'cancelled' append karta
+  // hai. Kamyabi par history dobara load karo taaki timeline
+  // foran red cancelled state dikhaye.
+  Future<bool> cancelOrder(OrderModel order) async {
+    if (order.status != OrderStatus.pending) return false;
+
+    final ok = await _repo.cancelOrder(order);
+    if (!ok) {
+      WidgetHelpers.errorSnackbar(
+        'error'.tr,
+        'cancel_failed'.tr,
+      );
+      return false;
+    }
+
+    await loadOrders();
+
+    WidgetHelpers.successSnackbar(
+      'order_cancelled'.tr,
+      'order_cancelled_msg'.tr,
+    );
+    return true;
+  }
+
+  String statusLabel(OrderStatus s) {    switch (s) {
       case OrderStatus.pending:   return 'Pending';
       case OrderStatus.confirmed: return 'Confirmed';
       case OrderStatus.preparing: return 'Preparing';

@@ -174,6 +174,8 @@ const Map<String, String> enUs = {
   'cancel_order':       'Cancel Order',
   'edit_order':         'Edit Order',
   'cancel_order_msg':   'Are you sure you want to cancel this order?',
+  'cancel_failed':      'Order could not be cancelled. Please try again.',
+  'order_cancelled_msg': 'Your order has been cancelled.',
   'keep_order':         'Keep Order',
   'edit_order_details': 'Edit Order Details',
   'update_address':     'Update address or WhatsApp',

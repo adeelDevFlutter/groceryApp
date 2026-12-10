@@ -212,6 +212,75 @@ class OrderRepository {
     }
   }
 
+/// USER CANCEL (muse branch, Dec 2026) — ADMIN CONTRACT:
+/// user apna PENDING order cancel kar sakta hai (confirmed ke
+/// baad nahi — order_note dekhein). Status 'cancelled' + 
+/// statusHistory mein 'cancelled' event APPEND hota hai (EXACT
+/// format, admin jaisa):
+///   [{"status":"placed","at":"..."}, {"status":"cancelled","at":"..."}]
+/// Purani history mehfooz rehti hai (raw strings — 'placed'
+/// 'placed' hi rehta hai), same status dobara ho to duplicate
+/// nahi. Attribute na ho (400) to SIRF status update karo —
+/// cancel kabhi attribute ki wajah se nahi rukta.
+Future<bool> cancelOrder(OrderModel order) async {
+  // Purani history raw JSON se lo (strings waisi ki waisi).
+  final List<dynamic> history = [];
+  final rawHistory = order.statusHistoryJson;
+  if (rawHistory != null && rawHistory.trim().isNotEmpty) {
+    try {
+      final decoded = jsonDecode(rawHistory);
+      if (decoded is List) history.addAll(decoded);
+    } catch (_) {
+      // Ghalat JSON — nayi history sirf cancelled se shuru.
+    }
+  }
+  final alreadyCancelled = history.any(
+    (e) =>
+        e is Map &&
+        e['status']?.toString().toLowerCase() == 'cancelled',
+  );
+  if (!alreadyCancelled) {
+    history.add({
+      'status': 'cancelled',
+      'at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+  final historyJson = jsonEncode(history);
+
+  Future<bool> updateWith(Map<String, dynamic> data) async {
+    await AppwriteService.client.call(
+      HttpMethod.patch,
+      path:
+          '/databases/${AppwriteConstants.databaseId}/collections/${AppwriteConstants.ordersCollectionId}/documents/${order.id}',
+      params: {'data': data},
+      headers: {'content-type': 'application/json'},
+    );
+    return true;
+  }
+
+  try {
+    try {
+      return await updateWith({
+        'status': 'cancelled',
+        'statusHistory': historyJson,
+      });
+    } on AppwriteException catch (e) {
+      if (e.code != 400) rethrow;
+      debugPrint(
+        '⚠️ Cancel with statusHistory failed (400) — retrying '
+        'status only (attribute shayad console mein bana nahi)',
+      );
+      return await updateWith({'status': 'cancelled'});
+    }
+  } on AppwriteException catch (e) {
+    print('❌ Cancel order ${e.code}: ${e.message}');
+    return false;
+  } catch (e) {
+    print('❌ Cancel order error: $e');
+    return false;
+  }
+}
+
 /// Sirf is user ke apne orders — Appwrite par hi filter hota hai
 /// (userId + orderDesc $createdAt), saare orders download karke
 /// phone par filter karne wala tareeqa DELETE kar diya gaya hai.
