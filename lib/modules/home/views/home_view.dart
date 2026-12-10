@@ -267,7 +267,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
               opacity: _fadeAnim,
               child: RefreshIndicator(
                 color: AppColors.primary,
-                onRefresh: () => _productCtrl.loadInitial(),
+                onRefresh: () => _productCtrl.refreshHome(),
                 child: SingleChildScrollView(
                   controller: _scrollCtrl,
                   physics: const AlwaysScrollableScrollPhysics(),

@@ -26,7 +26,8 @@ import 'package:grocery_app/data/models/category_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/data/reposetories/product_repository.dart';
 
-class ProductController extends GetxController {
+class ProductController extends GetxController
+    with WidgetsBindingObserver {
   final ProductRepository _repo;
   final ConnectivityService _connectivity;
 
@@ -134,6 +135,19 @@ List<ProductModel> brandCategoryProducts = [];
   // ============================================================
   bool _isSyncing = false;
 
+  // ------------------------------------------------------------
+  // FEATURED REFRESH THROTTLE
+  // ------------------------------------------------------------
+  // Minimum gap between automatic featured refreshes (app
+  // resume). Pull-to-refresh is user-initiated and always
+  // refreshes. 90 seconds keeps Appwrite reads low when the
+  // user keeps switching apps — featured is max 10 docs,
+  // so one refresh is one request.
+  static const _featuredRefreshMinGap =
+      Duration(seconds: 90);
+
+  DateTime? _lastFeaturedRefreshAt;
+
   bool get isOnline => _online;
 
   bool get _online => _connectivity.isOnline.value;
@@ -144,6 +158,8 @@ List<ProductModel> brandCategoryProducts = [];
   @override
   void onInit() {
     super.onInit();
+
+    WidgetsBinding.instance.addObserver(this);
 
     ever(
       _connectivity.isOnline,
@@ -157,8 +173,48 @@ List<ProductModel> brandCategoryProducts = [];
 
   @override
   void onClose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchDebounce?.cancel();
     super.onClose();
+  }
+
+  // ------------------------------------------------------------
+  // APP LIFECYCLE — refresh featured when coming back to the app.
+  // Throttled: at most once per _featuredRefreshMinGap, so
+  // switching apps repeatedly does not burn Appwrite reads.
+  // ------------------------------------------------------------
+  @override
+  void didChangeAppLifecycleState(
+    AppLifecycleState state,
+  ) {
+    if (state == AppLifecycleState.resumed) {
+      refreshFeaturedProductsThrottled();
+    }
+  }
+
+  /// Featured refresh with throttle — used by the app-resume
+  /// lifecycle hook only. Returns early when the last featured
+  /// refresh (initial load, pull-to-refresh, or a previous
+  /// resume) was less than [_featuredRefreshMinGap] ago.
+  Future<void> refreshFeaturedProductsThrottled() async {
+    final last = _lastFeaturedRefreshAt;
+
+    if (last != null &&
+        DateTime.now().difference(last) <
+            _featuredRefreshMinGap) {
+      return;
+    }
+
+    await loadAllFeaturedProducts();
+  }
+
+  /// Home pull-to-refresh: normal products AND featured
+  /// products, both fresh. Always runs (user-initiated), no
+  /// throttle. Sequential on purpose — [loadInitial] resets
+  /// the product lists first, then featured loads on top.
+  Future<void> refreshHome() async {
+    await loadInitial();
+    await loadAllFeaturedProducts();
   }
 
   // ============================================================
@@ -298,6 +354,11 @@ List<ProductModel> brandCategoryProducts = [];
       if (_online) {
         final fresh =
             await _repo.getAllFeaturedProducts();
+
+        // A fresh Appwrite read just happened — stamp it so
+        // the throttled app-resume refresh knows when the
+        // featured list was last actually refreshed.
+        _lastFeaturedRefreshAt = DateTime.now();
 
         if (fresh.isNotEmpty) {
           allFeaturedProducts = fresh;
