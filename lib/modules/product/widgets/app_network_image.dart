@@ -134,42 +134,72 @@ class _RetryWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      color: const Color(0xFFF0F0F0),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.image_not_supported_outlined,
-            color: Colors.grey,
-            size: 26,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final h = height ?? constraints.maxHeight;
+        final w = width ?? constraints.maxWidth;
+        // OVERFLOW FIX (2026-12-11): the full icon (26) + gap
+        // (6) + Retry button (~26) is 58px tall — in a 56x56
+        // order thumbnail (order_view.dart) that overflowed by
+        // 2px (RenderFlex overflow on /orders) whenever an
+        // item image failed to load. In a small box show only
+        // a smaller icon; the whole widget stays tappable so
+        // Retry still works. Large boxes keep the old layout.
+        final compact =
+            (h.isFinite && h < 64) || (w.isFinite && w < 64);
+        final iconSize = compact
+            ? (h.isFinite ? (h * 0.4).clamp(12.0, 20.0).toDouble() : 20.0)
+            : 26.0;
+        final content = compact
+            ? Icon(
+                Icons.image_not_supported_outlined,
+                color: Colors.grey,
+                size: iconSize,
+              )
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.image_not_supported_outlined,
+                    color: Colors.grey,
+                    size: 26,
+                  ),
+                  const SizedBox(height: 6),
+                  GestureDetector(
+                    onTap: onRetry,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4CAF50),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        'Retry',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+        return GestureDetector(
+          onTap: onRetry,
+          child: Container(
+            width: width,
+            height: height,
+            color: const Color(0xFFF0F0F0),
+            alignment: Alignment.center,
+            child: content,
           ),
-          const SizedBox(height: 6),
-          GestureDetector(
-            onTap: onRetry,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 5,
-              ),
-              decoration: BoxDecoration(
-                color: const Color(0xFF4CAF50),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Text(
-                'Retry',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
