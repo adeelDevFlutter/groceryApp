@@ -197,10 +197,14 @@ class _WriteReviewSheetState extends State<WriteReviewSheet> {
                 controller: _commentCtrl,
                 maxLines: 4,
                 minLines: 3,
-                maxLength: 500,
+                // Appwrite `comment` column sirf 200 chars ka hai —
+                // zyada likhne par save fail hota hai, is liye
+                // input yahin 200 par cap hai (counter neeche
+                // dikhta hai).
+                maxLength: 200,
                 textCapitalization: TextCapitalization.sentences,
                 inputFormatters: [
-                  LengthLimitingTextInputFormatter(500),
+                  LengthLimitingTextInputFormatter(200),
                 ],
                 style: TextStyle(
                   fontSize: 14,
