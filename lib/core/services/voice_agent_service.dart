@@ -248,16 +248,21 @@ class VoiceAgentService extends GetxService {
   // ══════════════════════════════════════════════════════════
   static const Map<String, List<String>> _aliases = {
     'chicken': ['chicken', 'murgi', 'murghi', 'چکن', 'مرغی', 'chiken', 'murgh'],
-    'mango': ['mango', 'aam', 'آم', 'mangu', 'aamb'],
+    'mango': ['mango', 'aam', 'آم', 'mangu', 'aamb', 'عام'],
     'apple': ['apple', 'seb', 'saib', 'سیب'],
     'banana': ['banana', 'kela', 'kaila', 'کیلا'],
-    'potato': ['potato', 'aloo', 'alu', 'آلو', 'patato'],
-    'tomato': ['tomato', 'tamatar', 'timatar', 'ٹماٹر'],
-    'onion': ['onion', 'pyaz', 'piaz', 'piyaz', 'پیاز'],
+    'potato': ['potato', 'aloo', 'alu', 'آلو', 'patato', 'aalo'],
+    'tomato': ['tomato', 'tamatar', 'timatar', 'ٹماٹر', 'ٹومیٹو'],
+    'onion': ['onion', 'pyaz', 'piaz', 'piyaz', 'پیاز', 'انین'],
     'milk': ['milk', 'doodh', 'dudh', 'دودھ'],
     'egg': ['egg', 'eggs', 'anda', 'anday', 'انڈا', 'انڈے'],
     'rice': ['rice', 'chawal', 'chaval', 'چاول'],
-    'flour': ['flour', 'atta', 'aata', 'آٹا'],
+    'flour': ['flour', 'atta', 'aata', 'آٹا', 'چکی اٹا', 'چکی آٹا',
+      'chakki atta', 'chakki aata'],
+    // Cauliflower (2026-12-11, Aadi live log: "کولی فلاور"
+    // suna hi nahi gaya tha — alias hi nahi tha).
+    'cauliflower': ['cauliflower', 'phool gobhi', 'phoolgobhi',
+      'کولی فلاور', 'کولیفلاور', 'گوبھی', 'پھول گوبھی', 'cauli flower'],
     'oil': ['oil', 'tel', 'تیل'],
     'sugar': ['sugar', 'cheeni', 'chini', 'چینی'],
     'salt': ['salt', 'namak', 'نمک'],
@@ -1366,18 +1371,39 @@ class VoiceAgentService extends GetxService {
   /// stripped (Nestlé → nestle), Urdu/Arabic punctuation
   /// removed, spaces collapsed. Applied to BOTH the spoken
   /// words and the product names, so 'nestle' matches 'Nestlé'.
-  String _normalize(String s) {
+  /// Urdu letters are folded too (آ/أ → ا، ة → ہ، ى → ی),
+  /// so 'اٹا' matches a catalogue name written 'آٹا'.
+  static String _normalize(String s) {
     var out = s.toLowerCase();
     const accents = {
       'é': 'e', 'è': 'e', 'ê': 'e', 'á': 'a', 'à': 'a',
       'í': 'i', 'ó': 'o', 'ú': 'u', 'ü': 'u', 'ñ': 'n',
       '’': "'", '‘': "'", '´': "'",
+      'آ': 'ا', 'أ': 'ا', 'إ': 'ا', 'ة': 'ہ', 'ى': 'ی',
+      'ؤ': 'و', 'ئ': 'ی',
     };
     accents.forEach((k, v) => out = out.replaceAll(k, v));
     out = out.replaceAll(RegExp(r'[۔،,;:\.\?!\(\)\[\]"]'), ' ');
     out = out.replaceAll(RegExp(r'\s+'), ' ').trim();
     return out;
   }
+
+  /// Space-insensitive form: "lady finger" → "ladyfinger".
+  /// BUG 2 FIX (2026-12-11): the alias "ladyfinger" (one word)
+  /// never matched the catalogue name "Lady Finger" (two
+  /// words) — compare squashed on both sides instead.
+  static String _squash(String s) =>
+      _normalize(s).replaceAll(' ', '');
+
+  /// Every alias key + value, squashed — used for the
+  /// space-insensitive checks and the 1-token rule in
+  /// _matchInList. Built once from _aliases.
+  static final Set<String> _aliasWords = {
+    for (final e in _aliases.entries) ...[
+      _squash(e.key),
+      for (final a in e.value) _squash(a),
+    ],
+  };
 
   /// Fixes common STT mishearings of brand names (Bug 2):
   /// "that all cool menthol" → "dettol cool menthol".
@@ -1418,10 +1444,17 @@ class VoiceAgentService extends GetxService {
 
     // 1. Alias → canonical English key. Word-boundary match
     // only: the old `s.contains(a)` matched 'oil' inside
-    // 'boiled' and similar accidents.
+    // 'boiled' and similar accidents. Plus a space-insensitive
+    // check (BUG 2): "lady finger" must still hit the alias
+    // "ladyfinger" — squashed compare, 4+ letters only.
     String key = s;
     for (final entry in _aliases.entries) {
-      if (entry.value.any((a) => _hasPhrase(s, _normalize(a)))) {
+      if (entry.value.any((a) {
+        final na = _normalize(a);
+        if (_hasPhrase(s, na)) return true;
+        final sq = _squash(na);
+        return sq.length >= 4 && _squash(s).contains(sq);
+      })) {
         key = _normalize(entry.key);
         break;
       }
@@ -1456,6 +1489,21 @@ class VoiceAgentService extends GetxService {
         // to the cart. No strong match → null, and the agent
         // says the product was not found instead.
       }
+      // BUG 2 FIX (2026-12-11): the alias key is NOT the word
+      // the user spoke. "بھنڈی" → key "ladyfinger" finds
+      // nothing on Appwrite — "Lady Finger" is two words, and
+      // the Urdu word itself was never searched on name_ur.
+      // So on a miss, search ONCE more with the ORIGINAL
+      // spoken word (same 4-field search, no new query type),
+      // and only on a miss — cache hits still cost 0 reads.
+      if (s != key) {
+        final spokenResults = await _productCtrl.searchFromAppwrite(s);
+        if (spokenResults.isNotEmpty) {
+          await _localDb.mergeSearchResults(spokenResults);
+          final spokenMatch = _matchInList(spokenResults, key, s);
+          if (spokenMatch != null) return spokenMatch;
+        }
+      }
     } catch (e) {
       print('⚠️ Server search failed for "$key": $e');
     }
@@ -1475,8 +1523,9 @@ class VoiceAgentService extends GetxService {
   ///     'sabon') to the haystack, so brand + type is a
   ///     2-token strong match ("Dettol ka soap" → dettol +
   ///     soap), or
-  ///   • exactly 1 token matches AND that token is a canonical
-  ///     alias key (e.g. "aam" → mango, "dettol").
+  ///   • exactly 1 token matches AND that token is an alias
+  ///     key or alias word (e.g. "aam" → mango, "بھنڈی" →
+  ///     ladyfinger, "dettol").
   /// One small token alone ("cake", "cool") NEVER matches —
   /// that is how "Dettol Cool Menthol" used to become a rusk
   /// cake. Shared by the cache step, the server step and the
@@ -1490,6 +1539,9 @@ class VoiceAgentService extends GetxService {
     final normSpoken = _normalize(spoken);
     final normKey = _normalize(key);
     if (normSpoken.isEmpty) return null;
+    // BUG 2 FIX: squashed forms for space-insensitive compare.
+    final sqSpoken = _squash(normSpoken);
+    final sqKey = _squash(normKey);
 
     final tokens = _meaningfulTokens(normSpoken);
     if (!tokens.contains(normKey) && normKey.length >= 2) {
@@ -1515,12 +1567,36 @@ class VoiceAgentService extends GetxService {
           name.contains(normSpoken)) {
         return p;
       }
+      // BUG 2 FIX — space-insensitive: "ladyfinger" == "lady
+      // finger". Squashed equality on both name fields, and a
+      // squashed contains for ALIAS words only, so a plain
+      // word like "cake" still cannot match "pancake" here.
+      final sqName = _squash(name);
+      final sqNameUr = _squash(nameUr);
+      if (sqName == sqSpoken || sqNameUr == sqSpoken) return p;
+      if (sqName == sqKey || sqNameUr == sqKey) return p;
+      if (sqSpoken.length >= 4 &&
+          _aliasWords.contains(sqSpoken) &&
+          (sqName.contains(sqSpoken) || sqNameUr.contains(sqSpoken))) {
+        return p;
+      }
       final hay = '$name $nameUr $brand'.split(' ').toSet();
       final pType = ProductType.deriveType(p);
       hay.addAll(ProductType.keywordsForType(pType));
       final matched = <String>[];
+      final sqBrand = _squash(brand);
       for (final t in tokens) {
-        if (hay.contains(t)) matched.add(t);
+        if (hay.contains(t)) {
+          matched.add(t);
+        } else if (t.length >= 4 &&
+            (sqName.contains(t) ||
+                sqNameUr.contains(t) ||
+                sqBrand.contains(t))) {
+          // Space-insensitive token: "ladyfinger" matches the
+          // two-word name "Lady Finger". 4+ letters only, so
+          // "oil" can never match inside "boiled" this way.
+          matched.add(t);
+        }
       }
       if (matched.length > bestScore) {
         bestScore = matched.length;
@@ -1538,7 +1614,7 @@ class VoiceAgentService extends GetxService {
     if (bestScore >= 2) return best;
     if (bestScore == 1 &&
         bestMatched.isNotEmpty &&
-        _aliases.containsKey(bestMatched.first)) {
+        _aliasWords.contains(_squash(bestMatched.first))) {
       return best;
     }
     return null;
@@ -1562,7 +1638,9 @@ class VoiceAgentService extends GetxService {
       return n.startsWith(spoken) ||
           n.startsWith(key) ||
           nu.startsWith(spoken) ||
-          nu.startsWith(key);
+          nu.startsWith(key) ||
+          _squash(n).startsWith(_squash(spoken)) ||
+          _squash(n).startsWith(_squash(key));
     }
 
     final cStarts = startsWithPhrase(cand);
@@ -1882,8 +1960,20 @@ class VoiceAgentService extends GetxService {
         .toList();
 
     for (final seg in segments) {
-      final item = _parseSegment(seg);
-      if (item != null) results.add(item);
+      if (_isIntentPhrase(seg)) continue;
+      // BUG 1 FIX (2026-12-11): a segment with no commas can
+      // still hold several products in Urdu script ("عام ایک
+      // کلو ٹماٹر ایک کلو چکن ایک کلو"). Split it on quantity
+      // markers + known product-name boundaries instead of
+      // treating the whole line as one product. The comma /
+      // Roman-Urdu path above is untouched.
+      final items = _splitSegmentTokens(seg);
+      if (items.isNotEmpty) {
+        results.addAll(items);
+      } else {
+        final item = _parseSegment(seg);
+        if (item != null) results.add(item);
+      }
     }
 
     if (results.isEmpty) {
@@ -1894,13 +1984,244 @@ class VoiceAgentService extends GetxService {
     return results;
   }
 
+  /// Splits attached "2kg" / "1kg" / "500g" tokens into
+  /// ["2", "kg"] — STT often drops the space, and without
+  /// this "piyaz 2kg" parsed as qty 1 with "2kg" in the name.
+  List<String> _expandAttachedQty(List<String> tokens) {
+    final out = <String>[];
+    for (final t in tokens) {
+      final m =
+          RegExp(r'^(\d+)([a-zA-Z\u0600-\u06FF]+)$').firstMatch(t);
+      if (m != null) {
+        out.add(m.group(1)!);
+        out.add(m.group(2)!);
+      } else {
+        out.add(t);
+      }
+    }
+    return out;
+  }
+
+  /// Splits ONE comma-segment into items. Urdu script has no
+  /// commas ("چکی اٹا ٹومیٹو انین کولی فلاور سب ایک"), so
+  /// boundaries come from (a) known product-name phrases
+  /// (aliases + cached product names, longest match first),
+  /// and (b) a finished "name + qty + unit" — the next word
+  /// starts a new item. "سب ایک" / "sab ek" is a quantity
+  /// modifier (every item ×1), not a product name. Quantities
+  /// may also come BEFORE the name ("ایک کلو چکن").
+  List<_Item> _splitSegmentTokens(String seg) {
+    var tokens = _expandAttachedQty(seg.trim().split(RegExp(r'\s+')));
+    if (tokens.isEmpty) return const [];
+
+    // "سب ایک" → every item takes this quantity.
+    var defaultQty = 1;
+    final kept = <String>[];
+    for (var i = 0; i < tokens.length; i++) {
+      final t = tokens[i].toLowerCase();
+      if ((t == 'سب' || t == 'sab') && i + 1 < tokens.length) {
+        final nxt = tokens[i + 1].toLowerCase();
+        final d = int.tryParse(nxt) ?? _numWords[nxt];
+        if (d != null && d > 0) {
+          defaultQty = d;
+          i++; // skip the quantity word too
+          continue;
+        }
+        continue; // bare "سب": drop it, qty stays 1
+      }
+      kept.add(tokens[i]);
+    }
+    tokens = kept;
+    if (tokens.isEmpty) return const [];
+
+    final phrases = _knownNamePhrases();
+    final byFirst = <String, List<List<String>>>{};
+    for (final ph in phrases) {
+      if (ph.isEmpty) continue;
+      (byFirst[ph.first] ??= []).add(ph);
+    }
+    for (final list in byFirst.values) {
+      list.sort((a, b) => b.length.compareTo(a.length));
+    }
+
+    final items = <_Item>[];
+    var name = <String>[];
+    // True while the current name is exactly the phrase it
+    // started with — a following known phrase then starts a
+    // NEW item ("ٹماٹر پیاز" → 2 items), while a name with
+    // unknown words keeps growing ("mustard oil" stays 1).
+    var nameIsPhrase = false;
+    var qty = 1;
+    var unit = 'pcs';
+    var qtySet = false;
+    var unitSet = false;
+    var pendingQty = 1;
+    var pendingUnit = 'pcs';
+    var hasPending = false;
+
+    void flush() {
+      if (name.isEmpty) return;
+      items.add(_Item(
+        name: name.join(' ').trim(),
+        qty: qtySet ? qty : (hasPending ? pendingQty : defaultQty),
+        unit: unitSet ? unit : (hasPending ? pendingUnit : 'pcs'),
+      ));
+      name = <String>[];
+      nameIsPhrase = false;
+      qty = 1;
+      unit = 'pcs';
+      qtySet = false;
+      unitSet = false;
+      pendingQty = 1;
+      pendingUnit = 'pcs';
+      hasPending = false;
+    }
+
+    var i = 0;
+    while (i < tokens.length) {
+      final t = tokens[i].toLowerCase();
+
+      // Longest known product-name phrase starting here.
+      List<String>? match;
+      final cands = byFirst[t];
+      if (cands != null) {
+        for (final ph in cands) {
+          if (i + ph.length > tokens.length) continue;
+          var ok = true;
+          for (var k = 0; k < ph.length; k++) {
+            if (tokens[i + k].toLowerCase() != ph[k]) {
+              ok = false;
+              break;
+            }
+          }
+          if (ok) {
+            match = ph;
+            break;
+          }
+        }
+      }
+      if (match != null) {
+        // A new phrase starts a new item when the current one
+        // is finished (qty seen) or is itself just a phrase.
+        if (name.isNotEmpty && (qtySet || unitSet || nameIsPhrase)) {
+          flush();
+        }
+        name.addAll(match);
+        if (name.length == match.length) nameIsPhrase = true;
+        i += match.length;
+        continue;
+      }
+
+      final d = int.tryParse(t);
+      if (d != null && d > 0) {
+        if (name.isNotEmpty && !qtySet) {
+          qty = d;
+          qtySet = true;
+        } else if (name.isEmpty && !hasPending) {
+          pendingQty = d;
+          hasPending = true;
+        }
+        i++;
+        continue;
+      }
+
+      final w = _numWords[t];
+      if (w != null) {
+        if (name.isNotEmpty && !qtySet) {
+          qty = w;
+          qtySet = true;
+        } else if (name.isEmpty && !hasPending) {
+          pendingQty = w;
+          hasPending = true;
+        }
+        i++;
+        continue;
+      }
+
+      final u = _unitMap[t];
+      if (u != null) {
+        if (name.isNotEmpty) {
+          unit = u;
+          unitSet = true;
+        } else if (!hasPending) {
+          pendingUnit = u;
+          hasPending = true;
+        }
+        i++;
+        continue;
+      }
+
+      if (_isFiller(t)) {
+        i++;
+        continue;
+      }
+
+      // Unknown word: a finished "name + qty + unit" means the
+      // previous item is done — this word starts a new one
+      // (covers product names missing from the alias list).
+      if (name.isNotEmpty && qtySet && unitSet) flush();
+      name.add(t);
+      nameIsPhrase = false;
+      i++;
+    }
+    flush();
+    return items;
+  }
+
+  /// Known product-name phrases for segmentation: every alias
+  /// (key + values) plus the cached / loaded product names
+  /// (size words stripped), tokenized. Longest match wins at
+  /// each position in _splitSegmentTokens.
+  List<List<String>> _knownNamePhrases() {
+    final phrases = <List<String>>[];
+    final seen = <String>{};
+    void addPhrase(String raw) {
+      final toks = _normalize(raw)
+          .split(' ')
+          .where((t) =>
+              t.length >= 2 &&
+              !_isSizeToken(t) &&
+              int.tryParse(t) == null)
+          .toList();
+      if (toks.isEmpty) return;
+      final joined = toks.join(' ');
+      if (seen.add(joined)) phrases.add(toks);
+    }
+
+    for (final entry in _aliases.entries) {
+      addPhrase(entry.key);
+      for (final a in entry.value) {
+        addPhrase(a);
+      }
+    }
+    try {
+      for (final p in _repo.loadAllFromLocal()) {
+        addPhrase(p.name);
+        addPhrase(p.nameUr);
+      }
+    } catch (_) {}
+    try {
+      for (final p in _productCtrl.allProducts) {
+        addPhrase(p.name);
+        addPhrase(p.nameUr);
+      }
+    } catch (_) {}
+    return phrases;
+  }
+
+  bool _isSizeToken(String t) =>
+      _unitMap.containsKey(t) ||
+      _numWords.containsKey(t) ||
+      RegExp(r'\d').hasMatch(t);
+
   _Item? _parseSegment(String seg) {
     if (seg.trim().isEmpty) return null;
 
     // Reject segments that are purely intent phrases
     if (_isIntentPhrase(seg)) return null;
 
-    final tokens = seg.trim().split(RegExp(r'\s+'));
+    final tokens =
+        _expandAttachedQty(seg.trim().split(RegExp(r'\s+')));
     int qty = 1;
     String unit = 'pcs';
     bool qtySet = false;
