@@ -276,7 +276,7 @@ const Map<String, String> urPk = {
 
   // ── PASSWORD RECOVERY (Fix 21, muse branch) ───────────────
   'recovery_email_sent_title': 'اپنی ای میل چیک کریں',
-  'recovery_email_sent_message': 'ہم نے آپ کو پاس ورڈ ری سیٹ کرنے والی ای میل بھیجی ہے۔ اسے کھول کر لنک پر ٹیپ کریں — ایپ کھل جائے گی اور آپ نیا پاس ورڈ لگا سکیں گے۔',
+  'recovery_email_sent_message': 'Appwrite session nahi bana. Password reset ke liye mail bhej di gayi hai — mail mein diye gaye link se password reset karein (browser mein page khule ga), phir dobara login karein.',
   'reset_password_title': 'نیا پاس ورڈ لگائیں',
   'reset_password_guide': 'ای میل والے لنک سے نیا پاس ورڈ لگائیں۔ اس سے آپ کا آرڈر والا پاس ورڈ ایک ساتھ اپ ڈیٹ ہو جاتا ہے، تاکہ آپ کے آرڈر دوبارہ ہو سکیں۔',
   'reset_password_button': 'نیا پاس ورڈ لگائیں',
@@ -811,6 +811,8 @@ const Map<String, String> urPk = {
 'auth_user_disabled': 'This account has been disabled',
 'auth_too_many_requests': 'Too many attempts. Please try again later',
 'auth_network_failed': 'No internet connection. Please check your network',
+'auth_no_internet_title': 'Internet Nahi Hai',
+'auth_no_internet': 'Internet nahi hai — apna WiFi/data check karein phir dobara koshish karein',
 'auth_invalid_credential': 'Invalid credentials. Please check and try again',
 'auth_account_exists_different': 'Account exists with a different sign-in method',
 'auth_failed': 'Authentication failed. Please try again',

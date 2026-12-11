@@ -280,7 +280,7 @@ const Map<String, String> enUs = {
 
   // ── PASSWORD RECOVERY (Fix 21, muse branch) ───────────────
   'recovery_email_sent_title': 'Check Your Email',
-  'recovery_email_sent_message': 'We sent you a password reset email. Please open it and tap the link — the app will open and you can set a new password.',
+  'recovery_email_sent_message': 'Appwrite session could not be created. We sent a password reset email — open the mail and tap the link to reset your password (a page will open in your browser), then log in again.',
   'reset_password_title': 'Set a New Password',
   'reset_password_guide': 'Set a new password from the link in your email. It updates your ordering password at once, so your orders can go through again.',
   'reset_password_button': 'Set New Password',
@@ -809,6 +809,8 @@ const Map<String, String> enUs = {
 'auth_user_disabled': 'This account has been disabled',
 'auth_too_many_requests': 'Too many attempts. Please try again later',
 'auth_network_failed': 'No internet connection. Please check your network',
+'auth_no_internet_title': 'No Internet',
+'auth_no_internet': 'No internet connection — check your WiFi/data and try again.',
 'auth_invalid_credential': 'Invalid credentials. Please check and try again',
 'auth_account_exists_different': 'Account exists with a different sign-in method',
 'auth_failed': 'Authentication failed. Please try again',

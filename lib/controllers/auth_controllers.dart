@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:appwrite/appwrite.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' hide Query;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
@@ -10,6 +14,7 @@ import 'package:grocery_app/core/constants/widgetHelpers.dart';
 import 'package:grocery_app/core/routes/app_routes.dart';
 import 'package:grocery_app/core/services/appwrite_auth_service.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
+import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/core/services/credentials_storage.dart';
 import 'package:grocery_app/core/services/guest_mode_service.dart';
 import 'package:grocery_app/core/services/notification_service.dart';
@@ -22,7 +27,16 @@ class AuthController extends GetxController {
   bool isLoading = false;
   bool isDeleting = false;
 
-  final GoogleSignIn _googleSignIn = GoogleSignIn();
+  // NATIVE Google sign-in (Dec 2026): serverClientId = Appwrite
+  // native sign-in wala Web client — Google ID token isi client
+  // ke liye issue hota hai, jo Appwrite accept karta hai (Native
+  // sign-in ki "Web client IDs" list mein hai). Firebase bhi yehi
+  // token accept karta hai — ye client usi GCP project
+  // (grocery-app-26cc7) ka hai. Android client ID yahan nahi
+  // dalni.
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    serverClientId: AppwriteAuthService.googleServerClientId,
+  );
 
   // ─────────────────────────────────────────────────────────────
   // STATE
@@ -51,6 +65,10 @@ class AuthController extends GetxController {
     try {
       isLoading = true;
       update();
+
+      // LOGIN NO-INTERNET (Dec 2026): offline ho to sign-in try
+      // hi mat karo — seedha "Internet nahi hai" snackbar.
+      if (!await _checkOnlineBeforeLogin()) return;
 
       await _auth.signInWithEmailAndPassword(
         email: email,
@@ -83,10 +101,20 @@ class AuthController extends GetxController {
       );
       if (!appwriteOk &&
           AppwriteAuthService.lastRecoveryEmailSent) {
+        // RECOVERY (Part B, Dec 2026): Appwrite session nahi bana,
+        // recovery mail bheji gayi. Imaandaar message dikhao aur
+        // LOGIN par hi raho — home par drop mat karo jaise login
+        // ho gaya ho. User mail wale link se password reset kar
+        // ke dobara login karega. Firebase session bhi khatam
+        // karo taaki app state "logged in" na samjhe.
         WidgetHelpers.infoSnackbar(
           'recovery_email_sent_title'.tr,
           'recovery_email_sent_message'.tr,
         );
+        try {
+          await _auth.signOut();
+        } catch (_) {}
+        return;
       }
 
       _reloadProfile();
@@ -100,10 +128,19 @@ class AuthController extends GetxController {
         _authErrorMessage(e.code),
       );
     } catch (e) {
-      WidgetHelpers.errorSnackbar(
-        'auth_error'.tr,
-        e.toString(),
-      );
+      // LOGIN NO-INTERNET (Dec 2026): network error ho to raw
+      // exception text ki bajaye seedha "Internet nahi hai" dikhao.
+      if (_isNetworkError(e)) {
+        WidgetHelpers.errorSnackbar(
+          'auth_no_internet_title'.tr,
+          'auth_no_internet'.tr,
+        );
+      } else {
+        WidgetHelpers.errorSnackbar(
+          'auth_error'.tr,
+          e.toString(),
+        );
+      }
     } finally {
       isLoading = false;
       update();
@@ -724,6 +761,10 @@ class AuthController extends GetxController {
     update();
 
     try {
+      // LOGIN NO-INTERNET (Dec 2026): offline ho to Google
+      // picker kholo hi mat — seedha "Internet nahi hai" snackbar.
+      if (!await _checkOnlineBeforeLogin()) return;
+
       // Full cleanup before showing picker
       try {
         await _googleSignIn.disconnect();
@@ -815,12 +856,25 @@ class AuthController extends GetxController {
             await AppwriteAuthService.signInWithGoogle(
           email: user.email!,
           name: user.displayName,
+          // NATIVE (Dec 2026): Firebase se mila fresh ID token —
+          // Appwrite session browser khole baghair.
+          idToken: googleAuth.idToken,
         );
         if (appwriteResult == GoogleAppwriteResult.recoverySent) {
+          // RECOVERY (Part B, Dec 2026): Appwrite session nahi bana,
+          // recovery mail bheji gayi. Imaandaar message dikhao aur
+          // LOGIN par hi raho — home par drop mat karo jaise login
+          // ho gaya ho. User mail wale link se password reset kar
+          // ke dobara login karega. Firebase session bhi khatam
+          // karo taaki app state "logged in" na samjhe.
           WidgetHelpers.infoSnackbar(
             'recovery_email_sent_title'.tr,
             'recovery_email_sent_message'.tr,
           );
+          try {
+            await _auth.signOut();
+          } catch (_) {}
+          return;
         }
       }
 
@@ -835,10 +889,21 @@ class AuthController extends GetxController {
         _authErrorMessage(e.code),
       );
     } catch (e) {
-      WidgetHelpers.errorSnackbar(
-        'auth_google_failed'.tr,
-        'auth_something_wrong'.tr,
-      );
+      // LOGIN NO-INTERNET (Dec 2026): offline ho to "Google sign
+      // in failed" ki bajaye seedha "Internet nahi hai" dikhao.
+      // Cancel yahan kabhi nahi aata — googleUser == null pehle
+      // hi silent return ho jata hai.
+      if (_isNetworkError(e)) {
+        WidgetHelpers.errorSnackbar(
+          'auth_no_internet_title'.tr,
+          'auth_no_internet'.tr,
+        );
+      } else {
+        WidgetHelpers.errorSnackbar(
+          'auth_google_failed'.tr,
+          'auth_something_wrong'.tr,
+        );
+      }
 
       debugPrint(
         '❌ Google Sign In: $e',
@@ -877,6 +942,45 @@ class AuthController extends GetxController {
         e.toString(),
       );
     }
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // LOGIN NO-INTERNET (Dec 2026)
+  // ─────────────────────────────────────────────────────────────
+  /// Login se pehle internet check karo (ConnectivityService —
+  /// connectivity_plus + asal DNS lookup). Offline ho to
+  /// "Internet nahi hai" snackbar dikhata hai aur `false` deta
+  /// hai — caller sign-in try hi na kare. Service register na ho
+  /// to `true` (check skip — exception mapping phir bhi pakdega).
+  Future<bool> _checkOnlineBeforeLogin() async {
+    if (!Get.isRegistered<ConnectivityService>()) return true;
+    return Get.find<ConnectivityService>().checkAndAlert(
+      message: 'auth_no_internet'.tr,
+    );
+  }
+
+  /// Login mein network error pehchano: SocketException, usay
+  /// lapaitne wala ClientException, "Failed host lookup" /
+  /// "No address associated with hostname", Firebase Google
+  /// sign-in ka PlatformException network_error / ApiException 7,
+  /// aur timeouts. Ghalat password, user-not-found, cancel waghera
+  /// kabhi `true` nahi dete — un ke message waisay hi rehte hain.
+  bool _isNetworkError(Object e) {
+    if (e is SocketException) return true;
+    if (e is TimeoutException) return true;
+    if (e is PlatformException) {
+      if (e.code == 'network_error') return true;
+      // Google Sign-In ApiException 7 = NETWORK_ERROR.
+      if (e.message != null && e.message!.contains('ApiException: 7')) {
+        return true;
+      }
+      return false;
+    }
+    final text = e.toString();
+    return text.contains('SocketException') ||
+        text.contains('Failed host lookup') ||
+        text.contains('No address associated with hostname') ||
+        text.contains('Network is unreachable');
   }
 
   // ─────────────────────────────────────────────────────────────

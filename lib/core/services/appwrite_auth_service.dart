@@ -33,9 +33,11 @@
 //   password maloom nahi hoga.
 //   FIX 21 (muse branch): us waqt Appwrite session banane ki bajaye
 //   khud-ba-khud recovery email bhej di jati hai — user email wale
-//   link se app mein naya password lagata hai (completeRecovery),
-//   purana account aur uski history waisi hi rehti hai, account
-//   delete nahi hota aur naya account nahi banta.
+//   link se naya password lagata hai (completeRecovery), purana
+//   account aur uski history waisi hi rehti hai, account delete
+//   nahi hota aur naya account nahi banta. Part B (Dec 2026):
+//   link ab https reset page par jata hai (browser mein reset),
+//   "Open in app" se app ki reset screen bhi khulti hai.
 // - Firebase password reset karne se Appwrite password NAHI badalta.
 //   Pehle se bana hua Appwrite session chalta rehta hai; naya session
 //   (naya phone / logout ke baad) tabhi banega jab purana Appwrite
@@ -57,17 +59,16 @@
 //   par ek dafa dobara drop karke retry hota hai. Session delete
 //   karna sirf session khatm karta hai — account, orders ya koi
 //   data delete NAHI hota.
-// - FIX 30 (muse branch): Google users ke liye Appwrite Google
-//   OAuth2 session pehla rasta hai (signInWithGoogle mein) —
-//   password ka chakkar hi khatam: koi random password save nahi
-//   karna, koi recovery email nahi, reinstall / naya phone par bhi
-//   chalta hai. Appwrite OAuth mein user ko usi email se pehchanta
-//   hai, is liye purana account aur uski history waisi hi rehti
-//   hai. OAuth na ho sake (user ne cancel kiya, network, ya Google
-//   provider console mein enable nahi) to purana random-password +
-//   recovery flow FALLBACK ke tor par chalta hai — delete nahi hua.
-//   Trade-off: login par do Google prompts hote hain (Firebase +
-//   Appwrite) — ek dafa, phir session rehta hai.
+// - NATIVE Google sign-in (Dec 2026, muse branch): Google users
+//   ke liye Appwrite session ka pehla rasta ab ID-token session
+//   hai (signInWithGoogle mein) — Firebase Google sign-in se mila
+//   fresh ID token seedha Appwrite ko bheja jata hai: no browser,
+//   no redirect, no secret, no mail. Purana user email-match se
+//   apne existing account mein aata hai. Native na ho sake to
+//   browser OAuth2 (Fix 30) FALLBACK hai, phir purana
+//   random-password + recovery flow — delete nahi hua. Kamyab
+//   login par aik hi Google prompt hota hai (Firebase) — Appwrite
+//   ke liye alag browser prompt nahi khulta.
 //   Email users ke liye AUTO-HEAL: login par typed (Firebase)
 //   password se session na bane lekin save hue Appwrite password
 //   se ban jaye to Appwrite password ko typed password par update
@@ -87,6 +88,12 @@ import 'dart:math';
 import 'package:appwrite/appwrite.dart';
 import 'package:appwrite/enums.dart';
 import 'package:appwrite/models.dart';
+// FIX 34 (muse branch): `HttpMethod` SDK ki public `appwrite.dart`
+// se export nahi hota — `Client.call` ke liye seedha
+// `src/enums.dart` se lo (SDK pinned 24.2.0, pubspec.lock).
+// Is file mein sirf HttpMethod + ResponseType hain, enums.dart
+// wale naam (OAuthProvider waghera) se koi clash nahi.
+import 'package:appwrite/src/enums.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:grocery_app/core/constants/appwrite_constants.dart';
@@ -164,8 +171,23 @@ class AppwriteAuthService {
   static String get recoveryScheme =>
       'appwrite-callback-${AppwriteService.projectId}';
 
-  /// Recovery link: scheme://reset-password?userId=...&secret=...
-  static String get recoveryUrl => '$recoveryScheme://reset-password';
+  /// Recovery email wala link kis https page par jata hai (Part B,
+  /// Dec 2026). Pehle custom scheme tha
+  /// (appwrite-callback-...://reset-password) jo Gmail se tap
+  /// karne par khulta hi nahi tha (dead end). Ab link Firebase
+  /// Hosting page par jata hai — user browser mein hi password
+  /// reset kar leta hai (app khulna zaroori nahi). Page par
+  /// "Open in app" button bhi hai jo purane custom-scheme deep
+  /// link se app ki reset screen kholta hai.
+  /// ZAROORI: page deploy hone se pehle recovery mail ke links
+  /// 404 denge — pehle `firebase deploy --only hosting` karo
+  /// (PR body mein steps hain). Aur Appwrite console mein
+  /// `grocery-app-26cc7.firebaseapp.com` ko Web platform add
+  /// karna zaroori hai, warna browser se updateRecovery CORS
+  /// error dega. Appwrite is URL ke aage ?userId=...&secret=...
+  /// lagata hai (expire 1 ghanta).
+  static const String recoveryUrl =
+      'https://grocery-app-26cc7.firebaseapp.com/reset-password';
 
   /// Google OAuth2 session ke liye success/failure URLs (Fix 30).
   /// Scheme wahi hai jo recovery link ka hai (AndroidManifest /
@@ -175,6 +197,18 @@ class AppwriteAuthService {
   /// MainActivity ko reset-password) — koi chooser dialog nahi.
   static String get oauthSuccessUrl => '$recoveryScheme://oauth-success';
   static String get oauthFailureUrl => '$recoveryScheme://oauth-failure';
+
+  /// NATIVE Google sign-in (Dec 2026) — Google Cloud Web client ID.
+  /// `google_sign_in` ko `serverClientId` ke tor par diya jata hai
+  /// (AuthController) taaki Google ID token isi client ke liye
+  /// issue ho; Appwrite console mein Google provider ke Native
+  /// sign-in mein yehi ID "Web client IDs" mein hai, is liye
+  /// Appwrite token accept karta hai. YE SECRET NAHI — client ID
+  /// public hoti hai, is liye code mein rakhna theek hai. Android
+  /// client ID yahan NAHI dalni (wo sirf package + SHA-1 ke liye
+  /// hoti hai, token ke liye nahi).
+  static const String googleServerClientId =
+      '720929258816-2iupp0oocp00evv1mi6c0t12qpv0sss7.apps.googleusercontent.com';
 
   /// Aakhri signInWithEmail call mein recovery email bheji gayi ya
   /// nahi — AuthController login par user ko batane ke liye. Har
@@ -622,9 +656,102 @@ class AppwriteAuthService {
   }
 
   // ─────────────────────────────────────────────────────────────
-  // GOOGLE — pehle OAuth2 session, phir purana random-password
-  // flow FALLBACK ke tor par (Fix 30, muse branch)
+  // GOOGLE — pehle NATIVE ID-token session (Dec 2026), phir
+  // browser OAuth2 (Fix 30), phir purana random-password flow
+  // FALLBACK ke tor par (muse branch)
   // ─────────────────────────────────────────────────────────────
+
+  /// NATIVE Google sign-in (Dec 2026) — browser OAuth ka behtareen
+  /// badal. Firebase Google sign-in se mila fresh ID token seedha
+  /// Appwrite ko bhejo: POST /v1/account/sessions/idtoken — aik
+  /// request mein session, na browser, na redirect, na secret, na
+  /// callback URL. Purana user email-match se apne EXISTING
+  /// account mein aata hai (naya account nahi banta).
+  ///
+  /// SDK 24.2.0 mein `createIdTokenSession` nahi hai (wo 27.1.0
+  /// mein aaya) — is liye seedha REST call hai, Fix 34 wala
+  /// `Client.call` pattern (transport wahi SDK ka, session cookie
+  /// khud save hoti hai). SDK upgrade karne par is helper ko
+  /// `account.createIdTokenSession(provider: IdTokenProvider.google,
+  /// idToken: ...)` se badla ja sakta hai.
+  ///
+  /// Zaroori: pehle current (anonymous) session pakka delete karo
+  /// (Fix 28) — warna Appwrite Google identity ko anonymous user
+  /// se attach kar deta hai (native sign-in session convert karta
+  /// hai) aur purana email-matched account nahi milta.
+  ///
+  /// Nonce: install hue google_sign_in (v6) mein nonce API nahi
+  /// hai — Android par nonce ke baghair chalta hai (Appwrite
+  /// thread ke mutabiq). iOS par agar "Nonce required" (401) aaye
+  /// to google_sign_in v7 (initialize with nonce) ki zaroorat
+  /// hogi — tab dobara dekha jayega.
+  ///
+  /// `true` = native session ban gaya + email match hua. `false` =
+  /// native nahi ho saka — caller browser OAuth fallback chalata
+  /// hai. Kabhi throw NAHI karta. Token kabhi log NAHI karta.
+  static Future<bool> _tryNativeGoogleSession({
+    required String email,
+    required String idToken,
+  }) async {
+    if (idToken.isEmpty) return false;
+    try {
+      await AppwriteService.ensureReady();
+      // FIX 28 helper: pehle current session pakka delete + verify.
+      await _dropCurrentSession();
+      await AppwriteService.client.call(
+        HttpMethod.post,
+        path: '/account/sessions/idtoken',
+        params: {
+          'provider': 'google',
+          'idToken': idToken,
+        },
+        headers: {'content-type': 'application/json'},
+      );
+      // Session bana ya nahi — account.get() se verify karo.
+      final user = await AppwriteService.account.get();
+      if (user.email.isEmpty) {
+        debugPrint(
+          '⚠️ Appwrite native: session bana lekin email khali hai',
+        );
+        await _dropCurrentSession();
+        await _ensureAnonymousSession();
+        return false;
+      }
+      if (user.email.toLowerCase() != email.toLowerCase()) {
+        // Ghalat user ka session — safety: use khatam karo, taaki
+        // is user ke naam par order na bane.
+        debugPrint(
+          '⚠️ Appwrite native: email match nahi hua (${user.email})',
+        );
+        await _dropCurrentSession();
+        await _ensureAnonymousSession();
+        return false;
+      }
+      _cacheUserId(user.$id);
+      debugPrint(
+        '✅ Google Appwrite session ban gaya (native ID token): '
+        '${user.$id}',
+      );
+      return true;
+    } on AppwriteException catch (e) {
+      // 401 user_oauth2_token_invalid (audience/nonce/expired),
+      // 412 project_provider_disabled (native off / ID list mein
+      // nahi), network — sab par caller fallback chalata hai.
+      debugPrint(
+        '⚠️ Appwrite native ID-token session nahi bana: '
+        '${e.code} ${e.type} ${e.message}',
+      );
+      await _ensureAnonymousSession();
+      return false;
+    } catch (e) {
+      debugPrint(
+        '⚠️ Appwrite native ID-token session error: $e',
+      );
+      await _ensureAnonymousSession();
+      return false;
+    }
+  }
+
   /// GOOGLE OAUTH2 (Fix 30) — password ka chakkar hi khatam.
   ///
   /// Appwrite ka Google OAuth2 flow (browser mein Google account
@@ -712,32 +839,47 @@ class AppwriteAuthService {
     }
   }
 
-  /// Firebase Google login ke baad call karo. Tarteeb (Fix 30):
-  /// 0) PEHLE OAuth2 session — password ka chakkar hi khatam.
-  /// 1) FALLBACK: is device par pehle save kiya gaya random
+  /// Firebase Google login ke baad call karo. Tarteeb:
+  /// 0) PEHLE NATIVE ID-token session (Dec 2026) — Firebase se
+  ///    mila fresh ID token seedha Appwrite ko; no browser, no
+  ///    redirect, no secret, no mail. `idToken` na mile to skip.
+  /// 1) FALLBACK: browser OAuth2 session (Fix 30).
+  /// 2) FALLBACK: is device par pehle save kiya gaya random
   ///    password (purana flow — delete nahi hua).
-  /// 2) FALLBACK: naya random password se Appwrite account + session.
-  /// 3) FALLBACK: account pehle se bana ho (409) to recovery email.
+  /// 3) FALLBACK: naya random password se Appwrite account + session.
+  /// 4) FALLBACK: account pehle se bana ho (409) to recovery email.
   /// Kabhi throw NAHI karta.
   static Future<GoogleAppwriteResult> signInWithGoogle({
     required String email,
     String? name,
+    String? idToken,
   }) async {
     if (email.isEmpty) return GoogleAppwriteResult.failed;
     try {
       await AppwriteService.ensureReady();
 
-      // FIX 30, step 0: pehle OAuth2 — password ki zaroorat hi nahi.
+      // NATIVE (Dec 2026), step 0: Firebase Google sign-in se
+      // mila fresh ID token — browser khole baghair session.
+      if (idToken != null && idToken.isNotEmpty) {
+        if (await _tryNativeGoogleSession(
+          email: email,
+          idToken: idToken,
+        )) {
+          return GoogleAppwriteResult.sessionOk;
+        }
+      }
+
+      // FIX 30, step 1: browser OAuth2 — password ki zaroorat hi nahi.
       if (await _tryOAuthGoogleSession(email: email)) {
         return GoogleAppwriteResult.sessionOk;
       }
 
-      // FALLBACK 1) Is device par pehle save kiya gaya random password.
+      // FALLBACK 2) Is device par pehle save kiya gaya random password.
       if (await _trySavedGooglePassword(email)) {
         return GoogleAppwriteResult.sessionOk;
       }
 
-      // FALLBACK 2) Naya random password se Appwrite account + session.
+      // FALLBACK 3) Naya random password se Appwrite account + session.
       // FIX 33: pehle wala code create aur session dono ko ek hi
       // try/catch mein pakarta tha, is liye 400 aane par pata hi
       // nahi chalta tha ke create fail hua ya session. Asal wajah
@@ -947,10 +1089,12 @@ class AppwriteAuthService {
   // ─────────────────────────────────────────────────────────────
   /// Recovery email bhejo. Appwrite user ko email bhejta hai jis
   /// mein link hota hai: recoveryUrl + ?userId=...&secret=...
-  /// (expire 1 ghanta). Link par click karne se app khulti hai
-  /// (deep link — AndroidManifest / Info.plist mein scheme
-  /// registered hai) aur reset-password screen par userId/secret
-  /// milte hain. Kabhi throw NAHI karta.
+  /// (expire 1 ghanta). Link https reset page par khulta hai
+  /// (Part B, Dec 2026) — user browser mein hi naya password
+  /// laga leta hai; page par "Open in app" button se app ki
+  /// reset-password screen bhi khul sakti hai (deep link —
+  /// AndroidManifest / Info.plist mein scheme registered hai).
+  /// Kabhi throw NAHI karta.
   ///
   /// NOTE: ghalat / na-maujood email par bhi Appwrite 201 deta hai
   /// (account enumeration se bachne ke liye) — is liye `true` ka
