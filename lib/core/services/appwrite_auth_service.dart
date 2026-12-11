@@ -663,7 +663,7 @@ class AppwriteAuthService {
 
   /// NATIVE Google sign-in (Dec 2026) — browser OAuth ka behtareen
   /// badal. Firebase Google sign-in se mila fresh ID token seedha
-  /// Appwrite ko bhejo: POST /v1/account/sessions/idtoken — aik
+  /// Appwrite ko bhejo: POST /v1/account/sessions/id-token — aik
   /// request mein session, na browser, na redirect, na secret, na
   /// callback URL. Purana user email-match se apne EXISTING
   /// account mein aata hai (naya account nahi banta).
@@ -700,7 +700,7 @@ class AppwriteAuthService {
       await _dropCurrentSession();
       await AppwriteService.client.call(
         HttpMethod.post,
-        path: '/account/sessions/idtoken',
+        path: '/account/sessions/id-token',
         params: {
           'provider': 'google',
           'idToken': idToken,
