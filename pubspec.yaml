@@ -51,6 +51,9 @@ dependencies:
   hive: ^2.2.3
   hive_flutter: ^1.1.0
   appwrite: ^24.2.0
+  # FIX 21 (muse branch): password recovery deep link sunne ke liye
+  # (email wale link se app khulti hai). uni_links deprecated hai.
+  app_links: ^6.4.1
   image_picker:
   flutter_svg:
   intl:

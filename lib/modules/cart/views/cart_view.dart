@@ -1,69 +1,15 @@
-// import 'package:flutter/material.dart';
-// import 'package:get/get.dart';
-// import 'package:grocery_app/controllers/order_controller.dart';
-// import 'package:grocery_app/modules/cart/widgets/cart_item_tile.dart';
-// import 'package:grocery_app/modules/cart/widgets/cart_summary_section.dart';
-// import 'package:grocery_app/modules/cart/widgets/empty_cart_widgets.dart';
-
-// import '../../../controllers/cart_controller.dart';
-
-
-
-// class CartView extends StatefulWidget {
-//   const CartView({super.key});
-
-//   @override
-//   State<CartView> createState() => _CartViewState();
-// }
-
-// class _CartViewState extends State<CartView> {
-//   final CartController controller =
-//       Get.find<CartController>();
-//   late final OrderController orderController;
-
-//   @override
-//   void initState() {
-//     super.initState();
-
-//     orderController = Get.put(OrderController());
-//   }
-
-//   @override
-//   void dispose() {
-//     Get.delete<OrderController>();
-
-//     super.dispose();
-//   }
-
-      
-      
-
-//   @override
-//   Widget build(BuildContext context) {
-
-//     return SafeArea(
 //       child: Scaffold(
       
 //         backgroundColor:
-//             const Color(0xFFF8F8F8),
       
 //         appBar: AppBar(
       
 //           title: const Text("My Cart"),
       
 //           centerTitle: true,
-//         ),
       
 //         body: GetBuilder<CartController>(
       
-//           builder: (_) {
-      
-//             if (controller.cartItems.isEmpty) {
-      
-//               return const EmptyCartWidget();
-//             }
-      
-//             return Column(
       
 //               children: [
       
@@ -72,36 +18,17 @@
 //                   child: ListView.builder(
       
 //                     padding:
-//                         const EdgeInsets.all(20),
       
 //                     itemCount:
 //                         controller.cartItems.length,
       
 //                     itemBuilder:
-//                         (context, index) {
       
-//                       final item =
-//                           controller.cartItems[index];
       
-//                       return CartItemTile(
 //                         item: item,
-//                       );
-//                     },
-//                   ),
-//                 ),
       
 //                 CartSummarySection(),
       
-//               ],
-//             );
-//           },
-//         ),
-//       ),
-//     );
-//   }
-// }
-
-
 
 // lib/modules/cart/views/cart_view.dart
 // lib/modules/cart/views/cart_view.dart
@@ -235,7 +162,7 @@ class CartView extends StatelessWidget {
                       Get.offAllNamed(AppRoutes.login);
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: AppColors.primaryButton,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),

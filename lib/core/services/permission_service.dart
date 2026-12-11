@@ -1,30 +1,3 @@
-// // lib/services/permission_service.dart
-
-// import 'package:permission_handler/permission_handler.dart' as permission;
-
-// class PermissionService {
-//   static Future<bool> requestMicrophonePermission() async {
-//     final status = await permission.Permission.microphone.request();
-//     return status.isGranted;
-//   }
-  
-//   static Future<bool> checkMicrophonePermission() async {
-//     final status = await permission.Permission.microphone.status;
-//     return status.isGranted;
-//   }
-  
-//   static Future<bool> isPermissionPermanentlyDenied() async {
-//     final status = await permission.Permission.microphone.status;
-//     return status.isPermanentlyDenied;
-//   }
-  
-//   static Future<void> openAppSettings() async {
-//     await permission.openAppSettings();
-//   }
-// }
-
-
-
 
 
 // lib/services/permission_service.dart

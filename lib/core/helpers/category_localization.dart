@@ -51,8 +51,6 @@ class CategoryLocalization {
         case '6adcb29f0008a56a6eed':
         return 'category_feminine'.tr;
 
-      // case '6a8da1530029f123725c':
-      //   return 'category_photocopy'.tr;
 
       default:
         return '';

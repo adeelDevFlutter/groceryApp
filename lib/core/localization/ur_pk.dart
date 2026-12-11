@@ -7,6 +7,9 @@ const Map<String, String> urPk = {
   // ── HOME ──────────────────────────────────────────────
   'home':               'ہوم',
   'search_hint':        'تازہ مصنوعات تلاش کریں...',
+  // FIX (muse branch, search start rule): shown when a 1-2 letter
+  // query finds nothing in the cache — Appwrite needs 3+ letters.
+  'search_min_chars':   'مزید نتائج کے لیے کم از کم 3 حروف لکھیں',
   'popular_products':   'مقبول مصنوعات',
   'all_products':       'تمام مصنوعات',
   'see_all':            'سب دیکھیں',
@@ -23,7 +26,6 @@ const Map<String, String> urPk = {
 'service_photocopy_title': 'فوٹو کاپی',
 'service_photocopy_subtitle': 'اپنی دستاویزات پرنٹ کریں',
 'service_order_now': 'ابھی آرڈر کریں',
-
 
 
 // ── CONTACT US ───────────────────────────────
@@ -66,7 +68,6 @@ const Map<String, String> urPk = {
 'cylinder_added_cart': 'سِلنڈر ری فل کارٹ میں شامل کر دیا گیا',
 
 
-
 // ── PHOTOCOPY ORDER SHEET ──────────────────────────────
 'photocopy_title': 'فوٹو کاپی سروس',
 'photocopy_subtitle': 'اپ لوڈ کریں → ہم پرنٹ کریں → رائیڈر ڈیلیور کرے',
@@ -88,6 +89,9 @@ const Map<String, String> urPk = {
   'add_to_cart':        'کارٹ میں ڈالیں',
   'added_to_cart':      'کارٹ میں شامل',
   'out_of_stock_msg':   'اسٹاک ختم ہو گیا',
+  // DISCOUNT (muse branch): badge text — '10' + 'discount_off'.tr
+  // => "10% چھوٹ".
+  'discount_off':       '% چھوٹ',
   'related_products':   'متعلقہ مصنوعات',
   'description':        'تفصیل',
   'unit':               'اکائی',
@@ -105,16 +109,14 @@ const Map<String, String> urPk = {
 'no_featured_sub': 'جلد ہی ڈیلز کے لیے چیک کریں!',
 
 
-
-
-
-
   // ── CART ──────────────────────────────────────────────
   'cart':               'کارٹ',
   'my_cart':            'میرا کارٹ',
   'cart_empty':         'آپ کی کارٹ خالی ہے',
   'cart_empty_sub':     'شروع کرنے کے لیے اشیاء شامل کریں',
   'subtotal':           'ذیلی کل',
+  // DISCOUNT (muse branch): cart summary mein bachat wali row.
+  'you_saved':          'آپ نے بچائے',
   'delivery':           'ڈیلیوری',
   'total':              'کل رقم',
   'proceed_checkout':   'چیک آؤٹ کریں',
@@ -138,6 +140,9 @@ const Map<String, String> urPk = {
   'reorder': 'دوبارہ آرڈر کریں',
   'reorder_failed': 'دوبارہ آرڈر کرنے میں ناکام۔ براہ کرم دوبارہ کوشش کریں۔',
   'items_unavailable': 'کچھ اشیاء دستیاب نہیں ہیں۔ براہ کرم اپنا کارٹ جائزہ لیں۔',
+  'reorder_not_found': 'اب دستیاب نہیں ہے',
+  'reorder_out_of_stock': 'اسٹاک ختم ہے',
+  'reorder_only_available': 'صرف {count} دستیاب ہیں',
   'use_saved_address': 'محفوظ پتہ استعمال کریں',
 
   // ── CART CHECKOUT ────────────────────────────────────────
@@ -165,11 +170,52 @@ const Map<String, String> urPk = {
   'cancel_order':       'آرڈر منسوخ کریں',
   'edit_order':         'آرڈر ترمیم کریں',
   'cancel_order_msg':   'کیا آپ واقعی یہ آرڈر منسوخ کرنا چاہتے ہیں؟',
+  'cancel_failed':      'آرڈر منسوخ نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔',
+  'order_cancelled_msg': 'آپ کا آرڈر منسوخ ہو گیا ہے۔',
   'keep_order':         'آرڈر رکھیں',
   'edit_order_details': 'آرڈر کی تفصیلات ترمیم کریں',
   'update_address':     'پتہ یا واٹس ایپ اپ ڈیٹ کریں',
   'save_changes':       'تبدیلیاں محفوظ کریں',
   'order_note':         'آرڈر تصدیق سے پہلے ترمیم/منسوخی ممکن ہے',
+
+  // ── DELIVERY SLOT + ORDER TRACKING (muse branch, Dec 2026) ──
+  'delivery_slot':       'ڈیلیوری سلاٹ',
+  'delivery_slot_asap_sub': 'ہم جلد از جلد ڈیلیور کریں گے',
+  'today':               'آج',
+  'tomorrow':            'کل',
+  'track_order':         'آرڈر ٹریک کریں',
+  'hide_tracking':       'ٹریکنگ چھپائیں',
+  'tracking_placed':     'آرڈر مل گیا',
+  'tracking_confirmed':  'تصدیق ہو گئی',
+  'tracking_preparing':  'تیاری جاری ہے',
+  'tracking_on_the_way': 'راستے میں ہے',
+  'tracking_delivered':  'پہنچا دیا گیا',
+  'tracking_cancelled':  'آرڈر منسوخ ہو گیا',
+  'tracking_now':        'ابھی',
+  'tracking_pending':    'باقی ہے',
+
+  // ── REVIEWS / RATINGS (muse branch, Dec 2026) ──────────────
+  'reviews':             'ریویوز',
+  'reviews_count':       'ریویوز',
+  'no_reviews_yet':      'ابھی کوئی ریویو نہیں',
+  'no_reviews_sub':      'سب سے پہلے بتائیں کہ یہ پروڈکٹ کیسی لگی!',
+  'write_review':        'ریویو لکھیں',
+  'edit_review':         'اپنا ریویو تبدیل کریں',
+  'write_first_review':  'پہلا ریویو لکھیں',
+  'your_review':         'آپ کا ریویو',
+  'review_very_bad':     'بہت خراب',
+  'review_bad':          'اچھا نہیں',
+  'review_ok':           'ٹھیک ہے',
+  'review_good':         'اچھا ہے',
+  'review_excellent':    'بہترین!',
+  'review_comment_label': 'آپ کا ریویو',
+  'review_comment_hint': 'کوالٹی، تازگی اور پیکنگ کیسی لگی؟',
+  'review_submit':       'ریویو بھیجیں',
+  'review_saved_title':  'شکریہ!',
+  'review_saved_msg':    'آپ کا ریویو شائع ہو گیا ہے۔',
+  'review_updated_msg':  'آپ کا ریویو اپ ڈیٹ ہو گیا ہے۔',
+  'review_save_failed':  'ریویو ابھی محفوظ نہیں ہو سکا — ریویوز سیٹ ہو رہے ہیں۔ براہ کرم بعد میں دوبارہ کوشش کریں۔',
+  'review_login_required': 'ریویو لکھنے کے لیے براہ کرم لاگ ان کریں۔',
 
   // ── AUTH ──────────────────────────────────────────────
   'welcome_back':       'خوش آمدید 👋',
@@ -207,6 +253,39 @@ const Map<String, String> urPk = {
   'password_hint_signup': 'کم از کم 8 حروف حروف اور نمبروں کے ساتھ',
   'confirm_password_required': 'براہ کرم اپنے پاس ورڈ کی تصدیق کریں',
   'passwords_do_not_match': 'پاس ورڈز مماثل نہیں ہیں',
+
+  // ── CHANGE PASSWORD (Fix 18, muse branch) ──────────────────
+  'change_password': 'پاس ورڈ تبدیل کریں',
+  'change_password_guide': 'آپ کا نیا پاس ورڈ ایک ہی وقت میں دونوں جگہ لگتا ہے — لاگ ان اور آرڈر۔ اگر آپ کا آرڈر نہیں ہو رہا تو یہاں سے پاس ورڈ تبدیل کریں اور دوبارہ آرڈر کریں۔',
+  'change_password_new': 'نیا پاس ورڈ',
+  'change_password_confirm': 'نیا پاس ورڈ دہرائیں',
+  'change_password_hint_new': 'کم از کم 8 حروف',
+  'change_password_required': 'براہ کرم پاس ورڈ لکھیں',
+  'change_password_min_length': 'پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے',
+  'change_password_mismatch': 'پاس ورڈ آپس میں نہیں ملتے',
+  'change_password_button': 'پاس ورڈ تبدیل کریں',
+  'change_password_success': 'پاس ورڈ دونوں جگہ تبدیل ہو گیا۔ اب آپ آرڈر کر سکتے ہیں۔',
+  'change_password_partial': 'لاگ ان پاس ورڈ تبدیل ہو گیا، لیکن آرڈر والا پاس ورڈ تبدیل نہیں ہو سکا۔ پرانا پاس ورڈ لکھ کر دوبارہ کوشش کریں یا سپورٹ سے رابطہ کریں۔',
+  'change_password_failed': 'پاس ورڈ تبدیل نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
+  'change_password_reauth_title': 'براہ کرم تصدیق کریں کہ یہ آپ ہی ہیں',
+  'change_password_reauth_message': 'حفاظت کے لیے ایک دفعہ اپنا موجودہ پاس ورڈ لکھیں، پھر آپ کا نیا پاس ورڈ لگ جائے گا۔',
+  'change_password_old_title': 'پرانا پاس ورڈ چاہیے',
+  'change_password_old_message': 'آرڈر والا پاس ورڈ پرانے پاس ورڈ کے بغیر اپ ڈیٹ نہیں ہو سکا۔ براہ کرم ایک دفعہ اپنا پرانا پاس ورڈ لکھیں۔',
+  'change_password_old_label': 'پرانا پاس ورڈ',
+  'change_password_not_logged_in': 'پاس ورڈ تبدیل کرنے کے لیے پہلے لاگ ان کریں۔',
+
+  // ── PASSWORD RECOVERY (Fix 21, muse branch) ───────────────
+  'recovery_email_sent_title': 'اپنی ای میل چیک کریں',
+  'recovery_email_sent_message': 'Appwrite session nahi bana. Password reset ke liye mail bhej di gayi hai — mail mein diye gaye link se password reset karein (browser mein page khule ga), phir dobara login karein.',
+  'reset_password_title': 'نیا پاس ورڈ لگائیں',
+  'reset_password_guide': 'ای میل والے لنک سے نیا پاس ورڈ لگائیں۔ اس سے آپ کا آرڈر والا پاس ورڈ ایک ساتھ اپ ڈیٹ ہو جاتا ہے، تاکہ آپ کے آرڈر دوبارہ ہو سکیں۔',
+  'reset_password_button': 'نیا پاس ورڈ لگائیں',
+  'reset_password_success': 'آپ کا پاس ورڈ ری سیٹ ہو گیا۔ اب آپ آرڈر کر سکتے ہیں۔',
+  'reset_password_invalid': 'یہ ری سیٹ لنک غلط ہے یا اس کی میعاد ختم ہو گئی ہے (لنک 1 گھنٹے تک کام کرتا ہے)۔ براہ کرم نئی ای میل منگوائیں۔',
+  'reset_password_failed': 'پاس ورڈ ری سیٹ نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
+  'reset_password_resend': 'ای میل دوبارہ بھیجیں',
+  'reset_password_resent': 'ای میل دوبارہ بھیج دی گئی۔ براہ کرم اپنا ان باکس چیک کریں۔',
+  'reset_password_firebase_note': 'آپ کا آرڈر والا پاس ورڈ اپ ڈیٹ ہو گیا، لیکن لاگ ان والا پاس ورڈ اس دفعہ اپ ڈیٹ نہیں ہو سکا۔ آپ اسے بعد میں پاس ورڈ تبدیل کریں سے sync کر سکتے ہیں۔',
 
 
   // ── PROFILE ───────────────────────────────────────────
@@ -407,6 +486,9 @@ const Map<String, String> urPk = {
 
    "filter_by_brand": "برانڈ کے مطابق فلٹر کریں",
   "all_brands": "تمام برانڈز",
+  "filter_by_type": "قسم کے مطابق فلٹر کریں",
+  "all_types": "تمام اقسام",
+  "more_from_brand": "اس برانڈ کی مزید مصنوعات",
   "no_brands_available": "کوئی برانڈ دستیاب نہیں",
   "clear_filter": "فلٹر ہٹائیں",
   // ── ALL CATEGORIES VIEW ─────────────────────────────────
@@ -632,6 +714,11 @@ const Map<String, String> urPk = {
 'faq_q10': 'میں کسٹمر سپورٹ سے کیسے رابطہ کروں؟',
 'faq_a10': 'آپ ہم سے ای میل groceryGhar.team@gmail.com پر یا فون +92 333 1727772 پر رابطہ کر سکتے ہیں۔ ہم ہفتے میں 7 دن دستیاب ہیں۔',
 
+'faq_q11': 'میرا آرڈر نہیں ہو رہا۔ میں کیا کروں؟',
+'faq_a11': 'ڈراور کھولیں اور "پاس ورڈ تبدیل کریں" پر ٹیپ کریں۔ نیا پاس ورڈ لگائیں — یہ آپ کے لاگ ان اور آرڈر والے پاس ورڈ دونوں کو ایک ساتھ اپ ڈیٹ کر دیتا ہے۔ پھر دوبارہ آرڈر کریں۔',
+'faq_q12': 'میں نے گوگل سے لاگ ان کیا ہے اور میرا آرڈر نہیں ہو رہا۔ میں کیا کروں؟',
+'faq_a12': 'جب آپ نے گوگل سے لاگ ان کیا تو ایپ نے آپ کو پاس ورڈ ری سیٹ کرنے والی ای میل بھیجی تھی۔ وہ ای میل کھول کر لنک پر ٹیپ کریں — ایپ کھل جائے گی اور آپ نیا پاس ورڈ لگا سکیں گے۔ اس کے بعد دوبارہ آرڈر کریں۔',
+
 
 // ── RATE US ──────────────────────────────────────────────
 
@@ -724,6 +811,8 @@ const Map<String, String> urPk = {
 'auth_user_disabled': 'This account has been disabled',
 'auth_too_many_requests': 'Too many attempts. Please try again later',
 'auth_network_failed': 'No internet connection. Please check your network',
+'auth_no_internet_title': 'Internet Nahi Hai',
+'auth_no_internet': 'Internet nahi hai — apna WiFi/data check karein phir dobara koshish karein',
 'auth_invalid_credential': 'Invalid credentials. Please check and try again',
 'auth_account_exists_different': 'Account exists with a different sign-in method',
 'auth_failed': 'Authentication failed. Please try again',
@@ -750,7 +839,6 @@ const Map<String, String> urPk = {
 'sort_price_desc': 'قیمت: زیادہ–کم',
 
 
-
 // ── ONBOARDING ───────────────────────────────────────────
 'skip': 'چھوڑیں',
 'start_ordering': 'آرڈر شروع کریں  🛵',
@@ -769,8 +857,6 @@ const Map<String, String> urPk = {
 'onboarding_tag_3': 'ہمیشہ تیار',
 'onboarding_title_3': 'ایک کلک دور،\nجب بھی آپ کو ضرورت ہو',
 'onboarding_subtitle_3': 'گھر میں کوئی نہیں؟ غیر متوقع مہمان؟ مصروف دن؟ بس ایپ کھولیں اور سیکنڈوں میں آرڈر کریں۔ ہم مارکیٹ ریٹ پر ڈیلیوری کرتے ہیں — اور بہت سی اشیاء پر اس سے بھی کم۔ آپ کا باورچی خانہ، ہمیشہ ذخیرہ اندوز۔',
-
-
 
 
 };

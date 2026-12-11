@@ -7,6 +7,9 @@ const Map<String, String> enUs = {
   // ── HOME ──────────────────────────────────────────────
   'home':               'Home',
   'search_hint':        'Search fresh products...',
+  // FIX (muse branch, search start rule): shown when a 1-2 letter
+  // query finds nothing in the cache — Appwrite needs 3+ letters.
+  'search_min_chars':   'Type at least 3 letters for more results',
   'popular_products':   'Popular Products',
   'all_products':       'All Products',
   'see_all':            'See All',
@@ -92,6 +95,9 @@ const Map<String, String> enUs = {
   'add_to_cart':        'Add to Cart',
   'added_to_cart':      'Added to Cart',
   'out_of_stock_msg':   'Out of Stock',
+  // DISCOUNT (muse branch): badge text — use: '10' + 'discount_off'.tr
+  // => "10% off". Urdu: "10% چھوٹ".
+  'discount_off':       '% off',
   'related_products':   'Related Products',
   'description':        'Description',
   'unit':               'Unit',
@@ -112,6 +118,8 @@ const Map<String, String> enUs = {
   'cart_empty':         'Your cart is empty',
   'cart_empty_sub':     'Add items to get started',
   'subtotal':           'Subtotal',
+  // DISCOUNT (muse branch): cart summary mein bachat wali row.
+  'you_saved':          'You saved',
   'delivery':           'Delivery',
   'total':              'Total',
   'proceed_checkout':   'Proceed To Checkout',
@@ -135,6 +143,9 @@ const Map<String, String> enUs = {
   'reorder': 'Reorder',
   'reorder_failed': 'Failed to reorder. Please try again.',
   'items_unavailable': 'Some items are unavailable. Please review your cart.',
+  'reorder_not_found': 'not available anymore',
+  'reorder_out_of_stock': 'out of stock',
+  'reorder_only_available': 'only {count} available',
   'use_saved_address': 'Use saved address',
 
 
@@ -163,11 +174,52 @@ const Map<String, String> enUs = {
   'cancel_order':       'Cancel Order',
   'edit_order':         'Edit Order',
   'cancel_order_msg':   'Are you sure you want to cancel this order?',
+  'cancel_failed':      'Order could not be cancelled. Please try again.',
+  'order_cancelled_msg': 'Your order has been cancelled.',
   'keep_order':         'Keep Order',
   'edit_order_details': 'Edit Order Details',
   'update_address':     'Update address or WhatsApp',
   'save_changes':       'Save Changes',
   'order_note':         'Edit/cancel available until order is confirmed',
+
+  // ── DELIVERY SLOT + ORDER TRACKING (muse branch, Dec 2026) ──
+  'delivery_slot':       'Delivery Slot',
+  'delivery_slot_asap_sub': 'We will deliver as soon as possible',
+  'today':               'Today',
+  'tomorrow':            'Tomorrow',
+  'track_order':         'Track Order',
+  'hide_tracking':       'Hide Tracking',
+  'tracking_placed':     'Order Placed',
+  'tracking_confirmed':  'Confirmed',
+  'tracking_preparing':  'Preparing',
+  'tracking_on_the_way': 'On the way',
+  'tracking_delivered':  'Delivered',
+  'tracking_cancelled':  'Order Cancelled',
+  'tracking_now':        'Just now',
+  'tracking_pending':    'Pending',
+
+  // ── REVIEWS / RATINGS (muse branch, Dec 2026) ──────────────
+  'reviews':             'Reviews',
+  'reviews_count':       'reviews',
+  'no_reviews_yet':      'No reviews yet',
+  'no_reviews_sub':      'Be the first to share what you think about this product!',
+  'write_review':        'Write a Review',
+  'edit_review':         'Edit Your Review',
+  'write_first_review':  'Write the First Review',
+  'your_review':         'Your review',
+  'review_very_bad':     'Very bad',
+  'review_bad':          'Not good',
+  'review_ok':           'Okay',
+  'review_good':         'Good',
+  'review_excellent':    'Excellent!',
+  'review_comment_label': 'Your review',
+  'review_comment_hint': 'How was the quality, freshness and packing?',
+  'review_submit':       'Submit Review',
+  'review_saved_title':  'Thank you!',
+  'review_saved_msg':    'Your review has been published.',
+  'review_updated_msg':  'Your review has been updated.',
+  'review_save_failed':  'Review could not be saved right now — reviews are being set up. Please try again later.',
+  'review_login_required': 'Please login to write a review.',
 
   // ── AUTH ──────────────────────────────────────────────
   'welcome_back':       'Welcome Back 👋',
@@ -205,6 +257,39 @@ const Map<String, String> enUs = {
   'password_hint_signup': 'Min 8 characters with letters & numbers',
   'confirm_password_required': 'Please confirm your password',
   'passwords_do_not_match': 'Passwords do not match',
+
+  // ── CHANGE PASSWORD (Fix 18, muse branch) ──────────────────
+  'change_password': 'Change Password',
+  'change_password_guide': 'Your new password is set in both places at once — login and ordering. If your order is not going through, change your password here and try ordering again.',
+  'change_password_new': 'New Password',
+  'change_password_confirm': 'Confirm New Password',
+  'change_password_hint_new': 'At least 8 characters',
+  'change_password_required': 'Please enter a password',
+  'change_password_min_length': 'Password must be at least 8 characters',
+  'change_password_mismatch': 'Passwords do not match',
+  'change_password_button': 'Change Password',
+  'change_password_success': 'Password changed in both places. You can order now.',
+  'change_password_partial': 'Login password changed, but the ordering password could not be changed. Please try again with your old password, or contact support.',
+  'change_password_failed': 'Password could not be changed. Please try again.',
+  'change_password_reauth_title': 'Please Confirm It’s You',
+  'change_password_reauth_message': 'For security, please enter your current password once, then your new password will be set.',
+  'change_password_old_title': 'Old Password Needed',
+  'change_password_old_message': 'The ordering password could not be updated without your old password. Please enter your old password once.',
+  'change_password_old_label': 'Old Password',
+  'change_password_not_logged_in': 'Please log in first to change your password.',
+
+  // ── PASSWORD RECOVERY (Fix 21, muse branch) ───────────────
+  'recovery_email_sent_title': 'Check Your Email',
+  'recovery_email_sent_message': 'Appwrite session could not be created. We sent a password reset email — open the mail and tap the link to reset your password (a page will open in your browser), then log in again.',
+  'reset_password_title': 'Set a New Password',
+  'reset_password_guide': 'Set a new password from the link in your email. It updates your ordering password at once, so your orders can go through again.',
+  'reset_password_button': 'Set New Password',
+  'reset_password_success': 'Your password has been reset. You can order now.',
+  'reset_password_invalid': 'This reset link is invalid or has expired (links work for 1 hour). Please request a new email.',
+  'reset_password_failed': 'Password could not be reset. Please try again.',
+  'reset_password_resend': 'Send the email again',
+  'reset_password_resent': 'Email sent again. Please check your inbox.',
+  'reset_password_firebase_note': 'Your ordering password is updated, but your login password could not be updated this time. You can sync it later from Change Password.',
 
   // ── PROFILE ───────────────────────────────────────────
   'profile':            'Profile',
@@ -353,7 +438,6 @@ const Map<String, String> enUs = {
 'greeting_night_message': "Plan tomorrow's grocery list with us.",
 
 
-
 // ── DIALOGS ─────────────────────────────────────────────
 // Exit Dialog
 'exit_app_title': 'Exit App?',
@@ -401,6 +485,9 @@ const Map<String, String> enUs = {
   'category_photocopy' : 'Photocopy',
   "filter_by_brand": "Filter by brand",
   "all_brands": "All brands",
+  "filter_by_type": "Filter by type",
+  "all_types": "All types",
+  "more_from_brand": "More from this brand",
   "no_brands_available": "No brands available",
   "clear_filter": "Clear filter",
 
@@ -625,6 +712,11 @@ const Map<String, String> enUs = {
 'faq_q10': 'How do I contact customer support?',
 'faq_a10': 'You can reach us via email at groceryGhar.team@gmail.com or call us at +92 333 1727772. We are available 7 days a week.',
 
+'faq_q11': 'My order is not going through. What should I do?',
+'faq_a11': 'Open the drawer and tap "Change Password". Set a new password — it updates both your login and ordering passwords at once. Then try placing your order again.',
+'faq_q12': 'I signed in with Google and my order is not going through. What should I do?',
+'faq_a12': 'When you signed in with Google, the app sent a password reset email to you. Open that email and tap the link — the app will open and you can set a new password. After that, try placing your order again.',
+
 
 // ── RATE US ──────────────────────────────────────────────
 
@@ -661,7 +753,6 @@ const Map<String, String> enUs = {
 'rate_chip_expensive': '💸 Expensive',
 'rate_chip_needs_improvement': '🔧 Needs Improvement',
 'rate_chip_app_crashes': '📱 App Crashes',
-
 
 
 // ── EDIT PROFILE ─────────────────────────────────────────
@@ -718,6 +809,8 @@ const Map<String, String> enUs = {
 'auth_user_disabled': 'This account has been disabled',
 'auth_too_many_requests': 'Too many attempts. Please try again later',
 'auth_network_failed': 'No internet connection. Please check your network',
+'auth_no_internet_title': 'No Internet',
+'auth_no_internet': 'No internet connection — check your WiFi/data and try again.',
 'auth_invalid_credential': 'Invalid credentials. Please check and try again',
 'auth_account_exists_different': 'Account exists with a different sign-in method',
 'auth_failed': 'Authentication failed. Please try again',
@@ -727,7 +820,6 @@ const Map<String, String> enUs = {
   "no_products_sub": "Products will appear here when added",
   "offline": "Offline",
   "go_back": "Go back",
-
 
 
 // ── ALL PRODUCTS VIEW ────────────────────────────────────
@@ -742,7 +834,6 @@ const Map<String, String> enUs = {
 'sort_name': 'Name A–Z',
 'sort_price_asc': 'Price: Low–High',
 'sort_price_desc': 'Price: High–Low',
-
 
 
 // ── ONBOARDING ───────────────────────────────────────────
@@ -763,8 +854,6 @@ const Map<String, String> enUs = {
 'onboarding_tag_3': 'ALWAYS READY',
 'onboarding_title_3': 'One Tap Away,\nAnytime You Need',
 'onboarding_subtitle_3': 'Nobody home? Unexpected guests? Busy day? Just open the app and order in seconds. We deliver at market rate — and even less on many items. Your kitchen, always stocked.',
-
-
 
 
 };
