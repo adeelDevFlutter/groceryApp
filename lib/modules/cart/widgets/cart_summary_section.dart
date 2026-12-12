@@ -25,14 +25,21 @@ class CartSummarySection extends StatelessWidget {
   // (help_support_view.dart openWhatsApp).
   static const String _shopWhatsappNumber = '923007034543';
 
-  /// Order ki tafseel Roman Urdu message mein — WhatsApp par
-  /// pehle se likha hua khule ga, customer sirf Send dabaye ga.
+  /// Order ki tafseel receipt-style Roman Urdu message mein —
+  /// WhatsApp par pehle se likha hua khule ga, customer sirf
+  /// Send dabaye ga. Chat wala andaaz nahi, proper order
+  /// receipt jaisa format hai (bold heading, separator lines).
   String _buildWhatsappMessage({
     required List<CartModel> items,
     required double total,
     required Map<String, String> result,
   }) {
-    final lines = <String>['Assalam-o-Alaikum! Mera order:'];
+    const separator = '━━━━━━━━━━━━━━';
+    final lines = <String>[
+      '🧾 *NAYA ORDER*',
+      separator,
+      '*Items:*',
+    ];
     for (final item in items) {
       final product = item.product;
       final unit = product.unit.trim();
@@ -41,25 +48,27 @@ class CartSummarySection extends StatelessWidget {
           ? ' ($unit)'
           : '';
       lines.add(
-        '- ${product.name}$unitPart x${item.quantity} '
+        '• ${product.name}$unitPart × ${item.quantity} '
         '— Rs ${item.totalPrice.toStringAsFixed(0)}',
       );
     }
-    lines.add('Total: Rs ${total.toStringAsFixed(0)}');
-
-    final name = Get.find<ProfileController>().name.trim();
-    if (name.isNotEmpty) lines.add('Naam: $name');
-    lines.add('Phone: ${result['whatsapp'] ?? ''}');
-    lines.add('Address: ${result['address'] ?? ''}');
+    lines.add(separator);
+    lines.add('*Total: Rs ${total.toStringAsFixed(0)}*');
 
     final slotValue = result['deliverySlot'] ?? '';
     final slotLabel = slotValue.isEmpty || slotValue == 'ASAP'
         ? 'Jald az jald (ASAP)'
         : DeliverySlot.parse(slotValue).label(false);
-    lines.add('Delivery: $slotLabel');
+    lines.add('*Delivery:* $slotLabel');
+    lines.add('');
+
+    final name = Get.find<ProfileController>().name.trim();
+    if (name.isNotEmpty) lines.add('*Naam:* $name');
+    lines.add('*Phone:* ${result['whatsapp'] ?? ''}');
+    lines.add('*Address:* ${result['address'] ?? ''}');
 
     final note = (result['note'] ?? '').trim();
-    if (note.isNotEmpty) lines.add('Note: $note');
+    if (note.isNotEmpty) lines.add('*Note:* $note');
 
     return lines.join('\n');
   }
