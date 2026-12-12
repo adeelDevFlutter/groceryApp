@@ -18,19 +18,10 @@ class SplashView extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashView>
     with TickerProviderStateMixin {
-  late final AnimationController _rotateCtrl;
-  late final Animation<double> _rotateAnim;
-
-  late final AnimationController _dropCtrl;
-  late final Animation<double> _dropY;
-  late final Animation<double> _dropX;
-
   late final AnimationController _rideCtrl;
   late final Animation<double> _rideX;
 
   late final AnimationController _smokeCtrl;
-  late final Animation<double> _smokeOpacity;
-  late final Animation<double> _smokeScale;
 
   late final AnimationController _textCtrl;
   late final Animation<double> _textX;
@@ -51,31 +42,15 @@ class _SplashScreenState extends State<SplashView>
   }
 
   void _setupAnimations() {
-    _rotateCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 600));
-    _rotateAnim = Tween<double>(begin: 0, end: 1.5 * 2 * pi).animate(
-        CurvedAnimation(parent: _rotateCtrl, curve: Curves.easeInOut));
-
-    _dropCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 400));
-    _dropY = Tween<double>(begin: 0, end: 1).animate(
-        CurvedAnimation(parent: _dropCtrl, curve: Curves.bounceOut));
-    _dropX = Tween<double>(begin: 0, end: 1).animate(
-        CurvedAnimation(parent: _dropCtrl, curve: Curves.easeOut));
-
+    // Bike seedha bayein se dahine bhagti hai — koi rotation
+    // nahi (ghoomne se bike aadha waqt ulti dikhti thi).
     _rideCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 500));
+        vsync: this, duration: const Duration(milliseconds: 900));
     _rideX = Tween<double>(begin: 0, end: 1).animate(
         CurvedAnimation(parent: _rideCtrl, curve: Curves.easeIn));
 
     _smokeCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 500));
-    _smokeOpacity = TweenSequence([
-      TweenSequenceItem(tween: Tween<double>(begin: 0, end: 1), weight: 30),
-      TweenSequenceItem(tween: Tween<double>(begin: 1, end: 0), weight: 70),
-    ]).animate(_smokeCtrl);
-    _smokeScale = Tween<double>(begin: 0.4, end: 2.8).animate(
-        CurvedAnimation(parent: _smokeCtrl, curve: Curves.easeOut));
+        vsync: this, duration: const Duration(milliseconds: 1100));
 
     _textCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 500));
@@ -98,18 +73,19 @@ class _SplashScreenState extends State<SplashView>
   // parallel and the screen leaves after ~1.5 s total. No
   // 1800 ms wait anymore.
   Future<void> _startSequence() async {
-    // All animations start together.
-    _rotateCtrl.forward();
-    _dropCtrl.forward();
+    // Bike bhagti hai, peeche dhuwan, phir dhuwain mein se
+    // app ka naam dahine se aa kar rukta hai.
     _rideCtrl.forward();
     if (mounted) setState(() => _showSmoke = true);
     _smokeCtrl.forward();
-    if (mounted) setState(() => _showText = true);
+    await Future.delayed(const Duration(milliseconds: 450));
+    if (!mounted) return;
+    setState(() => _showText = true);
     _textCtrl.forward();
     _taglineCtrl.forward();
 
-    // Total splash time ~1.5 s (longest animation is 600 ms).
-    await Future.delayed(const Duration(milliseconds: 1500));
+    // Total splash time ~1.5 s (450 ms upar + 1050 ms yahan).
+    await Future.delayed(const Duration(milliseconds: 1050));
     if (!mounted) return;
     setState(() => _showBike = false);
 
@@ -127,8 +103,6 @@ class _SplashScreenState extends State<SplashView>
 
   @override
   void dispose() {
-    _rotateCtrl.dispose();
-    _dropCtrl.dispose();
     _rideCtrl.dispose();
     _smokeCtrl.dispose();
     _textCtrl.dispose();
@@ -142,9 +116,6 @@ class _SplashScreenState extends State<SplashView>
     final size = MediaQuery.of(context).size;
     final isDark = theme.brightness == Brightness.dark;
 
-    final bikeStartX = size.width * 0.06;
-    final bikeStartY = size.height * 0.08;
-    final bikeCenterX = size.width / 2 - 50;
     final bikeCenterY = size.height / 2 - 40;
 
     // Status bar style based on theme
@@ -196,87 +167,43 @@ class _SplashScreenState extends State<SplashView>
               ),
             ),
       
-            // ── Road dashes ──────────────────────────────
-            Positioned(
-              top: bikeCenterY + 130,
-              left: 0,
-              right: 0,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(8, (i) => Container(
-                      width: 24,
-                      height: 3,
-                      margin: const EdgeInsets.symmetric(horizontal: 6),
-                      decoration: BoxDecoration(
-                        color: isDark 
-                            ? Colors.white.withOpacity(0.15) 
-                            : AppColors.primary.withOpacity(0.20),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    )),
-              ),
-            ),
-      
             // ── DELIVERY RIDER ───────────────────────────
+            // Seedha bayein se dahine, halka bounce — rotation
+            // nahi, road nahi.
             if (_showBike)
               AnimatedBuilder(
-                animation: Listenable.merge([_rotateCtrl, _dropCtrl, _rideCtrl]),
+                animation: _rideCtrl,
                 builder: (context, _) {
-                  double bx, by;
-      
-                  if (_rideCtrl.isAnimating || _rideCtrl.isCompleted) {
-                    bx = bikeCenterX + _rideX.value * (size.width - bikeCenterX + 200);
-                    by = bikeCenterY;
-                  } else if (_dropCtrl.isAnimating || _dropCtrl.isCompleted) {
-                    bx = bikeStartX + _dropX.value * (bikeCenterX - bikeStartX);
-                    by = bikeStartY + _dropY.value * (bikeCenterY - bikeStartY);
-                  } else {
-                    bx = bikeStartX;
-                    by = bikeStartY;
-                  }
-      
+                  final bx = -120 +
+                      _rideX.value * (size.width + 240);
+                  final bob = sin(_rideX.value * pi * 6) * 3;
                   return Positioned(
                     left: bx,
-                    top: by,
-                    child: Transform.rotate(
-                      angle: _rotateCtrl.isCompleted ? 0 : _rotateAnim.value,
-                      child: const DeliveryRiderWidget(
-                        width: 100,
-                        height: 80,
-                      ),
+                    top: bikeCenterY + bob,
+                    child: const DeliveryRiderWidget(
+                      width: 100,
+                      height: 80,
                     ),
                   );
                 },
               ),
-      
-            // ── SMOKE PUFFS ──────────────────────────────
+
+            // ── SMOKE TRAIL ──────────────────────────────
+            // Bike ke peeche dhuwain ke gole, aik aik kar ke
+            // bante aur ghulte hue — naam inhi mein se aata hai.
             if (_showSmoke)
               AnimatedBuilder(
                 animation: _smokeCtrl,
                 builder: (context, _) {
-                  return Positioned(
-                    left: bikeCenterX - 10,
-                    top: bikeCenterY + 80,
-                    child: Opacity(
-                      opacity: _smokeOpacity.value,
-                      child: Transform.scale(
-                        scale: _smokeScale.value,
-                        alignment: Alignment.centerRight,
-                        child: Row(
-                          children: [
-                            _smokePuff(7, isDark),
-                            const SizedBox(width: 3),
-                            _smokePuff(10, isDark),
-                            const SizedBox(width: 4),
-                            _smokePuff(14, isDark),
-                          ],
-                        ),
-                      ),
-                    ),
+                  return Stack(
+                    children: [
+                      for (int i = 0; i < 5; i++)
+                        _smokeTrailPuff(i, size, bikeCenterY, isDark),
+                    ],
                   );
                 },
               ),
-      
+
             // ── APP NAME ─────────────────────────────────
             if (_showText)
               AnimatedBuilder(
@@ -395,13 +322,28 @@ class _SplashScreenState extends State<SplashView>
     );
   }
 
-  Widget _smokePuff(double size, bool isDark) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: isDark ? Colors.grey.shade700 : Colors.grey.shade400,
+  Widget _smokeTrailPuff(
+      int i, Size screen, double bikeY, bool isDark) {
+    // Har gola apne waqt par banta hai (bike ke guzarne ke
+    // baad), phir phail kar ghul jata hai.
+    final start = 0.12 + i * 0.14;
+    final t = ((_smokeCtrl.value - start) / 0.45).clamp(0.0, 1.0);
+    if (t <= 0) return const SizedBox.shrink();
+    final puffSize = 10 + t * 34;
+    final opacity = (t < 0.3 ? t / 0.3 : 1 - (t - 0.3) / 0.7) * 0.55;
+    return Positioned(
+      left: screen.width * (0.14 + i * 0.16) - t * 22,
+      top: bikeY + 58 - t * 14,
+      child: Opacity(
+        opacity: opacity,
+        child: Container(
+          width: puffSize,
+          height: puffSize,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
+          ),
+        ),
       ),
     );
   }
