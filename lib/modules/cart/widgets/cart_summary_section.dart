@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/constants/delevery_constants.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
+import 'package:grocery_app/data/models/cart_model.dart';
 import 'package:grocery_app/data/models/delivery_slot.dart';
 import 'package:grocery_app/modules/cart/widgets/delivery_slot_picker.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
@@ -17,6 +19,67 @@ class CartSummarySection extends StatelessWidget {
 
   final CartController cartController = Get.find<CartController>();
   final OrderController orderController = Get.find<OrderController>();
+
+  // WHATSAPP ORDER (muse branch): dukaan ka WhatsApp number —
+  // wohi jo Help & Support screen par istemal hota hai
+  // (help_support_view.dart openWhatsApp).
+  static const String _shopWhatsappNumber = '923007034543';
+
+  /// Order ki tafseel Roman Urdu message mein — WhatsApp par
+  /// pehle se likha hua khule ga, customer sirf Send dabaye ga.
+  String _buildWhatsappMessage({
+    required List<CartModel> items,
+    required double total,
+    required Map<String, String> result,
+  }) {
+    final lines = <String>['Assalam-o-Alaikum! Mera order:'];
+    for (final item in items) {
+      final product = item.product;
+      final unit = product.unit.trim();
+      final unitPart = unit.isNotEmpty &&
+              !product.name.toLowerCase().contains(unit.toLowerCase())
+          ? ' ($unit)'
+          : '';
+      lines.add(
+        '- ${product.name}$unitPart x${item.quantity} '
+        '— Rs ${item.totalPrice.toStringAsFixed(0)}',
+      );
+    }
+    lines.add('Total: Rs ${total.toStringAsFixed(0)}');
+
+    final name = Get.find<ProfileController>().name.trim();
+    if (name.isNotEmpty) lines.add('Naam: $name');
+    lines.add('Phone: ${result['whatsapp'] ?? ''}');
+    lines.add('Address: ${result['address'] ?? ''}');
+
+    final slotValue = result['deliverySlot'] ?? '';
+    final slotLabel = slotValue.isEmpty || slotValue == 'ASAP'
+        ? 'Jald az jald (ASAP)'
+        : DeliverySlot.parse(slotValue).label(false);
+    lines.add('Delivery: $slotLabel');
+
+    final note = (result['note'] ?? '').trim();
+    if (note.isNotEmpty) lines.add('Note: $note');
+
+    return lines.join('\n');
+  }
+
+  /// WhatsApp kholo tayyar message ke saath. Na khule to false —
+  /// order pehle hi place ho chuka hota hai, koi nuqsan nahi.
+  Future<bool> _openWhatsapp(String message) async {
+    final uri = Uri.parse(
+      'https://wa.me/$_shopWhatsappNumber'
+      '?text=${Uri.encodeComponent(message)}',
+    );
+    try {
+      return await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
 
 
   @override
@@ -145,9 +208,34 @@ class CartSummarySection extends StatelessWidget {
 );
 
                           if (success) {
+                            // WHATSAPP ORDER (muse branch): cart
+                            // saaf hone se PEHLE message bana lo.
+                            final viaWhatsapp =
+                                result['viaWhatsapp'] == 'true';
+                            final whatsappMessage = viaWhatsapp
+                                ? _buildWhatsappMessage(
+                                    items: List.of(
+                                        cartController.cartItems),
+                                    total: total,
+                                    result: result,
+                                  )
+                                : null;
                             cartController.clearCart();
-                            Get.snackbar('success'.tr, 'order_placed_success'.tr);
                             Get.back();
+                            if (whatsappMessage != null) {
+                              final opened =
+                                  await _openWhatsapp(whatsappMessage);
+                              Get.snackbar(
+                                'success'.tr,
+                                opened
+                                    ? 'order_placed_success'.tr
+                                    : 'order_placed_whatsapp_not_opened'
+                                        .tr,
+                              );
+                            } else {
+                              Get.snackbar('success'.tr,
+                                  'order_placed_success'.tr);
+                            }
                           }
                         },
                   style: ElevatedButton.styleFrom(
@@ -253,7 +341,7 @@ class _AddressSheetState extends State<_AddressSheet> {
     super.dispose();
   }
 
-  void _confirm() {
+  void _confirm({bool viaWhatsapp = false}) {
     final address  = _addressCtrl.text.trim();
     final whatsapp = _whatsappCtrl.text.trim();
     final note     = _noteCtrl.text.trim();   // ← NEW
@@ -273,6 +361,9 @@ class _AddressSheetState extends State<_AddressSheet> {
       // DELIVERY SLOT (muse branch): 'ASAP' ya
       // 'YYYY-MM-DD|HH:MM-HH:MM'.
       'deliverySlot': _selectedSlot.value,
+      // WHATSAPP ORDER (muse branch): order place ke baad
+      // WhatsApp kholna hai ya nahi.
+      'viaWhatsapp': viaWhatsapp ? 'true' : 'false',
     });
   }
 
@@ -691,6 +782,55 @@ class _AddressSheetState extends State<_AddressSheet> {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 12),
+
+                // ── WhatsApp order button ─────────────────
+                // WHATSAPP ORDER (muse branch): wohi form
+                // validation pehle (address + phone zaroori,
+                // laal error) — phir order app mein place,
+                // phir WhatsApp tayyar message ke saath khule.
+                GestureDetector(
+                  onTap: () => _confirm(viaWhatsapp: true),
+                  child: Container(
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF25D366),
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF25D366)
+                              .withOpacity(0.35),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          padding: const EdgeInsets.all(5),
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Image.asset(
+                            'assets/icons/ic_whatsapp.png',
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        AppText(
+                          'whatsapp_order'.tr,
+                          isButton: true,
+                          color: Colors.white,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),

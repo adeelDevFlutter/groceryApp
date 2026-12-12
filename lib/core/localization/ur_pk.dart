@@ -134,6 +134,8 @@ const Map<String, String> urPk = {
   'whatsapp_hint':      '03001234567 یا +923001234567',
   'whatsapp_note':      'ہم واٹس ایپ پر آرڈر کنفرم کریں گے',
   'confirm_order':      'آرڈر کنفرم کریں',
+  'whatsapp_order':     'واٹس ایپ پر آرڈر کریں',
+  'order_placed_whatsapp_not_opened': 'آرڈر پلیس ہو گیا، لیکن واٹس ایپ نہیں کھلا',
   'cancel':             'منسوخ کریں',
   'city_only':          'ہم صرف بہاولپور شہر میں ڈیلیوری کرتے ہیں',
   'order_total':          'آرڈر کل',

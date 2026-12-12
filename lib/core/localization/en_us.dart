@@ -137,6 +137,8 @@ const Map<String, String> enUs = {
   'whatsapp_hint':      '03001234567 or +923001234567',
   'whatsapp_note':      'We will confirm your order on WhatsApp',
   'confirm_order':      'Confirm Order',
+  'whatsapp_order':     'Order on WhatsApp',
+  'order_placed_whatsapp_not_opened': 'Order placed, but WhatsApp could not open',
   'cancel':             'Cancel',
   'city_only':          'We deliver within Bahawalpur city only',
   'order_total':          'Order Total',
