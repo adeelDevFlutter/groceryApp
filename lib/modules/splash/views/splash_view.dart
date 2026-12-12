@@ -45,9 +45,12 @@ class _SplashScreenState extends State<SplashView>
     // Bike seedha bayein se dahine bhagti hai — koi rotation
     // nahi (ghoomne se bike aadha waqt ulti dikhti thi).
     _rideCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 900));
+        vsync: this, duration: const Duration(milliseconds: 1100));
+    // easeInOut: bike foran nazar aaye, darmiyan mein raftaar,
+    // aakhir mein nikal jaye. (easeIn se bike pehle aadha waqt
+    // screen se bahir rehti thi, phir jhatke se guzar jati thi.)
     _rideX = Tween<double>(begin: 0, end: 1).animate(
-        CurvedAnimation(parent: _rideCtrl, curve: Curves.easeIn));
+        CurvedAnimation(parent: _rideCtrl, curve: Curves.easeInOut));
 
     _smokeCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1100));
@@ -78,14 +81,14 @@ class _SplashScreenState extends State<SplashView>
     _rideCtrl.forward();
     if (mounted) setState(() => _showSmoke = true);
     _smokeCtrl.forward();
-    await Future.delayed(const Duration(milliseconds: 450));
+    await Future.delayed(const Duration(milliseconds: 550));
     if (!mounted) return;
     setState(() => _showText = true);
     _textCtrl.forward();
     _taglineCtrl.forward();
 
-    // Total splash time ~1.5 s (450 ms upar + 1050 ms yahan).
-    await Future.delayed(const Duration(milliseconds: 1050));
+    // Total splash time ~1.5 s (550 ms upar + 950 ms yahan).
+    await Future.delayed(const Duration(milliseconds: 950));
     if (!mounted) return;
     setState(() => _showBike = false);
 
