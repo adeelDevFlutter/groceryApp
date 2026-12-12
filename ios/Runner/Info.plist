@@ -45,5 +45,21 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<!-- FIX 21 (muse branch): Appwrite password recovery deep link.
+	     Email wale link (appwrite-callback-<project-id>://
+	     reset-password) par click karne se app khulti hai. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>appwrite.recovery</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>appwrite-callback-6a14bcf800093850cd34</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:grocery_app/controllers/language_controller.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
+import 'package:grocery_app/core/helpers/product_type.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
 
@@ -29,127 +30,219 @@ class BrandFilterSheet extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40, height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              Row(
+          // Brands + types can get long — keep the sheet scrollable
+          // so nothing overflows on small screens.
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.85,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.tune_rounded,
-                      size: 22, color: AppColors.primary),
-                  const SizedBox(width: 10),
-                  AppText('filter_by_brand'.tr,
-                      isTitle: true,
-                      color: theme.colorScheme.onSurface),
-                  const Spacer(),
-                  GestureDetector(
-                    onTap: () => Get.back(),
-                    child: Icon(Icons.close_rounded,
-                        color: theme.colorScheme.onSurface.withOpacity(0.6)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // ✅ Obx watches BOTH isUrdu and availableBrands
-              Obx(() {
-                final isUrdu = langCtrl.isUrdu.value;
-
-                if (ctrl.isBrandsLoading.value) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary,
+                  Center(
+                    child: Container(
+                      width: 40, height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-                  );
-                }
+                  ),
+                  const SizedBox(height: 16),
 
-                if (ctrl.availableBrands.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 40),
-                    child: Center(
-                      child: AppText('no_brands_available'.tr,
-                          isBody: true, color: Colors.grey),
-                    ),
-                  );
-                }
+                  Row(
+                    children: [
+                      const Icon(Icons.tune_rounded,
+                          size: 22, color: AppColors.primary),
+                      const SizedBox(width: 10),
+                      AppText('filter_by_brand'.tr,
+                          isTitle: true,
+                          color: theme.colorScheme.onSurface),
+                      const Spacer(),
+                      GestureDetector(
+                        onTap: () => Get.back(),
+                        child: Icon(Icons.close_rounded,
+                            color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
 
-                return Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    _BrandChip(
-                      label: 'all_brands'.tr,
-                      selected: ctrl.selectedBrand.value.isEmpty,
-                      onTap: () async {
-                        await ctrl.applyBrandFilter(
-                          categoryId: categoryId,
-                          brand: '',
-                        );
-                        Get.back();
-                      },
-                    ),
-                    // ✅ Iterate keys (English), display via helper
-                    for (final englishKey in ctrl.availableBrands.keys)
-                      _BrandChip(
-                        label: ctrl.displayBrand(englishKey, isUrdu),
-                        selected: ctrl.selectedBrand.value == englishKey,
-                        onTap: () async {
+                  // ✅ Obx watches BOTH isUrdu and availableBrands
+                  Obx(() {
+                    final isUrdu = langCtrl.isUrdu.value;
+
+                    if (ctrl.isBrandsLoading.value) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 40),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      );
+                    }
+
+                    if (ctrl.availableBrands.isEmpty) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 40),
+                        child: Center(
+                          child: AppText('no_brands_available'.tr,
+                              isBody: true, color: Colors.grey),
+                        ),
+                      );
+                    }
+
+                    return Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        _BrandChip(
+                          label: 'all_brands'.tr,
+                          selected: ctrl.selectedBrand.value.isEmpty,
+                          onTap: () async {
+                            await ctrl.applyBrandFilter(
+                              categoryId: categoryId,
+                              brand: '',
+                            );
+                            Get.back();
+                          },
+                        ),
+                        // ✅ Iterate keys (English), display via helper
+                        for (final englishKey in ctrl.availableBrands.keys)
+                          _BrandChip(
+                            label: ctrl.displayBrand(englishKey, isUrdu),
+                            selected: ctrl.selectedBrand.value == englishKey,
+                            onTap: () async {
+                              // Tapping the already-selected brand
+                              // clears it (same as the clear button).
+                              if (ctrl.selectedBrand.value == englishKey) {
+                                await ctrl.applyBrandFilter(
+                                  categoryId: categoryId,
+                                  brand: '',
+                                );
+                                Get.back();
+                                return;
+                              }
+                              // Otherwise pick the brand and STAY in
+                              // the sheet so the user can pick a type.
+                              await ctrl.applyBrandFilter(
+                                categoryId: categoryId,
+                                brand: englishKey, // ✅ always English key
+                              );
+                            },
+                          ),
+                      ],
+                    );
+                  }),
+
+                  // Type section — only after a brand is picked.
+                  Obx(() {
+                    final isUrdu = langCtrl.isUrdu.value;
+
+                    if (ctrl.selectedBrand.value.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+
+                    if (ctrl.isTypesLoading.value) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 20),
+                        child: Center(
+                          child: SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              color: AppColors.primary,
+                              strokeWidth: 2.5,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    if (ctrl.availableTypes.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 20),
+                        AppText('filter_by_type'.tr,
+                            isTitle: true,
+                            color: theme.colorScheme.onSurface),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            _BrandChip(
+                              label: 'all_types'.tr,
+                              selected: ctrl.selectedType.value.isEmpty,
+                              onTap: () async {
+                                await ctrl.applyBrandFilter(
+                                  categoryId: categoryId,
+                                  brand: ctrl.selectedBrand.value,
+                                  type: '',
+                                );
+                                Get.back();
+                              },
+                            ),
+                            for (final typeKey in ctrl.availableTypes)
+                              _BrandChip(
+                                label: ProductType.label(typeKey, isUrdu),
+                                selected:
+                                    ctrl.selectedType.value == typeKey,
+                                onTap: () async {
+                                  await ctrl.applyBrandFilter(
+                                    categoryId: categoryId,
+                                    brand: ctrl.selectedBrand.value,
+                                    type: typeKey,
+                                  );
+                                  Get.back();
+                                },
+                              ),
+                          ],
+                        ),
+                      ],
+                    );
+                  }),
+
+                  const SizedBox(height: 20),
+
+                  Obx(() {
+                    if (ctrl.selectedBrand.value.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+
+                    return SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
                           await ctrl.applyBrandFilter(
                             categoryId: categoryId,
-                            brand: englishKey,   // ✅ always English key
+                            brand: '',
                           );
                           Get.back();
                         },
+                        icon: const Icon(Icons.clear_rounded, size: 18),
+                        label: AppText('clear_filter'.tr,
+                            isButton: true, color: AppColors.error),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppColors.error),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
                       ),
-                  ],
-                );
-              }),
-
-              const SizedBox(height: 20),
-
-              Obx(() {
-                if (ctrl.selectedBrand.value.isEmpty) {
-                  return const SizedBox.shrink();
-                }
-
-                return SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      await ctrl.applyBrandFilter(
-                        categoryId: categoryId,
-                        brand: '',
-                      );
-                      Get.back();
-                    },
-                    icon: const Icon(Icons.clear_rounded, size: 18),
-                    label: AppText('clear_filter'.tr,
-                        isButton: true, color: AppColors.error),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: AppColors.error),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ],
+                    );
+                  }),
+                ],
+              ),
+            ),
           ),
         ),
       ),

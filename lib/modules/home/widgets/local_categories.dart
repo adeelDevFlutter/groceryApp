@@ -105,7 +105,6 @@ CategoryModel(
     ),
 
     // In lib/modules/home/widgets/local_categories.dart — add to the list:
-
 CategoryModel(
   id: '6a8da13c001b5ac6bb83',
   emoji: '🛢️',
@@ -114,13 +113,6 @@ CategoryModel(
 ),
 
 CategoryModel(id: '6adcb29f0008a56a6eed', emoji: '🧖‍♀️', bgColor: Color(0xFFE3F2FD), textColor: Color(0xFF1565C0))
-
-// CategoryModel(
-//   id: '6a8da1530029f123725c',
-//   emoji: '📄',
-//   bgColor: const Color(0xFFF3E5F5),
-//   textColor: const Color(0xFF6A1B9A),
-// ),
 
   ];
 

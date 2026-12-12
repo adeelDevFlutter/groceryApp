@@ -1,0 +1,1 @@
+{"dependencies":{"node-appwrite":"^33.0.0"},"description":"Deletes the calling user's own Appwrite user record (account delete, groceryApp Fix 37).","engines":{"node":">=20.0.0"},"main":"src/main.js","name":"delete-appwrite-user","private":true,"scripts":{},"type":"module","version":"1.0.0"}

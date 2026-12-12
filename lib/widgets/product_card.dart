@@ -1,486 +1,8 @@
-// import 'package:flutter/material.dart';
-// import 'package:get/get.dart';
-
-// import '../modules/product/views/product_view.dart';
-
-// class ProductCard extends StatelessWidget {
-
-//   final String title;
-//   final String image;
-//   final String price;
-
-//   const ProductCard({
-//     super.key,
-//     required this.title,
-//     required this.image,
-//     required this.price,
-//   });
-
-//   @override
-//   Widget build(BuildContext context) {
-
-//     return GestureDetector(
-
-//       onTap: () {
-
-//         Get.to(() => const ProductView());
-//       },
-
-//       child: Container(
-
-//         width: 190,
-
-//         margin: const EdgeInsets.only(right: 18),
-
-//         decoration: BoxDecoration(
-
-//           color: Colors.white,
-
-//           borderRadius:
-//               BorderRadius.circular(28),
-
-//           boxShadow: [
-
-//             BoxShadow(
-//               color:
-//                   Colors.black.withOpacity(0.04),
-
-//               blurRadius: 10,
-
-//               offset: const Offset(0, 4),
-//             ),
-//           ],
-//         ),
-
-//         child: Column(
-
-//           crossAxisAlignment:
-//               CrossAxisAlignment.start,
-
-//           children: [
-
-//             Expanded(
-
-//               child: Hero(
-
-//                 tag: image,
-
-//                 child: ClipRRect(
-
-//                   borderRadius:
-//                       const BorderRadius.vertical(
-//                     top: Radius.circular(28),
-//                   ),
-
-//                   child: Image.network(
-
-//                     image,
-
-//                     width: double.infinity,
-
-//                     fit: BoxFit.cover,
-//                   ),
-//                 ),
-//               ),
-//             ),
-
-//             Padding(
-
-//               padding: const EdgeInsets.all(16),
-
-//               child: Column(
-
-//                 crossAxisAlignment:
-//                     CrossAxisAlignment.start,
-
-//                 children: [
-
-//                   Text(
-
-//                     title,
-
-//                     style: const TextStyle(
-//                       fontSize: 18,
-//                       fontWeight:
-//                           FontWeight.bold,
-//                     ),
-//                   ),
-
-//                   const SizedBox(height: 8),
-
-//                   Row(
-
-//                     mainAxisAlignment:
-//                         MainAxisAlignment
-//                             .spaceBetween,
-
-//                     children: [
-
-//                       Text(
-
-//                         price,
-
-//                         style: const TextStyle(
-//                           fontSize: 20,
-//                           color: Colors.green,
-//                           fontWeight:
-//                               FontWeight.bold,
-//                         ),
-//                       ),
-
-//                       Container(
-
-//                         padding:
-//                             const EdgeInsets.all(8),
-
-//                         decoration: BoxDecoration(
-
-//                           color: Colors.green,
-
-//                           borderRadius:
-//                               BorderRadius.circular(
-//                             12,
-//                           ),
-//                         ),
-
-//                         child: const Icon(
-//                           Icons.add,
-//                           color: Colors.white,
-//                         ),
-//                       ),
-
-//                     ],
-//                   ),
-
-//                 ],
-//               ),
-//             ),
-
-//           ],
-//         ),
-//       ),
-//     );
-//   }
-// }
-
-
-
-// import 'package:flutter/material.dart';
-// import 'package:get/get.dart';
-// import 'package:grocery_app/controllers/favourate_controller.dart';
-// import 'package:grocery_app/controllers/language_controller.dart';
-// import 'package:grocery_app/core/helpers/appwrite_helper.dart';
-// import 'package:grocery_app/core/helpers/navigation_helper.dart';
-// import 'package:grocery_app/core/services/connectivity_service.dart';
-// import 'package:grocery_app/data/models/product_model.dart';
-// import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
-// import 'package:grocery_app/modules/product/widgets/facourite_button.dart';
-
-
-// import '../../modules/product/views/product_view.dart';
-
-// class ProductCard extends StatelessWidget {
-
-//   final ProductModel product;
-
-//   const ProductCard({
-//     super.key,
-//     required this.product,
-//   });
-
-//   @override
-//   Widget build(BuildContext context) {
-//     final isUrdu = Get.find<LanguageController>().isUrdu.value;
-//     final favController = Get.find<FavouritesController>();
-
-//     return GestureDetector(
-
-//      onTap: () => NavigationHelper.openProduct(product),
-
-//       child: Container(
-
-//         width: 190,
-
-//         margin:
-//             const EdgeInsets.only(right: 18),
-
-//         decoration: BoxDecoration(
-
-//           color: Colors.white,
-
-//           borderRadius:
-//               BorderRadius.circular(28),
-
-//           boxShadow: [
-
-//             BoxShadow(
-//               color:
-//                   Colors.black.withOpacity(0.04),
-
-//               blurRadius: 10,
-//             ),
-//           ],
-//         ),
-
-//         child: Column(
-
-//           crossAxisAlignment:
-//               CrossAxisAlignment.start,
-
-//           children: [
-
-//             Expanded(
-
-//               child: // In ProductCard — keep tag as 'detail_${product.id}' to match the slider
-// AppNetworkImage(
-//   imageUrl: AppwriteHelper.getImageUrl(product.imageId),
-//   height: double.infinity,
-//   width: double.infinity,
-//   borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-// ),
-
-//             ),
-
-//             Padding(
-
-//               padding: const EdgeInsets.all(16),
-
-//               child: Column(
-
-//                 crossAxisAlignment:
-//                     CrossAxisAlignment.start,
-
-//                 children: [
-
-//                   Text(
-
-//                     product.displayName(isUrdu),
-
-//                     maxLines: 1,
-
-//                     overflow:
-//                         TextOverflow.ellipsis,
-
-//                     style: const TextStyle(
-//                       fontSize: 18,
-//                       fontWeight:
-//                           FontWeight.bold,
-//                     ),
-//                   ),
-
-//                   const SizedBox(height: 8),
-
-//                   Row(
-
-//                     mainAxisAlignment:
-//                         MainAxisAlignment
-//                             .spaceBetween,
-
-//                     children: [
-
-//                       Text(
-
-//                         "Rs ${product.price}",
-
-//                         style: const TextStyle(
-//                           color: Colors.green,
-//                           fontSize: 20,
-//                           fontWeight:
-//                               FontWeight.bold,
-//                         ),
-//                       ),
-
-//                       Container(
-
-//                         padding:
-//                             const EdgeInsets.all(8),
-
-//                         decoration: BoxDecoration(
-
-//                           color: Colors.green,
-
-//                           borderRadius:
-//                               BorderRadius.circular(
-//                             12,
-//                           ),
-//                         ),
-
-//                         child: const Icon(
-//                           Icons.add,
-//                           color: Colors.white,
-//                         ),
-//                       ),
-
-//                     ],
-//                   ),
-
-//                 ],
-//               ),
-//             ),
-
-//           ],
-//         ),
-//       ),
-//     );
-//   }
-// }
-
-
-// // ─────────────────────────────────────────────
-// //  VERTICAL PRODUCT CARD (for All Products grid)
-// // ─────────────────────────────────────────────
-
-
-// class VerticalProductCard extends StatelessWidget {
-//   late final ProductModel product;
-
-//    VerticalProductCard({required this.product});
-
-//   @override
-//   Widget build(BuildContext context) {
-//     final isUrdu = Get.find<LanguageController>().isUrdu.value;
-//     return GestureDetector(
-//      onTap: () => NavigationHelper.openProduct(product),
-//       child: Container(
-//         decoration: BoxDecoration(
-//           color: Colors.white,
-//           borderRadius: BorderRadius.circular(24),
-//           boxShadow: [
-//             BoxShadow(
-//               color: Colors.black.withOpacity(0.05),
-//               blurRadius: 14,
-//               offset: const Offset(0, 4),
-//             )
-//           ],
-//         ),
-//         child: Column(
-//           crossAxisAlignment: CrossAxisAlignment.start,
-//           children: [
-//             // Product Image
-//             Expanded(
-//               flex: 5,
-//               child: Stack(
-//                 children: [
-//                   AppNetworkImage(
-//                     imageUrl: AppwriteHelper.getImageUrl(product.imageId),
-//                     width: double.infinity,
-//                     borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-//                   ),
-//                   // Favourite button
-//                   Positioned(
-//   top: 8,
-//   right: 8,
-//   child: FavouriteButton(
-//     product: product,
-//     size: 32,
-//     iconSize: 16,
-//     favColor: const Color(0xFFEF5350),
-//     unfavColor: const Color(0xFFEF5350), // your original always used this red, even unfavourited
-//   ),
-// ),
-//                   // Discount tag
-//                   // Positioned(
-//                   //   top: 8,
-//                   //   left: 8,
-//                   //   child: Container(
-//                   //     padding: const EdgeInsets.symmetric(
-//                   //         horizontal: 8, vertical: 3),
-//                   //     decoration: BoxDecoration(
-//                   //       color: const Color(0xFF4CAF50),
-//                   //       borderRadius: BorderRadius.circular(8),
-//                   //     ),
-//                   //     child: const Text(
-//                   //       '10% OFF',
-//                   //       style: TextStyle(
-//                   //         color: Colors.white,
-//                   //         fontSize: 9,
-//                   //         fontWeight: FontWeight.w800,
-//                   //       ),
-//                   //     ),
-//                   //   ),
-//                   // ),
-//                 ],
-//               ),
-//             ),
-
-//             // Info
-//             Expanded(
-//               flex: 4,
-//               child: Padding(
-//                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-//                 child: Column(
-//                   crossAxisAlignment: CrossAxisAlignment.start,
-//                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-//                   children: [
-//                     Text(
-//                       product.displayName(isUrdu),
-//                       maxLines: 2,
-//                       overflow: TextOverflow.ellipsis,
-//                       style: const TextStyle(
-//                         fontSize: 13,
-//                         fontWeight: FontWeight.w700,
-//                         color: Color(0xFF1A1A2E),
-//                         height: 1.3,
-//                       ),
-//                     ),
-//                     const SizedBox(height: 4),
-//                     // Stars row
-//                     Row(
-//                       children: List.generate(
-//                         5,
-//                         (i) => Icon(
-//                           i < 4 ? Icons.star : Icons.star_border,
-//                           color: const Color(0xFFFFC107),
-//                           size: 11,
-//                         ),
-//                       ),
-//                     ),
-//                     const SizedBox(height: 6),
-//                     Row(
-//                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-//                       children: [
-//                         Text(
-//                           'Rs ${product.price}',
-//                           style: const TextStyle(
-//                             color: Color(0xFF2E7D32),
-//                             fontSize: 16,
-//                             fontWeight: FontWeight.w900,
-//                           ),
-//                         ),
-//                         Container(
-//                           width: 30,
-//                           height: 30,
-//                           decoration: BoxDecoration(
-//                             color: const Color(0xFF4CAF50),
-//                             borderRadius: BorderRadius.circular(10),
-//                           ),
-//                           child: const Icon(Icons.add,
-//                               color: Colors.white, size: 18),
-//                         ),
-//                       ],
-//                     ),
-//                   ],
-//                 ),
-//               ),
-//             ),
-//           ],
-//         ),
-//       ),
-//     );
-//   }
-
-// }
-
-
-
-
-
-
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/favourate_controller.dart';
 import 'package:grocery_app/controllers/language_controller.dart';
+import 'package:grocery_app/controllers/review_controller.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/helpers/appwrite_helper.dart';
 import 'package:grocery_app/core/helpers/navigation_helper.dart';
@@ -490,6 +12,8 @@ import 'package:grocery_app/core/services/photocopy_order_sheet.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/product/widgets/app_network_image.dart';
+import 'package:grocery_app/widgets/discount_price.dart';
+import 'package:grocery_app/widgets/star_rating.dart';
 import 'package:grocery_app/modules/product/widgets/facourite_button.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
 import '../../modules/product/views/product_view.dart';
@@ -546,7 +70,6 @@ class ProductCard extends StatelessWidget {
 
 
   // EXISTING BEHAVIOR — unchanged
-  // NavigationHelper.openProduct(product);
 },
       child: Container(
         width: 190,
@@ -565,11 +88,33 @@ class ProductCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: AppNetworkImage(
-                imageUrl: AppwriteHelper.getImageUrl(product.imageId),
-                height: double.infinity,
-                width: double.infinity,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              child: Stack(
+                children: [
+                  AppNetworkImage(
+                    imageUrl: AppwriteHelper.getImageUrl(product.imageId),
+                    height: double.infinity,
+                    width: double.infinity,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                  ),
+                  // FIX 35 (muse branch): stock 0 ho to image
+                  // par "Out of Stock" badge dikhao.
+                  if (product.isOutOfStock)
+                    const Positioned(
+                      top: 10,
+                      left: 10,
+                      child: _OutOfStockBadge(),
+                    ),
+                  // DISCOUNT (muse branch): "% off" badge image
+                  // par — discount 0 ho to kuch nahi dikhta.
+                  if (product.hasDiscount)
+                    Positioned(
+                      top: 10,
+                      right: 10,
+                      child: DiscountBadge(
+                        discountPercent: product.discountPercent,
+                      ),
+                    ),
+                ],
               ),
             ),
             Padding(
@@ -585,16 +130,40 @@ class ProductCard extends StatelessWidget {
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
+      // REVIEWS (muse branch): sirf cached average — card
+      // khud koi query nahi karta (free tier). Cache khaali
+      // ho to kuch nahi dikhta.
+      GetBuilder<ReviewController>(
+        builder: (reviewCtrl) {
+          final summary =
+              reviewCtrl.cachedSummary(product.id);
+          if (summary == null || summary.count <= 0) {
+            return const SizedBox.shrink();
+          }
+          return Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: RatingChip(
+              average: summary.average,
+              count: summary.count,
+            ),
+          );
+        },
+      ),
       const SizedBox(height: 8),
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
-            child: AppText(
-              "Rs ${product.price.toStringAsFixed(0)}",
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppColors.primary,
+            // DISCOUNT (muse branch): discounted price + purani
+            // price strikethrough (badge image par hai).
+            child: DiscountPrice(
+              product: product,
+              showBadge: false,
+              priceStyle: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.primary,
+              ),
             ),
           ),
           Container(
@@ -621,7 +190,6 @@ class ProductCard extends StatelessWidget {
 // ─────────────────────────────────────────────
 //  VERTICAL PRODUCT CARD (for All Products grid)
 // ─────────────────────────────────────────────
-
 class VerticalProductCard extends StatelessWidget {
   final ProductModel product;
 
@@ -671,7 +239,6 @@ class VerticalProductCard extends StatelessWidget {
 
 
   // EXISTING BEHAVIOR — unchanged
-  // NavigationHelper.openProduct(product);
 },
       child: Container(
         decoration: BoxDecoration(
@@ -698,14 +265,39 @@ class VerticalProductCard extends StatelessWidget {
                     width: double.infinity,
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                   ),
+                  // FIX 35 (muse branch): stock 0 ho to image
+                  // par "Out of Stock" badge dikhao.
+                  // DISCOUNT (muse branch): us ke neeche "% off"
+                  // badge — dono aik Column mein, top-left.
+                  if (product.isOutOfStock || product.hasDiscount)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (product.isOutOfStock)
+                            const _OutOfStockBadge(),
+                          if (product.isOutOfStock &&
+                              product.hasDiscount)
+                            const SizedBox(height: 4),
+                          if (product.hasDiscount)
+                            DiscountBadge(
+                              discountPercent: product.discountPercent,
+                            ),
+                        ],
+                      ),
+                    ),
                   // Favourite button
                   Positioned(
                     top: 8,
                     right: 8,
+                    // FIX 25: touch target 32 -> 40 (image par
+                    // Positioned hai, layout par koi asar nahi).
                     child: FavouriteButton(
                       product: product,
-                      size: 32,
-                      iconSize: 16,
+                      size: 40,
+                      iconSize: 20,
                       favColor: const Color(0xFFEF5350),
                       unfavColor: const Color(0xFFEF5350),
                     ),
@@ -738,34 +330,49 @@ Expanded(
           ),
         ),
 
-        // Stars — fixed, never grow
-        // Row(
-        //   children: List.generate(5, (i) => Icon(
-        //     i < 4 ? Icons.star : Icons.star_border,
-        //     color: const Color(0xFFFFC107),
-        //     size: 11,
-        //   )),
-        // ),
+        // REVIEWS (muse branch): sirf cached average — card
+        // khud koi query nahi karta (free tier).
+        GetBuilder<ReviewController>(
+          builder: (reviewCtrl) {
+            final summary =
+                reviewCtrl.cachedSummary(product.id);
+            if (summary == null || summary.count <= 0) {
+              return const SizedBox.shrink();
+            }
+            return RatingChip(
+              average: summary.average,
+              count: summary.count,
+            );
+          },
+        ),
 
-        // Price + add button — fixed at bottom
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Flexible(
-              child: AppText(
-                'Rs ${product.price.toStringAsFixed(0)}',
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primary,
+              // DISCOUNT (muse branch): discounted price +
+              // purani price strikethrough (badge image par hai).
+              child: DiscountPrice(
+                product: product,
+                showBadge: false,
+                priceStyle: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
               ),
             ),
+            // FIX 25: touch target 28 -> 36 (card ki info
+            // section mein Flexible naam hai, is liye overflow
+            // nahi hoga — naam zaroorat par 1 line ho jata hai).
             Container(
-              width: 28, height: 28,
+              width: 36, height: 36,
               decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(8),
+                // FIX 27: safed "+" icon par gehra green (5.2:1).
+                color: AppColors.primaryButton,
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.add, color: Colors.white, size: 16),
+              child: const Icon(Icons.add, color: Colors.white, size: 20),
             ),
           ],
         ),
@@ -774,6 +381,36 @@ Expanded(
   ),
 ),
           ],
+        ),
+      ),
+    );
+  }
+}
+// ─────────────────────────────────────────────
+//  FIX 35 (muse branch): OUT OF STOCK BADGE
+// ─────────────────────────────────────────────
+// Search view wali pill jaisi styling — AppColors.redSurface
+// background, AppColors.error text (naya rang nahi ghada).
+// Sirf tab dikhta hai jab product.isOutOfStock (stock <= 0) ho.
+// Text localized hai: 'out_of_stock_msg' -> "Out of Stock" /
+// "اسٹاک ختم ہو گیا". Add-to-cart button ko nahi chheda gaya.
+class _OutOfStockBadge extends StatelessWidget {
+  const _OutOfStockBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppColors.redSurface,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        'out_of_stock_msg'.tr,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: AppColors.error,
         ),
       ),
     );
