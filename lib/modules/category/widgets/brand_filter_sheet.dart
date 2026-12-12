@@ -126,12 +126,21 @@ class BrandFilterSheet extends StatelessWidget {
                                 Get.back();
                                 return;
                               }
-                              // Otherwise pick the brand and STAY in
-                              // the sheet so the user can pick a type.
+                              // Pick the brand — items update on the
+                              // screen behind the sheet right away.
                               await ctrl.applyBrandFilter(
                                 categoryId: categoryId,
                                 brand: englishKey, // ✅ always English key
                               );
+                              // No types to pick (0 or 1) — nothing
+                              // left to do in the sheet, close it so
+                              // the brand's items show immediately.
+                              // With 2+ types the sheet stays open
+                              // and the type row slides in below.
+                              if (ctrl.availableTypes.length < 2 &&
+                                  Get.isBottomSheetOpen == true) {
+                                Get.back();
+                              }
                             },
                           ),
                       ],
