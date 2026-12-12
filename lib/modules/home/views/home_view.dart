@@ -352,11 +352,51 @@ _sectionContent(
         transition: Transition.downToUp,
         duration: const Duration(milliseconds: 300),
       ),
-      backgroundColor: AppColors.primary,
+      // Grocery Assistant button: tokri (grocery) + chhota mic
+      // badge (bol kar order) — emoji ki jagah asal icon, har
+      // phone par aik jaisa aur parhne na aane wale ko bhi saaf.
+      backgroundColor: Colors.transparent,
       elevation: 6,
-      child: const Text(
-        '🤖',
-        style: TextStyle(fontSize: 24),
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF66BB6A), Color(0xFF2E7D32)],
+          ),
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            const Icon(
+              Icons.shopping_basket_rounded,
+              color: Colors.white,
+              size: 28,
+            ),
+            Positioned(
+              top: 6,
+              right: 6,
+              child: Container(
+                width: 19,
+                height: 19,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFF9800),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: const Icon(
+                  Icons.mic_rounded,
+                  color: Colors.white,
+                  size: 10,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
