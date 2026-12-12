@@ -23,7 +23,7 @@ class CartSummarySection extends StatelessWidget {
   // WHATSAPP ORDER (muse branch): dukaan ka WhatsApp number —
   // wohi jo Help & Support screen par istemal hota hai
   // (help_support_view.dart openWhatsApp).
-  static const String _shopWhatsappNumber = '923007034543';
+  static const String _shopWhatsappNumber = '923331727772';
 
   /// Order ki tafseel receipt-style Roman Urdu message mein —
   /// WhatsApp par pehle se likha hua khule ga, customer sirf

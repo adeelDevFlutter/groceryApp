@@ -274,7 +274,7 @@ class HelpSupportView extends StatelessWidget {
   }
 
   Future<void> openWhatsApp() async {
-    const phone = '923007034543';
+    const phone = '923331727772';
     const message = 'Hello GroceryGhar Team';
 
     final Uri whatsappUri = Uri.parse(
