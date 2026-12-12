@@ -138,8 +138,15 @@ class BrandFilterSheet extends StatelessWidget {
                     );
                   }),
 
-                  // Type section — only after a brand is picked.
-                  Obx(() {
+                  // Type section — hidden until a brand is picked,
+                  // then it slides open smoothly (AnimatedSize).
+                  // A brand with only one type gets no type row:
+                  // filtering by its only type would change nothing.
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeInOut,
+                    alignment: Alignment.topCenter,
+                    child: Obx(() {
                     final isUrdu = langCtrl.isUrdu.value;
 
                     if (ctrl.selectedBrand.value.isEmpty) {
@@ -162,7 +169,7 @@ class BrandFilterSheet extends StatelessWidget {
                       );
                     }
 
-                    if (ctrl.availableTypes.isEmpty) {
+                    if (ctrl.availableTypes.length < 2) {
                       return const SizedBox.shrink();
                     }
 
@@ -208,7 +215,8 @@ class BrandFilterSheet extends StatelessWidget {
                         ),
                       ],
                     );
-                  }),
+                    }),
+                  ),
 
                   const SizedBox(height: 20),
 
@@ -279,6 +287,17 @@ class _BrandChip extends StatelessWidget {
                 : Colors.grey.withOpacity(0.25),
             width: 1.2,
           ),
+          // Selected chip lifts off the sheet with a soft
+          // accent shadow; unselected chips stay flat outline.
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primary.withOpacity(0.35),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : const [],
         ),
         child: AppText(
           label,
