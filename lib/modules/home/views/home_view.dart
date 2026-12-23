@@ -5,6 +5,7 @@ import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:grocery_app/controllers/banner_controller.dart';
 import 'package:grocery_app/controllers/navigation_controller.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
@@ -18,6 +19,7 @@ import 'package:grocery_app/core/theme/app_responsive.dart';
 import 'package:grocery_app/data/models/category_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/modules/home/views/chat_agnet_view.dart';
+import 'package:grocery_app/modules/home/widgets/home_banner.dart';
 import 'package:grocery_app/modules/home/widgets/local_categories.dart';
 import 'package:grocery_app/modules/home/widgets/service_card.dart';
 import 'package:grocery_app/shared/widgets/app_drawer.dart';
@@ -267,7 +269,12 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
               opacity: _fadeAnim,
               child: RefreshIndicator(
                 color: AppColors.primary,
-                onRefresh: () => _productCtrl.refreshHome(),
+                onRefresh: () async {
+                  await Future.wait([
+                    _productCtrl.refreshHome(),
+                    Get.find<BannerController>().refreshBanners(),
+                  ]);
+                },
                 child: SingleChildScrollView(
                   controller: _scrollCtrl,
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -285,6 +292,16 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
                         ),
                       ),
                       const SizedBox(height: 20),
+                      // PUBLICITY BANNER: search ke neeche.
+                      // Active banner na ho to hissa gayab.
+                      if (!_isSearching) ...[
+                        const BannerSlider(),
+                        Obx(
+                          () => Get.find<BannerController>().hasBanners
+                              ? const SizedBox(height: 20)
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
                       if (_isSearching)
                         _buildSearchResults()
                       else
@@ -707,7 +724,12 @@ _sectionContent(
   Widget _buildPopularProducts() {
   return SizedBox(
     height: 260,
-    child: GetBuilder<ProductController>(
+    child: Obx(() {
+      // hasBanners yahin parho taaki Obx banner ki
+      // tabdeeli par featured ko dobara banaye aur
+      // autoPlay foran band/chal ho.
+      final bannerActive = Get.find<BannerController>().hasBanners;
+      return GetBuilder<ProductController>(
       builder: (ctrl) {
         final featured = ctrl.allFeaturedProducts.isNotEmpty
             ? ctrl.allFeaturedProducts
@@ -721,7 +743,15 @@ _sectionContent(
           );
         }
 
+        // PUBLICITY BANNER usool: banner ho to featured
+        // auto-slide BAND (user ungli se slide kare),
+        // banner na ho to featured khud slide kare —
+        // screen par hamesha sirf aik cheez hile.
         return CarouselSlider.builder(
+          // Key badalne se carousel dobara banta hai, warna
+          // autoPlay ki tabdeeli purane timer par asar
+          // nahi karti.
+          key: ValueKey('featured-banner-$bannerActive'),
           itemCount: featured.length,
           itemBuilder: (context, index, realIndex) {
             return Padding(
@@ -733,7 +763,7 @@ _sectionContent(
           },
           options: CarouselOptions(
             height: 260,
-            autoPlay: true,
+            autoPlay: !bannerActive,
            
             autoPlayInterval: const Duration(seconds: 3),
             autoPlayAnimationDuration:
@@ -750,7 +780,8 @@ _sectionContent(
           ),
         );
       },
-    ),
+      );
+    }),
   );
 }
 

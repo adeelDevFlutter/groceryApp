@@ -896,4 +896,5 @@ const Map<String, String> urPk = {
   'offline': 'آپ آف لائن ہیں',
   'offline_cached': 'محفوظ شدہ پروڈکٹس دکھائی جا رہی ہیں (آف لائن)',
   'optional': 'اختیاری',
+  'banner_whatsapp_message': 'السلام علیکم! مجھے سودا منگوانا ہے، میں اپنی پرچی کی تصویر بھیج رہا ہوں۔',
 };

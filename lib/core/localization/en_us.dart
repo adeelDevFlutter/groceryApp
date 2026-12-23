@@ -895,4 +895,5 @@ const Map<String, String> enUs = {
   'optional': 'Optional',
   'not_available': 'is not available',
   'who_we_are_title': '🌿 Who We Are',
+  'banner_whatsapp_message': 'Assalam o Alaikum! I want to order groceries. I am sending a photo of my list.',
 };

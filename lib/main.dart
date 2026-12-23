@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:grocery_app/controllers/auth_controllers.dart';
+import 'package:grocery_app/controllers/banner_controller.dart';
 import 'package:grocery_app/controllers/review_controller.dart';
 
 import 'package:grocery_app/controllers/favourate_controller.dart';
@@ -92,6 +93,15 @@ Get.put(AuthController(), permanent: true);
   // card/detail cached average ke liye controller maujood ho.
   Get.put(
     ReviewController(),
+    permanent: true,
+  );
+
+  // PUBLICITY BANNER (muse branch, Dec 2026): home par
+  // search ke neeche banner — cache se foran, phir
+  // background refresh. Featured ka auto-slide banner
+  // honay par band hota hai (screen par aik hi cheez hile).
+  Get.put(
+    BannerController(),
     permanent: true,
   );
 
