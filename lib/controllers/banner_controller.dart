@@ -23,6 +23,9 @@ class BannerController extends GetxController {
   final RxList<BannerModel> banners = <BannerModel>[].obs;
 
   bool get hasBanners => banners.isNotEmpty;
+  // Sirf 1 banner ho to wo slide nahi kar sakta, is liye
+  // featured ka auto-slide band sirf 2+ banners par.
+  bool get bannerSlides => banners.length > 1;
 
   @override
   void onInit() {

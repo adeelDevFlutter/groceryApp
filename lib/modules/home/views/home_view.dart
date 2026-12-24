@@ -728,7 +728,7 @@ _sectionContent(
       // hasBanners yahin parho taaki Obx banner ki
       // tabdeeli par featured ko dobara banaye aur
       // autoPlay foran band/chal ho.
-      final bannerActive = Get.find<BannerController>().hasBanners;
+      final bannerActive = Get.find<BannerController>().bannerSlides;
       return GetBuilder<ProductController>(
       builder: (ctrl) {
         final featured = ctrl.allFeaturedProducts.isNotEmpty
