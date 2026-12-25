@@ -203,12 +203,6 @@ class _CategoryGridCard extends StatelessWidget {
               fontWeight: FontWeight.w800,
               color: theme.colorScheme.onSurface,
             ),
-              child: AppText(
-                productCount == 1 ? 'item'.tr : 'items'.tr,
-                isCaption: true,
-                fontWeight: FontWeight.w600,
-                color: category.textColor,
-              ),
             ),
           ],
         ),
