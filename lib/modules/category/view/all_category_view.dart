@@ -123,13 +123,8 @@ class AllCategoriesView extends StatelessWidget {
             itemCount: categories.length,
             itemBuilder: (_, i) {
               final cat = categories[i];
-              // Count products in this category
-              final count = ctrl.allProducts
-                  .where((p) => p.categoryId == cat.id)
-                  .length;
              return _CategoryGridCard(
   category: cat,
-  productCount: count,
   onTap: () {
     final handled = NavigationHelper.handleCategoryTap(
       context: context,
@@ -154,12 +149,10 @@ class AllCategoriesView extends StatelessWidget {
 
 class _CategoryGridCard extends StatelessWidget {
   final CategoryModel category;
-  final int productCount;
   final VoidCallback onTap;
 
   const _CategoryGridCard({
     required this.category,
-    required this.productCount,
     required this.onTap,
   });
 
@@ -210,16 +203,6 @@ class _CategoryGridCard extends StatelessWidget {
               fontWeight: FontWeight.w800,
               color: theme.colorScheme.onSurface,
             ),
-            const SizedBox(height: 4),
-
-            // Product count badge
-            Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                color: category.bgColor,
-                borderRadius: BorderRadius.circular(20),
-              ),
               child: AppText(
                 productCount == 1 ? 'item'.tr : 'items'.tr,
                 isCaption: true,
