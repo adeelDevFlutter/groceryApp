@@ -203,7 +203,6 @@ class _CategoryGridCard extends StatelessWidget {
               fontWeight: FontWeight.w800,
               color: theme.colorScheme.onSurface,
             ),
-            ),
           ],
         ),
       ),
