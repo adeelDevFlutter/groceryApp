@@ -2,7 +2,6 @@ import 'package:get/get.dart';
 
 
 class HomeController extends GetxController {
-  // final FirestoreService _service = FirestoreService();
 
   /// 🔄 STATE
   var isLoading = true.obs;
@@ -48,10 +47,6 @@ class HomeController extends GetxController {
     try {
       isLoading.value = true;
 
-      // final data = await _service.getProducts();
-
-      // products.value = data;
-      // filteredProducts.value = data;
 
     } catch (e) {
       print("Error fetching products: $e");
