@@ -871,13 +871,18 @@ Future<List<ProductModel>> getBrandCategoryProducts({
       );
     }
 
-    final fields = <String>[
-      'name',
-      'name_ur',
+    // SEARCH READS KAM: pehle sirf naam (name + name_ur) par
+    // query — aksar wahin se mil jata hai aur reads aadhe
+    // lagte hain. Description wali queries sirf tab, jab naam
+    // se kuch bhi na mila ho (local cache pehle hi description
+    // mein dhoond chuka hota hai, wo muft hai).
+    final nameFields = <String>['name', 'name_ur'];
+    final descriptionFields = <String>[
       'description',
       'description_ur',
     ];
 
+    Future<void> searchFields(List<String> fields) async {
     for (final field in fields) {
       // Stop once we have enough results.
       if (unique.length >= maxSearchResults) {
@@ -940,6 +945,12 @@ Future<List<ProductModel>> getBrandCategoryProducts({
           '⚠️ Search error on $field: $e',
         );
       }
+    }
+    }
+
+    await searchFields(nameFields);
+    if (unique.isEmpty) {
+      await searchFields(descriptionFields);
     }
 
     // ==========================================================
