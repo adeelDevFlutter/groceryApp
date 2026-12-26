@@ -25,6 +25,9 @@ import crypto from 'node:crypto';
 
 const DATABASE_ID = '6a14c8ec001f0b6a8a86';
 const ORDERS_COLLECTION = 'orders';
+// Token orders par nahi (row size limit poori) — alag
+// chhoti collection, document ID = user ID.
+const USER_TOKENS_COLLECTION = 'user_tokens';
 // APP KA NAAM BADLE TO SIRF YAHAN BADLEIN.
 const APP_NAME = 'Grocery Ghar';
 
@@ -150,9 +153,17 @@ export default async ({ req, res, log, error }) => {
       if (order.status !== type) return res.json({ ok: false, error: 'status_mismatch' }, 409);
     }
 
-    const fcmToken = order.fcmToken;
+    let fcmToken = null;
+    try {
+      const tokenDoc = await db.getDocument(
+        DATABASE_ID, USER_TOKENS_COLLECTION, order.userId,
+      );
+      fcmToken = tokenDoc.fcmToken;
+    } catch (_) {
+      fcmToken = null;
+    }
     if (!fcmToken) {
-      log(`Order ${orderId} par fcmToken nahi — notification skip`);
+      log(`User ${order.userId} ka token user_tokens mein nahi — notification skip`);
       return res.json({ ok: true, skipped: 'no_token' });
     }
 

@@ -6,6 +6,10 @@ class AppwriteConstants {
   static const String categoriesCollectionId = 'categories';
   static const String ordersCollectionId     = 'orders';       // ← add
   static const String bannersCollectionId    = 'banners';
+  // FCM token alag chhoti collection mein (orders row size
+  // limit poori hai, wahan attribute nahi ban sakta).
+  // Document ID = Appwrite user ID, aik user aik document.
+  static const String userTokensCollectionId = 'user_tokens';
   static const String bucketId              = 'product_images';
 
   // REVIEWS + DELIVERY SLOT (muse branch, Dec 2026):

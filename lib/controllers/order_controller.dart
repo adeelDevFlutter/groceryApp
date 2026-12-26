@@ -346,7 +346,11 @@ Future<bool> placeOrder({
     if (order != null) {
       // "Order mil gaya" notification — peeche chalti hai,
       // order flow nahi rukta.
-      NotificationService.notifyOrderPlaced(order.id);
+      // Pehle token taza save, phir notification call —
+      // Function user_tokens se token parhti hai.
+      NotificationService.saveTokenForCurrentUser().then(
+        (_) => NotificationService.notifyOrderPlaced(order.id),
+      );
       orders.insert(0, order);
       update();
 

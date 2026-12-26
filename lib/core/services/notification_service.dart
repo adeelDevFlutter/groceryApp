@@ -17,6 +17,8 @@ import 'package:grocery_app/core/constants/widgetHelpers.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
 import 'dart:convert';
 import 'package:grocery_app/core/constants/appwrite_constants.dart';
+import 'package:appwrite/appwrite.dart';
+import 'package:grocery_app/core/services/appwrite_auth_service.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
 
 
@@ -61,13 +63,51 @@ class NotificationService {
 
   static bool get permissionGranted => _permissionGranted;
 
-  /// Is device ka FCM token — order ke saath save hota hai
-  /// taaki Function customer ko order notification bhej sake.
+  /// Is device ka FCM token.
   static Future<String?> currentToken() async {
     try {
       return await _fcm.getToken();
     } catch (_) {
       return null;
+    }
+  }
+
+  /// FCM token user_tokens collection mein save karo —
+  /// document ID = Appwrite user ID (aik user, aik document).
+  /// Orders par token nahi rakha ja sakta (row size limit
+  /// poori hai), Function yahin se token parhti hai.
+  /// Collection console mein na bani ho ya user login na ho
+  /// to khamoshi — app kabhi crash nahi hogi.
+  static Future<void> saveTokenForCurrentUser() async {
+    try {
+      final userId = AppwriteAuthService.currentUserId;
+      if (userId == null || userId.isEmpty) return;
+      final token = await currentToken();
+      if (token == null || token.isEmpty) return;
+      await AppwriteService.ensureReady();
+      final data = {'userId': userId, 'fcmToken': token};
+      try {
+        await AppwriteService.databases.updateDocument(
+          databaseId: AppwriteConstants.databaseId,
+          collectionId: AppwriteConstants.userTokensCollectionId,
+          documentId: userId,
+          data: data,
+        );
+      } on AppwriteException catch (e) {
+        if (e.code != 404) rethrow;
+        await AppwriteService.databases.createDocument(
+          databaseId: AppwriteConstants.databaseId,
+          collectionId: AppwriteConstants.userTokensCollectionId,
+          documentId: userId,
+          data: data,
+          permissions: [
+            Permission.read(Role.user(userId)),
+            Permission.write(Role.user(userId)),
+          ],
+        );
+      }
+    } catch (e) {
+      debugPrint('FCM token save failed (skip): $e');
     }
   }
 
@@ -127,6 +167,13 @@ class NotificationService {
       final token = await _fcm.getToken();
 
       debugPrint('📱 FCM Token: $token');
+
+      // Login user ka token user_tokens mein — peeche,
+      // app start nahi rukta. Token badle to dobara save.
+      saveTokenForCurrentUser();
+      _fcm.onTokenRefresh.listen((_) {
+        saveTokenForCurrentUser();
+      });
 
       // IMPORTANT:
       // We DO NOT subscribe here.
