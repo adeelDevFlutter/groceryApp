@@ -41,5 +41,6 @@ class AppwriteConstants {
   // hai. Function console mein banane ke baad us ki ID yahan
   // dalni hai — khaali ho to app call skip kar deti hai,
   // order par koi asar nahi.
-  static const String orderNotificationFunctionId = '';
+  static const String orderNotificationFunctionId =
+      '6b3026ce0021770d8277';
 }
