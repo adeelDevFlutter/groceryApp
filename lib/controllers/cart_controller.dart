@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:grocery_app/core/constants/widgetHelpers.dart';
 
 import 'package:grocery_app/data/models/cart_model.dart';
@@ -7,6 +8,89 @@ import 'package:grocery_app/data/models/product_model.dart';
 
 class CartController extends GetxController {
   List<CartModel> cartItems = [];
+
+  // CART SAVE: tokri phone par (GetStorage) save hoti hai —
+  // app band/crash ho jaye to wapas aa jati hai. Order ho
+  // jane par clearCart() isay saaf kar deta hai.
+  static const String _storageKey = 'saved_cart_items';
+
+  @override
+  void onInit() {
+    super.onInit();
+    _restoreCart();
+  }
+
+  void _restoreCart() {
+    try {
+      final raw = GetStorage().read(_storageKey);
+      if (raw is! List) return;
+      final restored = <CartModel>[];
+      for (final entry in raw) {
+        if (entry is! Map) continue;
+        final map = Map<String, dynamic>.from(entry);
+        final productMap = map['product'];
+        if (productMap is! Map) continue;
+        final product = ProductModel.fromMap(
+          Map<String, dynamic>.from(productMap),
+          map['id']?.toString() ?? '',
+        );
+        if (product.id.isEmpty) continue;
+        final qty = (map['quantity'] as num?)?.toInt() ?? 1;
+        if (qty <= 0) continue;
+        final service = map['service'];
+        restored.add(CartModel(
+          product: product,
+          quantity: qty,
+          cylinderData: service is Map &&
+                  service['service'] == 'cylinder'
+              ? CylinderServiceData(
+                  size: service['size']?.toString() ?? '')
+              : null,
+          photocopyData: service is Map &&
+                  service['fileId'] != null
+              ? PhotocopyServiceData.fromJson(
+                  Map<String, dynamic>.from(service))
+              : null,
+        ));
+      }
+      cartItems = restored;
+    } catch (_) {
+      // Save shuda tokri kharab ho to khaali tokri se shuru
+      // karo, app kabhi crash na ho.
+      cartItems = [];
+    }
+  }
+
+  void _saveCart() {
+    try {
+      GetStorage().write(
+        _storageKey,
+        cartItems
+            .map((e) => {
+                  'id': e.product.id,
+                  'quantity': e.quantity,
+                  'product': {
+                    ...e.product.toMap(),
+                    'discountPercent': e.product.discountPercent,
+                  },
+                  'service': e.toServiceJson(),
+                })
+            .toList(),
+      );
+    } catch (_) {
+      // Save na ho to bhi tokri memory mein chalti rahe.
+    }
+  }
+
+  /// Card stepper ke liye: is product ki tokri mein tadaad.
+  int quantityOf(String productId) {
+    for (final e in cartItems) {
+      if (e.product.id == productId && e.product.isRegularProduct) {
+        return e.quantity;
+      }
+    }
+    return 0;
+  }
   bool isInCart(String productId) {
   return cartItems.any((item) => item.product.id == productId);
 }
@@ -35,6 +119,7 @@ class CartController extends GetxController {
       ),
     );
 
+    _saveCart();
     update();
     return;
   }
@@ -79,18 +164,28 @@ class CartController extends GetxController {
     );
   }
 
+  _saveCart();
   update();
 }
 
   void removeItem(String id) {
     cartItems.removeWhere((e) => e.product.id == id);
+    _saveCart();
     update();
   }
 
   void increaseQuantity(String id) {
     final i = cartItems.indexWhere((e) => e.product.id == id);
     if (i != -1) {
+      // Stock se zyada na barhe (service products par stock
+      // wala usool nahi lagta).
+      final product = cartItems[i].product;
+      if (product.isRegularProduct &&
+          cartItems[i].quantity >= product.stock) {
+        return;
+      }
       cartItems[i].quantity++;
+      _saveCart();
       update();
     }
   }
@@ -103,12 +198,14 @@ class CartController extends GetxController {
       } else {
         removeItem(id);
       }
+      _saveCart();
       update();
     }
   }
 
   void clearCart() {
     cartItems.clear();
+    _saveCart();
     update();
   }
 
