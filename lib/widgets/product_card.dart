@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:grocery_app/controllers/cart_controller.dart';
 import 'package:grocery_app/controllers/favourate_controller.dart';
 import 'package:grocery_app/controllers/language_controller.dart';
 import 'package:grocery_app/controllers/review_controller.dart';
@@ -166,14 +167,7 @@ class ProductCard extends StatelessWidget {
               ),
             ),
           ),
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.add, color: Colors.white, size: 18),
-          ),
+          _CardAddStepper(product: product),
         ],
       ),
     ],
@@ -365,15 +359,7 @@ Expanded(
             // FIX 25: touch target 28 -> 36 (card ki info
             // section mein Flexible naam hai, is liye overflow
             // nahi hoga — naam zaroorat par 1 line ho jata hai).
-            Container(
-              width: 36, height: 36,
-              decoration: BoxDecoration(
-                // FIX 27: safed "+" icon par gehra green (5.2:1).
-                color: AppColors.primaryButton,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(Icons.add, color: Colors.white, size: 20),
-            ),
+            _CardAddStepper(product: product),
           ],
         ),
       ],
@@ -412,6 +398,109 @@ class _OutOfStockBadge extends StatelessWidget {
           fontWeight: FontWeight.w600,
           color: AppColors.error,
         ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+//  CARD QUANTITY STEPPER (muse branch)
+// ─────────────────────────────────────────────
+// Add dabane ke baad card par hi "− qty +" aa jata hai
+// (preview jaisa: halka green pas-e-manzar, safed gol
+// minus/plus). Minus se 0 ho to wapas Add button.
+// Stock se zyada nahi barhta (CartController rokta hai).
+// Guest par bhi chalta hai — login checkout par manga
+// jata hai. Service products (cylinder/photocopy) par
+// purana "+" hi rehta hai, card tap se sheet khulti hai.
+class _CardAddStepper extends StatelessWidget {
+  final ProductModel product;
+
+  const _CardAddStepper({required this.product});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!product.isRegularProduct) {
+      return Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: AppColors.primaryButton,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Icon(Icons.add, color: Colors.white, size: 20),
+      );
+    }
+    return GetBuilder<CartController>(
+      builder: (cart) {
+        final qty = cart.quantityOf(product.id);
+        if (qty <= 0) {
+          return GestureDetector(
+            onTap: () =>
+                cart.addToCart(product: product, quantity: 1),
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppColors.primaryButton,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.add,
+                  color: Colors.white, size: 20),
+            ),
+          );
+        }
+        return Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _stepButton(
+                icon: Icons.remove,
+                onTap: () => cart.decreaseQuantity(product.id),
+              ),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  '$qty',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+              _stepButton(
+                icon: Icons.add,
+                onTap: () => cart.increaseQuantity(product.id),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _stepButton({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 28,
+        height: 28,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: AppColors.primary, size: 16),
       ),
     );
   }
