@@ -123,6 +123,7 @@ const Map<String, String> enUs = {
   'delivery':           'Delivery',
   'total':              'Total',
   'proceed_checkout':   'Proceed To Checkout',
+  'minimum_order_msg': 'Minimum order is Rs 1,000 — add Rs @amount more',
   'remove':             'Remove',
   'increase':           'Increase',
   'decrease':           'Decrease',

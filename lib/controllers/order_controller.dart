@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
+import 'package:grocery_app/core/constants/delevery_constants.dart';
 import 'package:grocery_app/core/constants/widgetHelpers.dart';
 import 'package:grocery_app/core/services/appwrite_auth_service.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
@@ -152,6 +153,29 @@ Future<bool> placeOrder({
     Get.snackbar(
       'Login Required',
       'Please login to place an order',
+    );
+    return false;
+  }
+
+  // MINIMUM ORDER (aakhri hifazati rok — cart, WhatsApp aur
+  // voice teeno yahin aate hain): saaman ki qeemat Rs 1,000
+  // se kam ho to order nahi jayega.
+  final itemsSubtotal =
+      items.fold(0.0, (sum, e) => sum + e.totalPrice);
+  if (itemsSubtotal < DeliveryConstants.minimumOrderAmount) {
+    Get.snackbar(
+      'minimum_order_msg'.trParams({
+        'amount': (DeliveryConstants.minimumOrderAmount -
+                itemsSubtotal)
+            .toStringAsFixed(0),
+      }),
+      '',
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: Colors.orange,
+      colorText: Colors.white,
+      margin: const EdgeInsets.all(16),
+      borderRadius: 12,
+      duration: const Duration(seconds: 3),
     );
     return false;
   }

@@ -120,6 +120,7 @@ const Map<String, String> urPk = {
   'delivery':           'ڈیلیوری',
   'total':              'کل رقم',
   'proceed_checkout':   'چیک آؤٹ کریں',
+  'minimum_order_msg': 'کم از کم آرڈر 1,000 روپے ہے — مزید @amount روپے کی اشیاء شامل کریں',
   'remove':             'ہٹائیں',
   'increase':           'بڑھائیں',
   'decrease':           'کم کریں',

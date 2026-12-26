@@ -159,6 +159,40 @@ class CartSummarySection extends StatelessWidget {
                   ),
                 ],
               ),
+              // MINIMUM ORDER patti: Rs 1,000 se kam ho to
+              // saaf batao kitna aur daalna hai.
+              if (subtotal < DeliveryConstants.minimumOrderAmount) ...[
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.warning.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline_rounded,
+                          size: 18, color: AppColors.warning),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: AppText(
+                          'minimum_order_msg'.trParams({
+                            'amount': (DeliveryConstants
+                                        .minimumOrderAmount -
+                                    subtotal)
+                                .toStringAsFixed(0),
+                          }),
+                          isCaption: true,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
               SizedBox(
                 width: double.infinity,
@@ -174,6 +208,28 @@ class CartSummarySection extends StatelessWidget {
                               Get.find<GuestService>().isGuest) {
                             AppDialogs.showLoginRequired(
                               action: 'place your order',
+                            );
+                            return;
+                          }
+
+                          // MINIMUM ORDER rok (WhatsApp order bhi
+                          // yahin se guzarta hai).
+                          if (subtotal <
+                              DeliveryConstants.minimumOrderAmount) {
+                            Get.snackbar(
+                              'minimum_order_msg'.trParams({
+                                'amount': (DeliveryConstants
+                                            .minimumOrderAmount -
+                                        subtotal)
+                                    .toStringAsFixed(0),
+                              }),
+                              '',
+                              snackPosition: SnackPosition.BOTTOM,
+                              backgroundColor: AppColors.warning,
+                              colorText: Colors.white,
+                              margin: const EdgeInsets.all(16),
+                              borderRadius: 12,
+                              duration: const Duration(seconds: 3),
                             );
                             return;
                           }

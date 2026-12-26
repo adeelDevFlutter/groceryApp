@@ -9,6 +9,11 @@ class DeliveryConstants {
   /// Delivery is currently limited to Bahawalpur only.
   static const String deliveryCity = 'Bahawalpur';
 
+  /// Minimum order value (PKR) — FAQ mein bhi yehi likha hai.
+  /// Is se kam ka order checkout/voice/WhatsApp kahin se nahi
+  /// jayega (patla margin, Rs 100 delivery).
+  static const double minimumOrderAmount = 1000.0;
+
   /// Free delivery threshold (set to 0 to disable).
   /// Example: if orders above Rs 2000 get free delivery,
   /// set this to 2000.0

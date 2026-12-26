@@ -1096,6 +1096,18 @@ class VoiceAgentService extends GetxService {
         return _res(AgentAction.cartEmpty,
             'کارٹ خالی ہے۔ پہلے کچھ چیزیں شامل کریں، پھر آرڈر کا کہیں۔');
       }
+      // MINIMUM ORDER: Rs 1,000 se kam par order nahi —
+      // kitna aur chahiye, bol kar batao.
+      if (_cartCtrl.totalAmount <
+          DeliveryConstants.minimumOrderAmount) {
+        final remaining = (DeliveryConstants.minimumOrderAmount -
+                _cartCtrl.totalAmount)
+            .toStringAsFixed(0);
+        return _res(AgentAction.askAgain,
+            'کم از کم آرڈر ایک ہزار روپے کا ہے۔ ابھی سامان '
+            '${_cartCtrl.totalAmount.toStringAsFixed(0)} روپے کا ہے، '
+            'مزید $remaining روپے کی چیزیں شامل کریں۔');
+      }
       // GUEST CART: tokri bharna guest ke liye khula hai,
       // lekin order ke liye login zaroori hai.
       if (Get.isRegistered<GuestService>() &&
