@@ -30,4 +30,12 @@ class AppwriteConstants {
   // dekhein.
   static const String deleteAccountFunctionId =
       '6b18387f0029120a6c2b';
+
+  // ORDER NOTIFICATIONS: Appwrite Function
+  // (functions/send-order-notification) jo customer ko
+  // "order mil gaya" / "raaste mein hai" notification bhejti
+  // hai. Function console mein banane ke baad us ki ID yahan
+  // dalni hai — khaali ho to app call skip kar deti hai,
+  // order par koi asar nahi.
+  static const String orderNotificationFunctionId = '';
 }

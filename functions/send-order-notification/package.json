@@ -1,0 +1,1 @@
+{"dependencies":{"node-appwrite":"^33.0.0"},"description":"Sends customer order notifications (placed/onTheWay/cancelled) and restock alerts via FCM HTTP v1. Service account sirf Function secret mein.","engines":{"node":">=20.0.0"},"main":"src/main.js","name":"send-order-notification","private":true,"scripts":{},"type":"module","version":"1.0.0"}

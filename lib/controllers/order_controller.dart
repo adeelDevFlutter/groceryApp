@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
+import 'package:grocery_app/core/services/notification_service.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
 import 'package:grocery_app/core/constants/delevery_constants.dart';
 import 'package:grocery_app/core/constants/widgetHelpers.dart';
@@ -343,6 +344,9 @@ Future<bool> placeOrder({
     isPlacing = false;
 
     if (order != null) {
+      // "Order mil gaya" notification — peeche chalti hai,
+      // order flow nahi rukta.
+      NotificationService.notifyOrderPlaced(order.id);
       orders.insert(0, order);
       update();
 

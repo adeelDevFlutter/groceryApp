@@ -8,6 +8,7 @@ import 'package:appwrite/src/enums.dart';
 import 'package:flutter/foundation.dart';
 import 'package:grocery_app/core/constants/appwrite_constants.dart';
 import 'package:grocery_app/core/services/appwrite_service.dart';
+import 'package:grocery_app/core/services/notification_service.dart';
 import 'package:grocery_app/data/models/cart_model.dart';
 import 'package:grocery_app/data/models/order_model.dart';
 
@@ -183,11 +184,18 @@ class OrderRepository {
       // ke baghair dobara try karo, taaki order SLOT KI WAJAH
       // SE KABHI NA RUKE. 400 kisi aur wajah se ho to dobara
       // bhi 400 aayega aur order null hoga (pehle jaisa).
+      // FCM token order ke saath — Function isi par customer
+      // ko notification bhejti hai. Attribute console mein na
+      // bana ho to 400 par neeche wala retry token ke baghair
+      // order kar dega, order kabhi nahi rukega.
+      final fcmToken = await NotificationService.currentToken();
       try {
         created = await createWithData({
           ...baseData,
           'deliverySlot': slotValue,
           'statusHistory': statusHistoryJson,
+          if (fcmToken != null && fcmToken.isNotEmpty)
+            'fcmToken': fcmToken,
         });
       } on AppwriteException catch (e) {
         if (e.code != 400) rethrow;

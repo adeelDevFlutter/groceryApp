@@ -15,6 +15,9 @@ import 'package:grocery_app/controllers/favourate_controller.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
 import 'package:grocery_app/core/constants/widgetHelpers.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
+import 'dart:convert';
+import 'package:grocery_app/core/constants/appwrite_constants.dart';
+import 'package:grocery_app/core/services/appwrite_service.dart';
 
 
 @pragma('vm:entry-point')
@@ -57,6 +60,33 @@ class NotificationService {
   static bool _permissionGranted = false;
 
   static bool get permissionGranted => _permissionGranted;
+
+  /// Is device ka FCM token — order ke saath save hota hai
+  /// taaki Function customer ko order notification bhej sake.
+  static Future<String?> currentToken() async {
+    try {
+      return await _fcm.getToken();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Order place honay ke baad Function ko kaho ke customer
+  /// ko "order mil gaya" notification bheje. Function ID set
+  /// na ho ya call fail ho to khamoshi — order par asar nahi.
+  static Future<void> notifyOrderPlaced(String orderId) async {
+    const functionId = AppwriteConstants.orderNotificationFunctionId;
+    if (functionId.isEmpty) return;
+    try {
+      await AppwriteService.ensureReady();
+      await AppwriteService.functions.createExecution(
+        functionId: functionId,
+        body: jsonEncode({'type': 'placed', 'orderId': orderId}),
+      );
+    } catch (e) {
+      debugPrint('Order notification call failed: $e');
+    }
+  }
 
   // ─────────────────────────────────────────────
   // INITIALIZE
