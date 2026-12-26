@@ -27,50 +27,78 @@ class _AppNetworkImageState extends State<AppNetworkImage> {
 
   @override
 Widget build(BuildContext context) {
-  final bool isAsset = widget.imageUrl.startsWith('assets/');
+  // CHHOTI DECODE: tasveer card ke size ke mutabiq decode ho,
+  // poori bari nahi — scroll smooth, memory kam. LayoutBuilder
+  // se asal jagah napte hain; product detail jaisi bari jagah
+  // par size khud bara ho jata hai, tasveer saaf rehti hai.
+  return LayoutBuilder(
+    builder: (context, constraints) {
+      final dpr = MediaQuery.of(context).devicePixelRatio;
+      final boxWidth = widget.width ??
+          (constraints.maxWidth.isFinite
+              ? constraints.maxWidth
+              : 400.0);
+      final boxHeight = widget.height ??
+          (constraints.maxHeight.isFinite
+              ? constraints.maxHeight
+              : boxWidth);
+      // Bohat chhoti decode se tasveer dhundli na ho, is liye
+      // kam-az-kam 200px, zyada-se-zyada 1200px.
+      final memWidth =
+          (boxWidth * dpr).round().clamp(200, 1200);
+      final memHeight =
+          (boxHeight * dpr).round().clamp(200, 1200);
 
-  Widget image;
+      final bool isAsset = widget.imageUrl.startsWith('assets/');
 
-  if (isAsset) {
-    image = Image.asset(
-      widget.imageUrl,
-      key: ValueKey(widget.imageUrl),
-      width: widget.width,
-      height: widget.height,
-      fit: widget.fit,
-      errorBuilder: (_, __, ___) => _RetryWidget(
-        width: widget.width,
-        height: widget.height,
-        onRetry: () {},
-      ),
-    );
-  } else {
-    image = CachedNetworkImage(
-      key: ValueKey('${widget.imageUrl}_$_retryKey'),
-      imageUrl: widget.imageUrl,
-      width: widget.width,
-      height: widget.height,
-      fit: widget.fit,
-      placeholder: (_, __) => _Shimmer(
-        width: widget.width,
-        height: widget.height,
-      ),
-      errorWidget: (_, __, ___) => _RetryWidget(
-        width: widget.width,
-        height: widget.height,
-        onRetry: () => setState(() => _retryKey++),
-      ),
-    );
-  }
+      Widget image;
 
-  if (widget.borderRadius != null) {
-    return ClipRRect(
-      borderRadius: widget.borderRadius!,
-      child: image,
-    );
-  }
+      if (isAsset) {
+        image = Image.asset(
+          widget.imageUrl,
+          key: ValueKey(widget.imageUrl),
+          width: widget.width,
+          height: widget.height,
+          fit: widget.fit,
+          cacheWidth: memWidth,
+          cacheHeight: memHeight,
+          errorBuilder: (_, __, ___) => _RetryWidget(
+            width: widget.width,
+            height: widget.height,
+            onRetry: () {},
+          ),
+        );
+      } else {
+        image = CachedNetworkImage(
+          key: ValueKey('${widget.imageUrl}_$_retryKey'),
+          imageUrl: widget.imageUrl,
+          width: widget.width,
+          height: widget.height,
+          fit: widget.fit,
+          memCacheWidth: memWidth,
+          memCacheHeight: memHeight,
+          placeholder: (_, __) => _Shimmer(
+            width: widget.width,
+            height: widget.height,
+          ),
+          errorWidget: (_, __, ___) => _RetryWidget(
+            width: widget.width,
+            height: widget.height,
+            onRetry: () => setState(() => _retryKey++),
+          ),
+        );
+      }
 
-  return image;
+      if (widget.borderRadius != null) {
+        return ClipRRect(
+          borderRadius: widget.borderRadius!,
+          child: image,
+        );
+      }
+
+      return image;
+    },
+  );
 }
 }
 
