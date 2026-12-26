@@ -34,14 +34,20 @@ Widget build(BuildContext context) {
   return LayoutBuilder(
     builder: (context, constraints) {
       final dpr = MediaQuery.of(context).devicePixelRatio;
-      final boxWidth = widget.width ??
-          (constraints.maxWidth.isFinite
-              ? constraints.maxWidth
-              : 400.0);
-      final boxHeight = widget.height ??
-          (constraints.maxHeight.isFinite
-              ? constraints.maxHeight
-              : boxWidth);
+      // width/height double.infinity bhi ho sakta hai (card
+      // mein aisa hai) — tab constraints wala size lo.
+      final boxWidth =
+          (widget.width != null && widget.width!.isFinite)
+              ? widget.width!
+              : (constraints.maxWidth.isFinite
+                  ? constraints.maxWidth
+                  : 400.0);
+      final boxHeight =
+          (widget.height != null && widget.height!.isFinite)
+              ? widget.height!
+              : (constraints.maxHeight.isFinite
+                  ? constraints.maxHeight
+                  : boxWidth);
       // Bohat chhoti decode se tasveer dhundli na ho, is liye
       // kam-az-kam 200px, zyada-se-zyada 1200px.
       final memWidth =
