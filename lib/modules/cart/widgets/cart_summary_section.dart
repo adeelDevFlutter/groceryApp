@@ -4,7 +4,9 @@ import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:grocery_app/controllers/profile_controllers.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
+import 'package:grocery_app/core/constants/app_dialogues.dart';
 import 'package:grocery_app/core/constants/delevery_constants.dart';
+import 'package:grocery_app/core/services/guest_mode_service.dart';
 import 'package:grocery_app/core/services/connectivity_service.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/data/models/cart_model.dart';
@@ -165,6 +167,17 @@ class CartSummarySection extends StatelessWidget {
                   onPressed: orderCtrl.isPlacing
                       ? null
                       : () async {
+                          // GUEST CART: tokri guest bhar sakta hai,
+                          // lekin order ke liye login zaroori hai.
+                          // Tokri waisi ki waisi rehti hai.
+                          if (Get.isRegistered<GuestService>() &&
+                              Get.find<GuestService>().isGuest) {
+                            AppDialogs.showLoginRequired(
+                              action: 'place your order',
+                            );
+                            return;
+                          }
+
                           // ── Check if any item is out of stock ────
                           final outOfStock = cartController.cartItems
                               .where((item) => item.product.stock <= 0)

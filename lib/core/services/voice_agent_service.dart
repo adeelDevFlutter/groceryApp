@@ -6,6 +6,7 @@ import 'package:grocery_app/controllers/order_controller.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/core/constants/delevery_constants.dart';
 import 'package:grocery_app/core/helpers/product_type.dart';
+import 'package:grocery_app/core/services/guest_mode_service.dart';
 import 'package:grocery_app/core/services/local_db_service.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/data/reposetories/product_repository.dart';
@@ -1094,6 +1095,14 @@ class VoiceAgentService extends GetxService {
       if (_cartCtrl.cartItems.isEmpty) {
         return _res(AgentAction.cartEmpty,
             'کارٹ خالی ہے۔ پہلے کچھ چیزیں شامل کریں، پھر آرڈر کا کہیں۔');
+      }
+      // GUEST CART: tokri bharna guest ke liye khula hai,
+      // lekin order ke liye login zaroori hai.
+      if (Get.isRegistered<GuestService>() &&
+          Get.find<GuestService>().isGuest) {
+        return _res(AgentAction.askAgain,
+            'آپ کی ٹوکری تیار ہے۔ آرڈر دینے کے لیے پہلے لاگ ان کریں، '
+            'ٹوکری ویسے ہی رہے گی۔');
       }
       state.value = AgentState.collectingAddress;
       _pendingAddress = '';

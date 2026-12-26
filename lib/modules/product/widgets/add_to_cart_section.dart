@@ -5,7 +5,6 @@ import 'package:grocery_app/controllers/language_controller.dart';
 import 'package:grocery_app/controllers/product_controller.dart';
 import 'package:grocery_app/core/constants/app_colors.dart';
 import 'package:grocery_app/core/constants/widgetHelpers.dart';
-import 'package:grocery_app/core/services/guest_mode_service.dart';
 import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/data/models/product_model.dart';
 import 'package:grocery_app/shared/widgets/app_text.dart';
@@ -70,12 +69,8 @@ class AddToCartSection extends StatelessWidget {
               Expanded(
                 child: GestureDetector(
                   onTap: () {
-                    // ── Guest check ──────────────────────
-                    if (Get.find<GuestService>().isGuest) {
-                      GuestService.showLoginPrompt(action: 'add items to cart');
-                      return;
-                    }
-        
+                    // GUEST CART: guest bhi add kar sakta hai,
+                    // login checkout par manga jayega.
                     // ── Out of stock check ───────────────
                     if (product.stock <= 0 || !product.isAvailable) {
                      Get.snackbar(

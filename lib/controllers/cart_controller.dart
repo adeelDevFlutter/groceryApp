@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:grocery_app/core/constants/app_dialogues.dart';
 import 'package:grocery_app/core/constants/widgetHelpers.dart';
-import 'package:grocery_app/core/services/guest_mode_service.dart';
 
 import 'package:grocery_app/data/models/cart_model.dart';
 import 'package:grocery_app/data/models/product_model.dart';
@@ -18,13 +16,8 @@ class CartController extends GetxController {
   required int quantity,
   dynamic serviceData, // CylinderServiceData | PhotocopyServiceData | null
 }) {
-  // ── Guest check ───────────────────────────────────
-  if (Get.find<GuestService>().isGuest) {
-    AppDialogs.showLoginRequired(
-      action: 'add items to your cart',
-    );
-    return;
-  }
+  // GUEST CART: guest bhi tokri bhar sakta hai — login sirf
+  // checkout/order par manga jata hai (cart summary + voice).
 
   // ── SERVICE PRODUCTS ─────────────────────────────
   // Cylinder and photocopy don't use normal stock logic.
