@@ -86,15 +86,12 @@ class NotificationService {
       if (token == null || token.isEmpty) return;
       await AppwriteService.ensureReady();
       final data = {'userId': userId, 'fcmToken': token};
+      // Pehle CREATE, phir zaroorat par UPDATE. Pehle update
+      // karne par document na honay par 404 ke bajaye
+      // permission error (401/403) aa sakta hai — purana
+      // code wahin ruk jata tha aur token kabhi save nahi
+      // hota tha (2026-12-27 test mein pakra gaya).
       try {
-        await AppwriteService.databases.updateDocument(
-          databaseId: AppwriteConstants.databaseId,
-          collectionId: AppwriteConstants.userTokensCollectionId,
-          documentId: userId,
-          data: data,
-        );
-      } on AppwriteException catch (e) {
-        if (e.code != 404) rethrow;
         await AppwriteService.databases.createDocument(
           databaseId: AppwriteConstants.databaseId,
           collectionId: AppwriteConstants.userTokensCollectionId,
@@ -104,6 +101,14 @@ class NotificationService {
             Permission.read(Role.user(userId)),
             Permission.write(Role.user(userId)),
           ],
+        );
+      } on AppwriteException catch (e) {
+        if (e.code != 409) rethrow;
+        await AppwriteService.databases.updateDocument(
+          databaseId: AppwriteConstants.databaseId,
+          collectionId: AppwriteConstants.userTokensCollectionId,
+          documentId: userId,
+          data: data,
         );
       }
     } catch (e) {
