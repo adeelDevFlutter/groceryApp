@@ -29,7 +29,9 @@ class PrivacyView extends StatelessWidget {
         leading: const AppBackButton(),
         centerTitle: true,
       ),
-      body: SingleChildScrollView(
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -90,6 +92,7 @@ class PrivacyView extends StatelessWidget {
             const SizedBox(height: 30),
           ],
         ),
+      ),
       ),
     );
   }

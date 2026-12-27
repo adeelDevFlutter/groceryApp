@@ -13,6 +13,13 @@ extension ThemeExtensions on BuildContext {
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
       statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+      // NAV BAR: neeche wali navigation keys ke peeche app ka
+      // text na dikhe — bar ka rang screen jaisa, keys ka rang
+      // theme ke hisab se.
+      systemNavigationBarColor: theme.scaffoldBackgroundColor,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness:
+          isDark ? Brightness.light : Brightness.dark,
     );
   }
 }

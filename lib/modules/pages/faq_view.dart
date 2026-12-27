@@ -82,7 +82,9 @@ class FaqsView extends StatelessWidget {
         leading: const AppBackButton(),
         centerTitle: true,
       ),
-      body: ListView.separated(
+      body: SafeArea(
+        top: false,
+        child: ListView.separated(
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.all(20),
         itemCount: faqs.length,
@@ -91,6 +93,7 @@ class FaqsView extends StatelessWidget {
           question: faqs[i]['q']!,
           answer: faqs[i]['a']!,
         ),
+      ),
       ),
     );
   }

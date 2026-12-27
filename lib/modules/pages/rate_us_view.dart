@@ -171,7 +171,10 @@ class _RateUsViewState extends State<RateUsView>
         ),
         centerTitle: true,
       ),
-      body: _submitted ? _buildSuccess(context) : _buildForm(context),
+      body: SafeArea(
+        top: false,
+        child: _submitted ? _buildSuccess(context) : _buildForm(context),
+      ),
     );
   }
 
