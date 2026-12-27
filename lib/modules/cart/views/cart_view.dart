@@ -38,6 +38,7 @@ import 'package:get/get.dart';
 import 'package:grocery_app/controllers/cart_controller.dart';
 import 'package:grocery_app/controllers/order_controller.dart';
 import 'package:grocery_app/core/theme/app_bar_extension.dart';
+import 'package:grocery_app/core/theme/app_colors.dart';
 import 'package:grocery_app/modules/cart/widgets/cart_item_tile.dart';
 import 'package:grocery_app/modules/cart/widgets/cart_summary_section.dart';
 import 'package:grocery_app/modules/cart/widgets/empty_cart_widgets.dart';
@@ -77,6 +78,34 @@ class CartView extends StatelessWidget {
             }
             return Column(
               children: [
+                // CLEAR CART: chhota button upar dayein taraf;
+                // dabane par pehle tasdeeq mangta hai.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      OutlinedButton(
+                        onPressed: () =>
+                            _showClearCartDialog(context, cartController),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.error,
+                          side: const BorderSide(color: AppColors.error),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(30),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                        ),
+                        child: AppText(
+                          'clear_cart'.tr,
+                          isButton: true,
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 Expanded(
                   child: ListView.builder(
                     padding: const EdgeInsets.all(20),
@@ -94,4 +123,47 @@ class CartView extends StatelessWidget {
     );
   }
 
+  void _showClearCartDialog(
+      BuildContext context, CartController cartController) {
+    final theme = Theme.of(context);
+    Get.dialog(
+      AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        backgroundColor: theme.cardColor,
+        title: AppText(
+          'clear_cart_title'.tr,
+          isTitle: true,
+          color: theme.colorScheme.onSurface,
+        ),
+        content: AppText(
+          'clear_cart_msg'.tr,
+          isBody: true,
+          color: Colors.grey,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: AppText(
+              'cancel'.tr,
+              isButton: true,
+              color: Colors.grey,
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              cartController.clearCart();
+              Get.back();
+            },
+            child: AppText(
+              'clear'.tr,
+              isButton: true,
+              color: AppColors.error,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
