@@ -70,6 +70,24 @@ class CartView extends StatelessWidget {
             color: theme.colorScheme.onSurface,
           ),
           centerTitle: true,
+          // CLEAR CART: AppBar ke aakhir mein, sirf tokri
+          // bhari ho tab. Laal rang is liye ke ye mitane
+          // wala kaam hai, aam button jaisa hara nahi.
+          actions: [
+            GetBuilder<CartController>(
+              builder: (_) => cartController.cartItems.isEmpty
+                  ? const SizedBox.shrink()
+                  : TextButton(
+                      onPressed: () =>
+                          _showClearCartDialog(context, cartController),
+                      child: AppText(
+                        'clear_cart'.tr,
+                        isButton: true,
+                        color: AppColors.error,
+                      ),
+                    ),
+            ),
+          ],
         ),
         body: GetBuilder<CartController>(
           builder: (_) {
@@ -78,34 +96,6 @@ class CartView extends StatelessWidget {
             }
             return Column(
               children: [
-                // CLEAR CART: chhota button upar dayein taraf;
-                // dabane par pehle tasdeeq mangta hai.
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      OutlinedButton(
-                        onPressed: () =>
-                            _showClearCartDialog(context, cartController),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.error,
-                          side: const BorderSide(color: AppColors.error),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
-                        ),
-                        child: AppText(
-                          'clear_cart'.tr,
-                          isButton: true,
-                          color: AppColors.error,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
                 Expanded(
                   child: ListView.builder(
                     padding: const EdgeInsets.all(20),
